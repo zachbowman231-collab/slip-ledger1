@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slip Ledger</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f6fb;--card:#ffffff;--ink:#18243b;--line:#dce4f0;--felt:#4d65e8;--win:#087f45;--loss:#b42335;--muted:#66758d;--shadow:0 8px 26px #20345a12}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 90% 0%,#e2eaff 0,transparent 34%),linear-gradient(180deg,#f7f9fd,var(--bg));color:var(--ink);font:16px Barlow,system-ui,sans-serif}
+section{box-shadow:var(--shadow)}
+input,select,textarea,button{background:#fff;color:var(--ink);border-color:#d5deec}
+.bet{background:#f8faff;border-color:#dce5f3}
+#nav{background:#f3f6fb;border-bottom:1px solid #dce4f0}
+header h1{background:linear-gradient(90deg,#0b8b52,#4669e8,#8954c7);-webkit-background-clip:text;color:transparent}
+button.go,nav .on,.seg input:checked+span{background:linear-gradient(135deg,#5268e8,#7856d9);box-shadow:0 5px 14px #5c69df30}
+.w{color:var(--win);background:#e4f7ec;border-radius:6px;padding:2px 5px}.l{color:var(--loss);background:#ffeaed;border-radius:6px;padding:2px 5px}
+section h2{color:#344568}table tr:hover td{background:#f2f6ff}
+small,.muted{color:var(--muted)}
+#shot{width:100%;background:#f8faff}
+.feature-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.feature-row button{flex:1;min-width:140px}
+#saved-select{width:100%;margin:8px 0}
+#reader-status{font-size:14px;color:var(--muted)}
+.metric-scale{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--muted)}
+.metric-scale span{height:8px;flex:1;border-radius:99px;background:linear-gradient(90deg,#8e1827,#f4b6b6,#e4f4e9,#087f45)}
+.easter-toast{position:fixed;z-index:99;bottom:24px;left:50%;transform:translateX(-50%);background:#18243b;color:white;padding:14px 20px;border-radius:16px;box-shadow:0 12px 40px #0003;font-weight:700;animation:pop .25s ease}
+@keyframes pop{from{transform:translateX(-50%) translateY(12px);opacity:0}to{transform:translateX(-50%);opacity:1}}
+@media(min-width:900px){main{max-width:1050px}.tiles{grid-template-columns:repeat(4,1fr)}}
+
+header{padding:calc(14px + env(safe-area-inset-top)) 16px 8px;display:flex;justify-content:space-between;align-items:center}
+h1,h2{font-family:'Barlow Condensed',sans-serif;margin:0 0 8px}header h1{margin:0;font-size:32px;background:linear-gradient(90deg,var(--win),#8fd3ff,#b39bff);-webkit-background-clip:text;color:transparent}
+main{max-width:720px;margin:auto;padding:0 12px 40px}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px;overflow-x:auto}
+input,select,textarea,button{font:inherit;color:inherit;background:#0f1326;border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:44px}
+input[type=checkbox],input[type=radio]{min-height:0}textarea{width:100%;grid-column:1/-1}
+button{cursor:pointer;font-weight:600}button.go,nav .on,.seg input:checked+span{background:linear-gradient(135deg,#7c5cff,#4f8bff);border-color:transparent;color:#fff}
+nav{display:flex;gap:8px;overflow-x:auto;margin-bottom:10px;padding:4px 0}nav button{flex:1 0 auto;border-radius:99px}
+#nav{position:sticky;top:env(safe-area-inset-top);z-index:2;background:var(--bg);padding:8px 0}#nav button{display:flex;flex-direction:column;align-items:center;border-radius:16px;font-size:13px;min-width:76px}#nav b{font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.seg{grid-column:1/-1;display:flex;gap:6px}.seg label{flex:1;text-align:center}.seg input{position:absolute;opacity:0}.seg span{display:block;padding:11px 4px;border:1px solid var(--line);border-radius:12px;font-weight:600}
+#legs,#addleg,#calc{grid-column:1/-1}#legs input{width:100%;margin-bottom:6px}#calc{color:var(--win);font-weight:600;margin:0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.tiles section{margin:0}
+.acts{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}.acts button{flex:1}
+.bet{background:#0f1326;border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:8px}.bet button,.bet a{margin:6px 4px 0 0;font-size:14px}.bet a{color:#8fd3ff}
+.rung{display:flex;gap:6px;margin-bottom:6px}.rung input{width:33%;min-width:0}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
+.w{color:var(--win)}.l{color:var(--loss)}.big{font:700 36px 'Barlow Condensed',sans-serif}[hidden]{display:none!important}
+svg{width:100%;height:80px}meter{width:100%;height:18px}
+.wb{background:#fbfcfb;color:#1b2a8a;border:10px solid #b9bec6;border-bottom-width:18px;border-radius:10px;padding:14px;margin-bottom:14px;font-family:'Permanent Marker',cursive;box-shadow:0 8px 20px #0008,inset 0 0 40px #0001;overflow-wrap:anywhere}
+.wb h2{font-family:inherit;text-decoration:underline}.wb button{font-family:Barlow,sans-serif;background:none;color:#666;border:0;min-height:0;font-size:12px}
+/* Readability and theme support */
+:root{--bg:#f4f7fc;--card:#fff;--ink:#17243b;--line:#d5dfed;--muted:#52627a;--win:#087f45;--loss:#b42335}
+body{background:var(--bg)!important;color:var(--ink)!important}
+section,.bet,.wb{background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}
+input,select,textarea,button{background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}
+button.go,nav .on,.seg input:checked+span{background:#5268e8!important;color:#fff!important}
+#nav{background:var(--bg)!important;border-color:var(--line)!important}
+th,td{color:var(--ink);border-color:var(--line)}small,.muted,#reader-status{color:var(--muted)!important}
+.w{color:#087f45!important;background:#e1f5e9!important}.l{color:#a51f31!important;background:#fde7eb!important}
+body.dark{--bg:#111827;--card:#1d293b;--ink:#edf3ff;--line:#35445c;--muted:#b6c4d9;--win:#56e39b;--loss:#ff788c}
+body.dark{background:radial-gradient(circle at 90% 0%,#25365a 0,transparent 35%),var(--bg)!important}
+body.dark input,body.dark select,body.dark textarea,body.dark button{background:#26354b!important;color:#f2f6ff!important;border-color:#455773!important}
+body.dark button.go,body.dark nav .on,body.dark .seg input:checked+span{background:#6378f3!important;color:#fff!important}
+body.dark #nav{background:#111827!important}
+body.dark .w{color:#72f0b0!important;background:#174532!important}body.dark .l{color:#ff9aaa!important;background:#512633!important}
+body.dark header h1{background:linear-gradient(90deg,#56e39b,#91b5ff,#c4a4ff)!important;-webkit-background-clip:text!important;color:transparent!important}
+#msg{padding:8px 0;font-weight:600;color:#a12b3c}body.dark #msg{color:#ff9aaa}#theme-toggle{font-size:13px;padding:7px 11px;min-height:36px;border-radius:99px}
+</style>
+</head><body>
+<header><h1>Slip Ledger</h1><button id="out" hidden>Log out</button></header>
+<main>
+<p id="msg" role="status"></p>
+<section id="auth">
+ <h2>Log in or sign up</h2>
+ <form id="af" class="grid">
+  <input name="email" type="email" placeholder="Email" required>
+  <input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required>
+  <input name="name" placeholder="Display name (new accounts)">
+  <button class="go" type="submit" name="action" value="in">Log in</button><button type="submit" name="action" value="up">Create account</button>
+ </form>
+</section>
+<div id="app" hidden>
+ <nav id="nav"></nav>
+ <select id="crew" aria-label="Show group or subgroup" style="width:100%;margin-bottom:10px"></select>
+ <div data-tab="Home"><div id="home"></div></div>
+ <div data-tab="Add bet">
+  <section><h2>📸 Read a screenshot</h2><input id="shot" type="file" accept="image/*"><p id="reader-status">Upload a sportsbook slip image. OCR runs in your browser; verify every extracted field before saving.</p><div class="metric-scale"><span></span></div><small>Screenshot parsing uses browser OCR, not an AI API. Complex slips may need manual correction.</small></section>
+  <section><h2>Bet details</h2>
+   <form id="bf" class="grid">
+    <div class="seg"><label><input type="radio" name="type" value="Straight" checked><span>Straight</span></label><label><input type="radio" name="type" value="Parlay"><span>Parlay</span></label><label><input type="radio" name="type" value="Same game parlay"><span>Same game parlay</span></label></div>
+    <input name="placed" type="date" required>
+    <select name="book" required></select>
+    <select name="sport"></select>
+    
+    <input name="odds" type="number" placeholder="Odds (+150 or -110)" required>
+    <input name="stake" type="number" step="0.01" min="0" placeholder="Stake $" required>
+    <input name="payout" type="number" step="0.01" min="0" placeholder="Total payout $ (auto)">
+    <p id="calc"></p>
+    <select name="status"><option>Open<option>Won<option>Lost<option>Push<option>Cashed out</select>
+    <label><input name="bonus" type="checkbox"> Bonus bet</label>
+    <select name="market" aria-label="Market type"></select>
+    <input name="category" placeholder="Category (e.g. NFL, player props, futures)">
+    <input name="subcategory" placeholder="Subcategory (e.g. passing, anytime TD)">
+    <div id="legs"></div><button type="button" id="addleg">Add another leg</button>
+    <div style="grid-column:1/-1"><label for="saved-select">Reuse a saved selection / previous bet</label><select id="saved-select"><option value="">Choose saved legs or a previous bet…</option></select><div class="feature-row"><button type="button" id="save-selections">☆ Save current legs</button><button type="button" id="reuse-selected">↻ Load selected legs</button><button type="button" id="autofill-last">⚡ Autofill from latest bet</button></div></div>
+    <div class="seg" aria-label="Confidence"><label><input type="radio" name="stars" value="1"><span>1★</span></label><label><input type="radio" name="stars" value="2"><span>2★</span></label><label><input type="radio" name="stars" value="3"><span>3★</span></label><label><input type="radio" name="stars" value="4"><span>4★</span></label><label><input type="radio" name="stars" value="5"><span>5★</span></label></div>
+    <textarea name="notes" rows="3" maxlength="1500" placeholder="Why this pick? Stats, matchup, gut feel"></textarea>
+    <label><input type="checkbox" name="post"> Post my notes to the whiteboard</label>
+    <button class="go">Save bet</button><button type="button" id="clear">Clear</button>
+   </form>
+  </section>
+ </div>
+ <div data-tab="Whiteboard">
+  <section><h2>Whiteboard</h2><textarea id="note" rows="3" maxlength="2000" placeholder="Notes or stats for the group"></textarea><button class="go" id="postb">Post</button></section>
+  <div id="posts"></div>
+ </div>
+ <div data-tab="The TD Bar"><div class="acts"><button class="go" id="addtd">Add a TD bet</button></div><div id="td"></div></div>
+ <div data-tab="Ladders">
+  <section><h2>Build a prop ladder</h2>
+   <form id="lf" class="grid"><input name="subject" placeholder="Player and stat (receiving yards)" required><select name="book" required></select><select name="sport"></select>
+   <div id="rungs" style="grid-column:1/-1"></div><button type="button" id="addrung">Add rung</button><button class="go">Save ladder</button></form></section>
+  <div id="ladders"></div>
+ </div>
+ <div data-tab="My stats">
+  <nav id="periods"></nav>
+  <section id="summary"></section><section><h2>Units and ROI</h2><div id="goalstats"></div><label>Unit $ <input id="unit" type="number" min="1" style="width:90px"></label> <label>ROI goal % <input id="goal" type="number" style="width:90px"></label> <button id="savegoal">Save</button></section><section id="bybook"></section><section id="bysport"></section><section id="bytype"></section><section id="bymarket"></section><section id="hist"></section>
+ </div>
+ <div data-tab="Leaderboard">
+  <section><h2>Your group</h2><p>Friends who enter your code share a leaderboard and can see each other's bets.</p>
+   <p class="big" id="code"></p><input id="join" placeholder="Friend's group code"> <button id="joinb">Join group</button></section>
+  <nav id="periods2"></nav>
+  <select id="metric" aria-label="Rank by" style="margin-bottom:8px"><option>Points</option><option>Profit</option><option>Units</option><option>ROI</option></select><section id="board"></section><section><h2>Subgroups</h2><input id="crewname" placeholder="Subgroup name"><p id="members"></p><button class="go" id="addcrew">Create</button> <button id="delcrew" hidden>Delete selected subgroup</button></section>
+  <section><h2>Head to head</h2><select id="rival"></select><div id="h2h"></div></section>
+ </div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Paste your two values from Supabase (Project Settings, API)
+const URL_ = 'https://ysvdautjixntgwjcrkgc.supabase.co', KEY = 'sb_publishable_J0oCCa4icOPa13RnsbB_rA_qwOJ3oXz';
+const $ = s => document.querySelector(s), say = t => $('#msg').textContent = t;
+if (URL_.startsWith('YOUR')) say('Setup needed: add your Supabase URL and key near the bottom of index.html.');
+const sb = supabase.createClient(URL_.startsWith('YOUR') ? 'https://example.supabase.co' : URL_, KEY);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const SPORTS = ['NFL','NBA','MLB','NHL','NCAAF','NCAAB','WNBA','Soccer','Tennis','Golf','MMA','Multiple','Other'];
+const PERIODS = ['Today', 'Yesterday','7 days','30 days','365 days','All time'], TABS = ['Home', 'Add bet','My stats','Leaderboard','Whiteboard','The TD Bar','Ladders'];
+let me, people = [], bets = [], posts = [], period = 'All time', tab = TABS[0], editing = null;
+const f = $('#bf');
+f.sport.innerHTML = SPORTS.map(s => `<option>${s}`).join('');
+const day = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return d.toLocaleDateString('en-CA'); };
+const inPeriod = b => period === 'All time' || (period === 'Today' ? b.placed === day() : period === 'Yesterday' ? b.placed === day(1) : b.placed >= day(parseInt(period) - 1));
+const parlay = () => f.elements.type.value !== 'Straight';
+function showLegs() {
+  [...$('#legs').children].forEach((el, i) => el.hidden = i > 0 && !parlay());
+  $('#addleg').hidden = !parlay(); calc();
+}
+function addLeg(v = '') {
+  const el = document.createElement('input'); el.value = v;
+  el.placeholder = `Leg ${$('#legs').children.length + 1}: pick, market, game`;
+  $('#legs').append(el); showLegs();
+}
+function setLegs(list) {
+  $('#legs').innerHTML = ''; list.forEach(addLeg);
+  while (parlay() && $('#legs').children.length < 2) addLeg();
+  showLegs();
+}
+function fill(data) {
+  addBook(data.book);
+  const legs = Array.isArray(data.legs) ? data.legs : String(data.legs || '').split('\n');
+  const type = ['Parlay', 'Same game parlay'].includes(data.type) ? data.type : legs.length > 1 ? 'Parlay' : 'Straight';
+  for (const el of f.elements) {
+    const v = data[el.name]; if (!el.name || v == null || v === '') continue;
+    if (el.type === 'radio') el.checked = el.value === String(el.name === 'type' ? type : v);
+    else if (el.type === 'checkbox') el.checked = !!v;
+    else el.value = v;
+  }
+  setLegs(legs);
+}
+const MARKETS = ['Moneyline', 'Spread / line', 'Total (over/under)', 'Player prop', 'Game prop', 'Anytime TD', 'First TD', '2+ TDs', 'Future', 'Other'];
+const lines = v => esc(v).replace(/\n/g, '<br>');
+const who = id => esc(people.find(p => p.id === id)?.name || 'Someone');
+function extras() {
+  const td = bets.filter(b => b.market.includes('TD')), mine = td.filter(b => b.user_id === me.id), s = stats(mine);
+  $('#td').innerHTML = `<section><h2>My TD record</h2><div class="big ${cls(s.net)}">${money(s.net)}</div>${s.rec}, ROI ${s.roi}</section>
+  <section><h2>Open TD picks in your group</h2>${td.filter(b => b.status === 'Open').map(card).join('') || '<p>No open TD bets.</p>'}</section>
+  <section><h2>My settled TD bets</h2>${mine.filter(b => b.status !== 'Open').slice(0, 30).map(card).join('') || '<p>None yet.</p>'}</section>`;
+  const g = {}; bets.filter(b => b.ladder && b.user_id === me.id).forEach(b => (g[b.ladder] ||= []).push(b));
+  $('#ladders').innerHTML = Object.values(g).map(r => {
+    r.sort((a, b) => a.odds - b.odds); let back = 0;
+    return `<section><h2>Ladder, ${r[0].placed}</h2>$${r.reduce((a, b) => a + +b.stake, 0).toFixed(2)} staked, profit so far ${money(stats(r).net)}${r.map((b, i) => { back += +b.payout; return card(b) + `<small>If it reaches rung ${i + 1}, you get back $${back.toFixed(2)}</small>`; }).join('')}</section>`;
+  }).join('');
+  $('#posts').innerHTML = posts.map(p => `<div class="bet"><strong>${who(p.user_id)}</strong> <small>${new Date(p.created_at).toLocaleString()}</small><br>${lines(p.body)}${p.user_id === me.id ? `<br><button data-unpost="${p.id}">Delete</button>` : ''}</div>`).join('') || '<p>Nothing posted yet.</p>';
+}
+function addRung() {
+  const d = document.createElement('div'); d.className = 'rung';
+  d.innerHTML = '<input placeholder="Line (50+)" required><input type="number" placeholder="Odds" required><input type="number" step="0.01" min="0.01" placeholder="Stake $" required>';
+  $('#rungs').append(d);
+}
+async function post(body) {
+  const { error } = await sb.from('posts').insert({ body });
+  if (error) say(error.message);
+  return !error;
+}
+const profit = b => b.status === 'Open' || b.status === 'Push' ? 0 : b.status === 'Lost' ? (b.bonus ? 0 : -b.stake) : b.payout - (b.bonus ? 0 : b.stake);
+const money = n => (n < 0 ? '-$' : '+$') + Math.abs(n).toFixed(2);
+const cls = n => n > 0 ? 'w' : n < 0 ? 'l' : '';
+function stats(list) {
+  const s = list.filter(b => b.status !== 'Open');
+  const net = s.reduce((a, b) => a + profit(b), 0), risk = s.reduce((a, b) => a + (b.bonus ? 0 : +b.stake), 0);
+  const n = k => s.filter(b => b.status === k).length;
+  return { net, risk, rec: `${n('Won')}-${n('Lost')}-${n('Push')}`, roi: risk ? (100 * net / risk).toFixed(1) + '%' : 'n/a', open: list.length - s.length };
+}
+const table = (head, rows) => rows.length ? `<table><tr>${head.map(h => `<th>${h}`).join('')}</tr>${rows.join('')}</table>` : '<p>No bets in this period yet.</p>';
+const row = (label, s) => `<tr><td>${esc(label)}<td>${s.rec}<td>$${s.risk.toFixed(2)}<td class="${cls(s.net)}">${money(s.net)}<td>${s.roi}`;
+const HEAD = ['', 'W-L-P', 'Staked', 'Profit', 'ROI'];
+function breakdown(id, title, key, list) {
+  const g = {}; list.forEach(b => (g[b[key]] ||= []).push(b));
+  $(id).innerHTML = `<h2>${title}</h2>` + table(HEAD, Object.keys(g).map(k => row(k, stats(g[k]))));
+}
+function baseRender() {
+  home(); extras();
+  $('#nav').innerHTML = TABS.map((t, i) => `<button data-t="${t}" class="${t === tab ? 'on' : ''}"><b>${['🏠','➕','📈','🏆','📝','🏈','🪜'][i]}</b>${t}</button>`).join('');
+  document.querySelectorAll('[data-tab]').forEach(d => d.hidden = d.dataset.tab !== tab);
+  for (const id of ['#periods', '#periods2']) $(id).innerHTML = PERIODS.map(p => `<button class="${p === period ? 'on' : ''}">${p}</button>`).join('');
+  const shown = bets.filter(inPeriod), mine = shown.filter(b => b.user_id === me.id), s = stats(mine);
+  $('#summary').innerHTML = `<div class="big ${cls(s.net)}">${money(s.net)}</div>Record ${s.rec}, ROI ${s.roi}, $${s.risk.toFixed(2)} staked, ${s.open} open`;
+  breakdown('#bybook', 'By sportsbook', 'book', mine); breakdown('#bysport', 'By sport', 'sport', mine); breakdown('#bytype', 'By bet type', 'type', mine); breakdown('#bymarket', 'By category', 'market', mine);
+  $('#hist').innerHTML = '<h2>History</h2>' + table(['Date', 'Bet', 'Stake / odds', 'Result', ''], mine.map(b =>
+    `<tr><td>${b.placed}<td>${esc(b.book)}, ${esc(b.sport)}, ${esc(b.market)} ${'★'.repeat(b.stars || 0)}<br>${b.notes ? '<em>' + lines(b.notes) + '</em><br>' : ''}${esc(b.legs).replace(/\n/g, '<br>')}<td>$${b.stake}<br>${b.odds > 0 ? '+' : ''}${b.odds}<td class="${cls(profit(b))}">${b.status}<br>${money(profit(b))}<td><button data-edit="${b.id}">Edit</button> <button data-del="${b.id}">Delete</button>`));
+  const ranked = people.map(p => ({ p, s: stats(shown.filter(b => b.user_id === p.id)) })).sort((a, b) => b.s.net - a.s.net);
+  $('#board').innerHTML = '<h2>Leaderboard by profit</h2>' + table(HEAD, ranked.map((r, i) => row(`${i + 1}. ${r.p.name}`, r.s)));
+  const rival = $('#rival').value;
+  $('#rival').innerHTML = people.filter(p => p.id !== me.id).map(p => `<option value="${p.id}">${esc(p.name)}`).join('');
+  if (rival && people.some(p => p.id === rival)) $('#rival').value = rival;
+  const other = $('#rival').value;
+  $('#h2h').innerHTML = other ? table(HEAD, [row('You', s), row(people.find(p => p.id === other).name, stats(shown.filter(b => b.user_id === other)))]) : '<p>Invite a friend with your group code.</p>';
+}
+async function all(table_) {
+  let out = [];
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await sb.from(table_).select('*').order(table_ === 'bets' ? 'placed' : 'name', { ascending: table_ !== 'bets' }).order('id').range(i, i + 999);
+    if (error) { say(error.message); return out; }
+    out = out.concat(data); if (data.length < 1000) return out;
+  }
+}
+async function load() {
+  [people, bets] = await Promise.all([all('profiles'), all('bets')]);
+  posts = (await sb.from('posts').select('*').order('id', { ascending: false }).limit(100)).data || [];
+  crews = (await sb.from('crews').select('*')).data || [];
+  tails = (await sb.from('tails').select('*')).data || [];
+  const my = people.find(p => p.id === me.id); if (my) { $('#unit').value = my.unit; $('#goal').value = my.roi_goal; }
+  $('#code').textContent = people.find(p => p.id === me.id)?.grp || '';
+  render(); refreshSaved();
+}
+function reset() { editing = null; f.reset(); f.placed.value = day(); setLegs(['']); }
+reset();
+$('#addleg').onclick = () => addLeg();
+f.addEventListener('change', e => { if (e.target.name === 'type') { while (parlay() && $('#legs').children.length < 2) addLeg(); showLegs(); } });
+$('#clear').onclick = reset;
+let authBooted = false, authEventVersion = 0, loadingUserId = null;
+async function applySession(session, event = 'SESSION_CHECK') {
+  const user = session?.user || null;
+  // Ignore stale startup/session results that arrive after a newer auth event.
+  if (event === 'SESSION_CHECK' && authEventVersion > 0) return;
+  if (user?.id === me?.id && authBooted) return;
+  me = user; authBooted = true;
+  $('#auth').hidden = !!me;
+  $('#app').hidden = $('#out').hidden = !me;
+  if (me) {
+    if (!f.placed.value) f.placed.value = day();
+    if (loadingUserId === me.id) return;
+    loadingUserId = me.id;
+    say('Signed in. Loading your Slip Ledger…');
+    try { await load(); say(''); }
+    catch (err) { say('Signed in, but data failed to load: ' + (err?.message || err)); }
+    finally { if (loadingUserId === me?.id) loadingUserId = null; }
+  } else { loadingUserId = null; bets = []; people = []; reset(); }
+}
+sb.auth.onAuthStateChange((event, session) => {
+  authEventVersion++;
+  // Defer UI/data work until Supabase finishes its internal auth callback.
+  setTimeout(() => applySession(session, event), 0);
+});
+// Startup session check is guarded so it cannot undo a newer SIGNED_IN event.
+sb.auth.getSession().then(({data,error}) => {
+  if(error) say('Session check failed: '+error.message);
+  else applySession(data.session, 'SESSION_CHECK');
+}).catch(err=>say('Could not restore login: '+err.message));
+$('#af').onsubmit = async e => {
+  e.preventDefault();
+  const submit=e.submitter; if(submit)submit.disabled=true;
+  const { email, password, name } = Object.fromEntries(new FormData(e.target));
+  const up = submit?.value === 'up' || new FormData(e.target).get('action') === 'up';
+  try {
+    const { data, error } = up
+      ? await sb.auth.signUp({ email, password, options: { data: { name } } })
+      : await sb.auth.signInWithPassword({ email, password });
+    if(error) say(error.message);
+    else if(up && !data.session) say('Account created. Check your email to confirm, then log in.');
+    else if(data.session) await applySession(data.session);
+    else say('Authentication completed, but no session was returned. Check email confirmation settings.');
+  } catch(err) { say('Login error: '+(err?.message || err)); }
+  finally { if(submit)submit.disabled=false; }
+};
+$('#out').onclick = () => sb.auth.signOut();
+f.onsubmit = async e => {
+  e.preventDefault(); const b = Object.fromEntries(new FormData(f));
+  const legs = [...$('#legs').children].filter(el => !el.hidden).map(el => el.value.trim()).filter(Boolean);
+  if (legs.length < (parlay() ? 2 : 1)) return say(parlay() ? 'A parlay needs at least two legs.' : 'Enter your pick.');
+  b.legs = legs.join('\n'); b.bonus = f.bonus.checked; b.stars = b.stars ? +b.stars : null;
+  const share = b.post && b.notes.trim(); delete b.post; b.odds = +b.odds; b.stake = +b.stake;
+  if (Math.abs(b.odds) < 100) return say('American odds are +100 or higher, or -100 or lower.');
+  const win = b.stake * (b.odds > 0 ? b.odds / 100 : 100 / -b.odds);
+  if (b.status === 'Cashed out' && b.payout === '') return say('Enter the cash-out amount as the payout.');
+  b.payout = b.payout === '' ? +((b.bonus ? 0 : b.stake) + win).toFixed(2) : +b.payout;
+  const { error } = editing ? await sb.from('bets').update(b).eq('id', editing) : await sb.from('bets').insert(b);
+  if (error) return say(error.message);
+  if (share && !await post(`${legs.join(', ')}${b.stars ? ' ' + '★'.repeat(b.stars) : ''}\n${b.notes}`.slice(0, 2000))) return;
+  say('Bet saved.'); reset(); tab = 'Home'; load(); scrollTo(0, 0);
+};
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button') || e.target; if (t.tagName !== 'BUTTON' && !t.closest('#nav button')) return;
+  const where = t.closest('#nav') ? 'nav' : t.parentElement.id;
+  if (where === 'nav') { tab = t.dataset.t; say(''); render(); scrollTo(0, 0); }
+  if (t.dataset.go) { tab = t.dataset.go; render(); scrollTo(0, 0); }
+  if (t.dataset.set && confirm(`Mark this bet as ${t.dataset.set}?`)) {
+    const { error } = await sb.from('bets').update({ status: t.dataset.set }).eq('id', t.dataset.id);
+    say(error ? error.message : 'Bet settled.'); load();
+  }
+  if (where.startsWith('periods')) { period = t.textContent; render(); }
+  if (t.dataset.edit) {
+    const b = bets.find(x => x.id == t.dataset.edit); reset(); editing = b.id;
+    fill(b);
+    tab = 'Add bet'; render(); scrollTo(0, 0);
+  }
+  if (t.dataset.del && confirm('Delete this bet?')) { await sb.from('bets').delete().eq('id', t.dataset.del); load(); }
+});
+$('#rival').onchange = render;
+f.market.innerHTML = MARKETS.map(m => `<option${m === 'Other' ? ' selected' : ''}>${m}`).join('');
+const lf = $('#lf'); lf.sport.innerHTML = f.sport.innerHTML; addRung(); addRung();
+$('#addrung').onclick = addRung;
+$('#addtd').onclick = () => { reset(); f.market.value = 'Anytime TD'; f.sport.value = 'NFL'; tab = 'Add bet'; render(); };
+$('#postb').onclick = async () => {
+  const body = $('#note').value.trim();
+  if (body && await post(body)) { $('#note').value = ''; load(); }
+};
+document.addEventListener('click', async e => {
+  const id = e.target.dataset.unpost;
+  if (id && confirm('Delete this note?')) { await sb.from('posts').delete().eq('id', id); load(); }
+});
+lf.onsubmit = async e => {
+  e.preventDefault();
+  const rungs = [...$('#rungs').children].map(d => [...d.children].map(i => i.value));
+  if (rungs.some(r => Math.abs(+r[1]) < 100)) return say('American odds are +100 or higher, or -100 or lower.');
+  const ladder = crypto.randomUUID();
+  const { error } = await sb.from('bets').insert(rungs.map(([line, o, st]) => ({
+    placed: day(), book: lf.book.value, sport: lf.sport.value, type: 'Straight', market: 'Player prop',
+    legs: `${lf.subject.value} ${line}`, odds: +o, stake: +st, status: 'Open', ladder,
+    payout: +(+st * (1 + (+o > 0 ? o / 100 : 100 / -o))).toFixed(2)
+  })));
+  if (error) return say(error.message);
+  say('Ladder saved.'); lf.reset(); $('#rungs').innerHTML = ''; addRung(); addRung(); load();
+};
+$('#joinb').onclick = async () => {
+  const grp = $('#join').value.trim().toLowerCase(); if (!grp) return;
+  const { error } = await sb.from('profiles').update({ grp }).eq('id', me.id);
+  say(error ? error.message : 'Group joined.'); load();
+};
+
+// Saved leg sets are stored per signed-in user in this browser; no API or schema change required.
+const savedKey = () => `slip-ledger-saved-${me?.id || 'guest'}`;
+function savedSets(){ try{return JSON.parse(localStorage.getItem(savedKey())||'[]')}catch{return []} }
+function refreshSaved(){
+  const sel=$('#saved-select'); if(!sel)return;
+  sel.innerHTML='<option value="">Choose saved legs or a previous bet…</option>';
+  savedSets().forEach((x,i)=>sel.add(new Option(`☆ ${x.name} — ${x.legs.length} leg(s)`,String(i))));
+  bets.filter(b=>b.user_id===me?.id).slice().reverse().slice(0,25).forEach(b=>{
+    const opt=new Option(`↻ ${b.placed} · ${b.book} · ${String(b.legs).replace(/\n/g,' / ').slice(0,70)}`,`bet:${b.id}`);
+    sel.add(opt);
+  });
+}
+function selectedLegs(){
+  return [...$('#legs').children].filter(el=>!el.hidden).map(el=>el.value.trim()).filter(Boolean);
+}
+$('#save-selections').onclick=()=>{
+  const legs=selectedLegs(); if(!legs.length)return say('Enter at least one leg to save.');
+  const name=prompt('Name this reusable selection set:',legs[0].slice(0,45)); if(!name)return;
+  const arr=savedSets();arr.unshift({name,legs});localStorage.setItem(savedKey(),JSON.stringify(arr.slice(0,100)));
+  refreshSaved();say('Selection set saved on this device.');
+};
+$('#reuse-selected').onclick=()=>{
+  const val=$('#saved-select').value;if(!val)return say('Choose a saved selection or previous bet first.');
+  let legs;
+  if(val.startsWith('bet:')){const b=bets.find(x=>String(x.id)===val.slice(4));legs=String(b?.legs||'').split('\n');}
+  else legs=savedSets()[+val]?.legs;
+  if(!legs?.length)return say('Could not load those selections.');
+  if(f.elements.type.value==='Straight'&&legs.length>1)f.elements.type.value='Parlay';
+  setLegs(legs);say('Selections loaded. Review odds, stake, and details before saving.');
+};
+$('#autofill-last').onclick=()=>{
+  const b=bets.filter(x=>x.user_id===me?.id).slice().sort((a,b)=>b.placed.localeCompare(a.placed)||b.id-a.id)[0];
+  if(!b)return say('Save a bet first to use autofill.');
+  reset();fill(b);f.placed.value=day();f.status.value='Open';f.payout.value='';
+  say('Fields copied from your latest bet. Update details and save as a new bet.');
+};
+
+$('#shot').onchange = async e => {
+ const file=e.target.files[0];if(!file)return;
+ $('#reader-status').textContent='Reading screenshot… extracting sportsbook, date, odds, total stake, total payout and total profit only.';
+ say('Reading bet slip…');
+ try{
+  if(!window.Tesseract)await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=resolve;sc.onerror=()=>reject(new Error('OCR library could not load.'));document.head.appendChild(sc);});
+  const bm=await createImageBitmap(file),scale=Math.min(2,2400/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
+  c.width=Math.round(bm.width*scale);c.height=Math.round(bm.height*scale);const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bm,0,0,c.width,c.height);
+  const result=await Tesseract.recognize(c,'eng',{logger:m=>{if(m.status==='recognizing text')$('#reader-status').textContent=`OCR progress ${Math.round((m.progress||0)*100)}%`;}});
+  const text=result.data.text||'';if(!text.trim())throw new Error('No text detected. Try a sharper screenshot.');
+  const money=str=>{let m=str.match(/(?:\\$|USD\\s*)\\s*([\\d,]+(?:\\.\\d{1,2})?)/i)||str.match(/\\b([\\d,]+\\.\\d{2})\\b/);return m?Number(m[1].replace(/,/g,'')):null;};
+  const labeled=labels=>{let m=text.match(new RegExp('(?:'+labels+')[^\\\\n]{0,40}','i'));return m?money(m[0]):null;};
+  const books=['FanDuel','DraftKings','BetMGM','Caesars','Fanatics','BetRivers','bet365','theScore Bet','Hard Rock Bet','Fliff','PrizePicks','Underdog','Sleeper','Rebet','Kalshi','Polymarket'];
+  const book=books.find(b=>text.toLowerCase().includes(b.toLowerCase()));
+  const dateMatch=text.match(/\\b(20\\d{2}[-/]\\d{1,2}[-/]\\d{1,2}|\\d{1,2}[-/]\\d{1,2}[-/](?:20)?\\d{2})\\b/);
+  const oddsMatch=text.match(/(?:total odds|parlay odds|odds|price)[^\\n]{0,20}([+-]\\s?\\d{2,5}|[\\d.]+)\\b/i);
+  const stake=labeled('total stake|stake|wager|bet amount|risk');
+  let payout=labeled('total payout|payout|potential payout|total return|returns');
+  const profit=labeled('total profit|profit|to win|potential winnings|win amount');
+  const generic=[...text.matchAll(/\\$\\s*([\\d,]+(?:\\.\\d{1,2})?)/g)].map(m=>Number(m[1].replace(/,/g,'')));
+  reset();payoutManuallyEdited=false;
+  if(book){addBook(book);f.book.value=book;}
+  if(dateMatch){let d=dateMatch[1].replaceAll('/','-');if(/^\\d{1,2}-/.test(d)){let [mo,da,yr]=d.split('-');d=`${yr.length===2?'20'+yr:yr}-${mo.padStart(2,'0')}-${da.padStart(2,'0')}`;}if(!Number.isNaN(Date.parse(d)))f.placed.value=d;}
+  if(oddsMatch)f.odds.value=oddsMatch[1].replace(/\\s/g,'');
+  if(stake!=null)f.stake.value=stake.toFixed(2);
+  if(payout!=null)f.payout.value=payout.toFixed(2);else if(profit!=null&&stake!=null)f.payout.value=(stake+profit).toFixed(2);
+  else if(generic.length>=2){f.stake.value=generic[0].toFixed(2);f.payout.value=generic[generic.length-1].toFixed(2);}
+  payoutManuallyEdited=f.payout.value!=='';
+  $('#reader-status').textContent='Only sportsbook, bet placed, odds, total stake, total payout and total profit are targeted. Review OCR results before saving.';
+  say('Screenshot read. Review the fields before saving.');
+ }catch(err){$('#reader-status').textContent='Could not read screenshot reliably. Enter details manually.';say('Reader: '+err.message);}
+ e.target.value='';
+};
+let crews = [], tails = [], crew = '', view = 'mine';
+const BOOKS = ['FanDuel','DraftKings','BetMGM','Caesars','theScore Bet','Fanatics','bet365','BetRivers','Bally Bet','Hard Rock Bet','Fliff','Underdog','PrizePicks','Novig','ProphetX','Sleeper','Rebet','Kalshi','Polymarket'];
+const inCrew = id => !crew || id === me.id || !!crews.find(c => c.id == crew)?.members.includes(id);
+function addBook(n) {
+  if (n) for (const s of [f.book, $('#lf').book]) if (![...s.options].some(o => o.value === n)) s.add(new Option(n, n), s.options.length - 1);
+}
+let payoutManuallyEdited = false;
+function calc() {
+  const o=Number(f.odds.value), stake=Number(f.stake.value);
+  if(!payoutManuallyEdited && Number.isFinite(o) && o!==0 && stake>0){
+    const profit=Math.abs(o)>=100?stake*(o>0?o/100:100/Math.abs(o)):0;
+    f.payout.value=(stake+profit).toFixed(2); // total payout = stake + winnings
+  }
+  $('#calc').textContent='';
+}
+f.odds.addEventListener('input',()=>{payoutManuallyEdited=false;calc()});
+f.stake.addEventListener('input',()=>{payoutManuallyEdited=false;calc()});
+f.payout.addEventListener('input',()=>{payoutManuallyEdited=true});
+function chart(list) {
+  let t = 0;
+  const v = [0, ...list.filter(b => b.status !== 'Open').sort((a, b) => a.placed.localeCompare(b.placed) || a.id - b.id).map(b => t += profit(b))];
+  if (v.length < 2) return '<p>Settle a bet to start your chart.</p>';
+  const lo = Math.min(...v), range = Math.max(...v) - lo || 1, y = n => 76 - 72 * (n - lo) / range;
+  return `<svg viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Profit over time"><path d="M0 ${y(0)}H300" stroke="#555d85" stroke-dasharray="4"/><polyline fill="none" stroke="${t < 0 ? '#ff5d7a' : '#2ee59d'}" stroke-width="3" vector-effect="non-scaling-stroke" points="${v.map((n, i) => `${i * 300 / (v.length - 1)},${y(n)}`).join(' ')}"/></svg>`;
+}
+function points(list) {
+  return list.reduce((a, b) => a + tails.filter(t => t.bet_id === b.id).length * 3 + (b.status === 'Won' ? 10 + Math.min(b.legs.split('\n').length - 1, 8) * 3 + (b.odds >= 200 ? 5 : 0) + 2 * (b.stars || 0) : b.status === 'Lost' ? -(b.stars || 0) : 0), 0);
+}
+const rank = p => p >= 500 ? '👑 Legend' : p >= 200 ? '💎 All-Pro' : p >= 75 ? '🔥 Sharp' : '🌱 Rookie';
+function card(b) {
+  const own = b.user_id === me.id, t = tails.filter(x => x.bet_id === b.id), on = t.some(x => x.user_id === me.id);
+  const tweet = `${b.status === 'Won' ? 'Cashed ✅' : 'My pick'}: ${b.legs.split('\n').join(' + ')} (${b.odds > 0 ? '+' : ''}${b.odds}, ${b.book})`.slice(0, 250);
+  return `<div class="bet"><strong>${own ? 'You' : who(b.user_id)}</strong> · ${esc(b.book)} · ${esc(b.market)} ${'★'.repeat(b.stars || 0)}<br>${lines(b.legs)}<br>$${b.stake} at ${b.odds > 0 ? '+' : ''}${b.odds}, returns $${b.payout} · <span class="${cls(profit(b))}">${esc(b.status)}</span>${b.notes ? '<br><em>' + lines(b.notes) + '</em>' : ''}${t.length ? '<br>🤝 Tailing: ' + t.map(x => who(x.user_id)).join(', ') : ''}<br>${own
+    ? (b.status === 'Open' ? ['Won', 'Lost', 'Push'].map(r => `<button data-id="${b.id}" data-set="${r}">${r}</button>`).join('') : '') + `<button data-edit="${b.id}">Edit</button>`
+    : `<button data-tail="${b.id}">${on ? '✓ Tailing' : '🤝 Tail'}</button><button data-match="${b.id}">Copy to my bets</button>`} <a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(tweet)}">Share on X</a></div>`;
+}
+function home() {
+  const mine = bets.filter(b => b.user_id === me.id), open = mine.filter(b => b.status === 'Open');
+  const sum = fn => open.reduce((a, b) => a + fn(b), 0), risk = b => b.bonus ? 0 : +b.stake;
+  const tile = (label, value, c = '') => `<section>${label}<div class="big ${c}">${value}</div></section>`;
+  const today = stats(mine.filter(b => b.placed === day())).net, yest = stats(mine.filter(b => b.placed === day(1))).net;
+  const list = view === 'mine' ? [...open, ...mine.filter(b => b.status !== 'Open').slice(0, 10)] : bets.filter(b => b.user_id !== me.id && inCrew(b.user_id)).slice(0, 30);
+  $('#home').innerHTML = `<div class="acts"><button class="go" data-go="Add bet">＋ Add a bet</button><button data-go="Leaderboard">🏆 Leaderboard</button></div>
+  <div class="tiles">${tile('Today', money(today), cls(today))}${tile('Yesterday', money(yest), cls(yest))}${tile('At stake', '$' + sum(risk).toFixed(2))}${tile('Possible winnings', '$' + sum(b => b.payout - risk(b)).toFixed(2), 'w')}</div>
+  <section>${rank(points(mine))} · ${points(mine)} points${chart(mine)}</section>
+  <nav><button data-view="mine" class="${view === 'mine' ? 'on' : ''}">My bets</button><button data-view="group" class="${view === 'group' ? 'on' : ''}">My group’s bets</button></nav>
+  ${list.map(card).join('') || '<p>No bets here yet.</p>'}`;
+}
+function social() {
+  const shown = bets.filter(inPeriod), mine = shown.filter(b => b.user_id === me.id), my = people.find(p => p.id === me.id) || { unit: 10, roi_goal: 5 };
+  const crewList = people.filter(p => inCrew(p.id));
+  $('#crew').innerHTML = '<option value="">Whole group</option>' + crews.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  $('#crew').value = crew;
+  const s = stats(mine), roi = s.risk ? 100 * s.net / s.risk : 0;
+  $('#goalstats').innerHTML = `<div class="big ${cls(s.net)}">${(s.net / my.unit).toFixed(2)} units</div>ROI ${s.roi} (goal ${my.roi_goal}%)<meter min="0" max="${Math.max(my.roi_goal, 1)}" value="${Math.max(roi, 0)}"></meter>${chart(mine)}`;
+  $('#bybook').innerHTML = '<h2>My sportsbooks</h2>' + ([...new Set(mine.map(b => b.book))].map(k => {
+    const l = mine.filter(b => b.book === k), x = stats(l);
+    return `<div class="bet"><strong>${esc(k)}</strong> <span class="${cls(x.net)}">${money(x.net)}</span><br>${x.rec} · $${x.risk.toFixed(2)} staked · ROI ${x.roi} · ${(x.net / my.unit).toFixed(2)}u${chart(l)}</div>`;
+  }).join('') || '<p>No bets in this period.</p>');
+  const by = $('#metric').value;
+  const rows = crewList.map(p => {
+    const l = shown.filter(b => b.user_id === p.id), x = stats(l);
+    const val = { Points: points(l), Profit: x.net, Units: x.net / p.unit, ROI: x.risk ? 100 * x.net / x.risk : 0 }[by];
+    return { p, x, val };
+  }).sort((a, b) => b.val - a.val);
+  $('#board').innerHTML = `<h2>Rankings</h2>` + rows.map((r, i) => `<div class="bet">${['🥇', '🥈', '🥉'][i] || i + 1} <strong>${esc(r.p.name)}</strong> · ${by === 'Profit' ? money(r.val) : by === 'ROI' ? r.val.toFixed(1) + '%' : +r.val.toFixed(2) + (by === 'Units' ? 'u' : ' pts')}<br><small>${rank(points(bets.filter(b => b.user_id === r.p.id)))} · ${r.x.rec}</small></div>`).join('');
+  $('#members').innerHTML = people.filter(p => p.id !== me.id).map(p => `<label><input type="checkbox" value="${p.id}"> ${esc(p.name)} </label>`).join('') || 'Invite friends first.';
+  $('#delcrew').hidden = !crews.some(c => c.id == crew && c.owner === me.id);
+  $('#posts').innerHTML = crewList.map((p, i) => `<div class="wb" style="color:${['#1b2a8a', '#c0182b', '#0a7a3d', '#111'][i % 4]}"><h2>${esc(p.name)}’s board</h2>${posts.filter(x => x.user_id === p.id).map(x => `<p>• ${lines(x.body)} <button data-unpost="${x.id}" ${p.id === me.id ? '' : 'hidden'}>erase</button></p>`).join('') || '<p>Blank for now…</p>'}</div>`).join('');
+}
+function render() { baseRender(); social(); }
+f.book.innerHTML = $('#lf').book.innerHTML = '<option value="">Sportsbook</option>' + BOOKS.map(b => `<option>${b}</option>`).join('') + '<option value="Other">Other…</option>';
+document.addEventListener('change', e => {
+  if (e.target.name === 'book' && e.target.value === 'Other') { const n = (prompt('Name of the book or site') || '').trim(); addBook(n); e.target.value = n; }
+});
+f.addEventListener('input', calc);
+$('#crew').onchange = e => { crew = e.target.value; render(); };
+$('#metric').onchange = render;
+$('#savegoal').onclick = async () => {
+  const { error } = await sb.from('profiles').update({ unit: +$('#unit').value, roi_goal: +$('#goal').value }).eq('id', me.id);
+  say(error ? error.message : 'Goals saved.'); load();
+};
+$('#addcrew').onclick = async () => {
+  const name = $('#crewname').value.trim(), members = [...document.querySelectorAll('#members input:checked')].map(i => i.value);
+  if (!name || !members.length) return say('Name the subgroup and pick at least one friend.');
+  const { error } = await sb.from('crews').insert({ name, members: [me.id, ...members] });
+  say(error ? error.message : 'Subgroup created.'); $('#crewname').value = ''; load();
+};
+$('#delcrew').onclick = async () => { if (confirm('Delete this subgroup?')) { await sb.from('crews').delete().eq('id', crew); crew = ''; load(); } };
+document.addEventListener('click', async e => {
+  const d = e.target.dataset;
+  if (d.view) { view = d.view; render(); }
+  if (d.tail) {
+    const on = tails.some(t => t.bet_id == d.tail && t.user_id === me.id);
+    const { error } = on ? await sb.from('tails').delete().eq('bet_id', d.tail).eq('user_id', me.id) : await sb.from('tails').insert({ bet_id: +d.tail });
+    if (error) say(error.message); load();
+  }
+  if (d.match) {
+    const b = bets.find(x => x.id == d.match); reset();
+    fill({ ...b, notes: '', stars: '', status: 'Open', placed: day(), bonus: false, payout: '' });
+    tab = 'Add bet'; render(); scrollTo(0, 0);
+    if (!tails.some(t => t.bet_id === b.id && t.user_id === me.id)) { await sb.from('tails').insert({ bet_id: b.id }); load(); }
+  }
+});
+</script><script>(()=>{const b=document.createElement('button');b.id='theme-toggle';b.type='button';b.textContent='🌙 Dark mode';const h=document.querySelector('header');if(!h)return;h.appendChild(b);if(localStorage.getItem('slip-ledger-theme')==='dark')document.body.classList.add('dark');const sync=()=>b.textContent=document.body.classList.contains('dark')?'☀️ Light mode':'🌙 Dark mode';sync();b.onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('slip-ledger-theme',document.body.classList.contains('dark')?'dark':'light');sync();};})();</script></body></html>
+
+<script>
+(()=>{let taps=0,timer;const brand=document.querySelector('header h1');if(!brand)return;brand.style.cursor='default';brand.addEventListener('click',()=>{taps++;clearTimeout(timer);timer=setTimeout(()=>taps=0,1500);if(taps>=5){taps=0;const d=document.createElement('div');d.className='easter-toast';d.textContent='🎰 The house always loses… in your spreadsheet. +1 luck';document.body.appendChild(d);setTimeout(()=>d.remove(),3500);}})})();
+</script>
