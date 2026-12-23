@@ -149,6 +149,7 @@ f.sport.innerHTML = SPORTS.map(s => `<option>${s}`).join('');
 const day = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return d.toLocaleDateString('en-CA'); };
 const inPeriod = b => period === 'All time' || (period === 'Today' ? b.placed === day() : period === 'Yesterday' ? b.placed === day(1) : b.placed >= day(parseInt(period) - 1));
 const parlay = () => f.elements.type.value !== 'Straight';
+let payoutManuallyEdited = false;
 function showLegs() {
   [...$('#legs').children].forEach((el, i) => el.hidden = i > 0 && !parlay());
   $('#addleg').hidden = !parlay(); calc();
@@ -442,7 +443,6 @@ const inCrew = id => !crew || id === me.id || !!crews.find(c => c.id == crew)?.m
 function addBook(n) {
   if (n) for (const s of [f.book, $('#lf').book]) if (![...s.options].some(o => o.value === n)) s.add(new Option(n, n), s.options.length - 1);
 }
-let payoutManuallyEdited = false;
 function calc() {
   const o=Number(f.odds.value), stake=Number(f.stake.value);
   if(!payoutManuallyEdited && Number.isFinite(o) && o!==0 && stake>0){
