@@ -1,8 +1,6 @@
-{
-  "name": "slip-ledger1",
-  "compatibility_date": "2026-12-23",
-  "assets": {
-    "directory": ".",
-    "not_found_handling": "single-page-application"
-  }
-}
+slip-ledger1/
+├── wrangler.jsonc
+├── src/
+│   └── worker.js
+└── public/
+    └── index.html
