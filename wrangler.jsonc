@@ -1,6 +1,10 @@
-slip-ledger1/
-├── wrangler.jsonc
-├── src/
-│   └── worker.js
-└── public/
-    └── index.html
+{
+  "name": "slip-ledger1",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-23",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  }
+}
