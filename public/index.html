@@ -39,6 +39,12 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;bord
 .egg{position:fixed;inset:0;z-index:100;background:#0b5d32f5;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center}.egg button{color:#14331f;background:#fff}
 .posts{font-size:64px;letter-spacing:40px}.ball{font-size:52px;transition:transform .7s ease-in}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+button,.bet a{display:inline-flex;align-items:center;justify-content:center;text-align:center;gap:4px}
+#nav button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:10px 0;text-align:center}.cal div{min-height:48px;border-radius:10px;background:var(--soft);font-size:12px}.cal b{display:block}
+th,td:not(:nth-child(2)){white-space:nowrap}
+.feed summary{padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.egg{overflow:auto;gap:8px}.egg canvas{touch-action:none;width:min(320px,92vw);background:#178a45;border-radius:20px}
 </style>
 
 </head><body>
@@ -178,7 +184,8 @@ async function post(body) {
   return !error;
 }
 const profit = b => b.status === 'Open' || b.status === 'Push' ? 0 : b.status === 'Lost' ? (b.bonus ? 0 : -b.stake) : b.payout - (b.bonus ? 0 : b.stake);
-const money = n => (n < 0 ? '-$' : '+$') + Math.abs(n).toFixed(2);
+const unitOf = id => +people.find(p => p.id === (id || me?.id))?.unit || 10;
+const money = (n, u = unitOf()) => `${n < 0 ? '-' : '+'}${Math.abs(n / u).toFixed(2)}u ($${Math.abs(n).toFixed(2)})`;
 const cls = n => n > 0 ? 'w' : n < 0 ? 'l' : '';
 function stats(list) {
   const s = list.filter(b => b.status !== 'Open');
@@ -187,7 +194,7 @@ function stats(list) {
   return { net, risk, rec: `${n('Won')}-${n('Lost')}-${n('Push')}`, roi: risk ? (100 * net / risk).toFixed(1) + '%' : 'n/a', open: list.length - s.length };
 }
 const table = (head, rows) => rows.length ? `<table><tr>${head.map(h => `<th>${h}`).join('')}</tr>${rows.join('')}</table>` : '<p>No bets in this period yet.</p>';
-const row = (label, s) => `<tr><td>${esc(label)}<td>${s.rec}<td>$${s.risk.toFixed(2)}<td class="${cls(s.net)}">${money(s.net)}<td>${s.roi}`;
+const row = (label, s, u = unitOf()) => `<tr><td>${esc(label)}<td>${s.rec}<td>${(s.risk / u).toFixed(2)}u<td class="${cls(s.net)}">${money(s.net, u)}<td>${s.roi}`;
 const HEAD = ['', 'W-L-P', 'Staked', 'Profit', 'ROI'];
 function breakdown(id, title, key, list) {
   const g = {}; list.forEach(b => (g[b[key]] ||= []).push(b));
@@ -209,7 +216,7 @@ function baseRender() {
   $('#rival').innerHTML = people.filter(p => p.id !== me.id).map(p => `<option value="${p.id}">${esc(p.name)}`).join('');
   if (rival && people.some(p => p.id === rival)) $('#rival').value = rival;
   const other = $('#rival').value;
-  $('#h2h').innerHTML = other ? table(HEAD, [row('You', s), row(people.find(p => p.id === other).name, stats(shown.filter(b => b.user_id === other)))]) : '<p>Invite a friend with your group code.</p>';
+  $('#h2h').innerHTML = other ? table(HEAD, [row('You', s), row(people.find(p => p.id === other).name, stats(shown.filter(b => b.user_id === other)), unitOf(other))]) : '<p>Invite a friend with your group code.</p>';
 }
 async function all(table_) {
   let out = [];
@@ -440,13 +447,14 @@ function chart(list) {
 function points(list) {
   return list.reduce((a, b) => a + tails.filter(t => t.bet_id === b.id).length * 3 + (b.status === 'Won' ? 10 + Math.min(b.legs.split('\n').length - 1, 8) * 3 + (b.odds >= 200 ? 5 : 0) + 2 * (b.stars || 0) : b.status === 'Lost' ? -(b.stars || 0) : 0), 0);
 }
-const rank = p => p >= 500 ? '👑 Legend' : p >= 200 ? '💎 All-Pro' : p >= 75 ? '🔥 Sharp' : '🌱 Rookie';
+const level = p => Math.floor(Math.sqrt(p / 100)) + 1;
+const rank = p => `Lv ${level(p)} ${['🌱 Rookie', '🔥 Sharp', '💎 All-Pro', '👑 Legend'][Math.min(Math.floor((level(p) - 1) / 3), 3)]}`;
 function card(b) {
   const own = b.user_id === me.id, t = tails.filter(x => x.bet_id === b.id), on = t.some(x => x.user_id === me.id);
   const tweet = `${b.status === 'Won' ? 'Cashed ✅' : 'My pick'}: ${b.legs.split('\n').join(' + ')} (${b.odds > 0 ? '+' : ''}${b.odds}, ${b.book})`.slice(0, 250);
   return `<div class="bet"><strong>${own ? 'You' : who(b.user_id)}</strong> · ${esc(b.book)} · ${esc(b.market)} ${'★'.repeat(b.stars || 0)}<br>${lines(b.legs)}<br>$${b.stake} at ${b.odds > 0 ? '+' : ''}${b.odds}, returns $${b.payout} · <span class="${cls(profit(b))}">${esc(b.status)}</span>${b.notes ? '<br><em>' + lines(b.notes) + '</em>' : ''}${t.length ? '<br>🤝 Tailing: ' + t.map(x => who(x.user_id)).join(', ') : ''}<br>${own
     ? (b.status === 'Open' ? ['Won', 'Lost', 'Push'].map(r => `<button data-id="${b.id}" data-set="${r}">${r}</button>`).join('') : '') + `<button data-edit="${b.id}">Edit</button>`
-    : `<button data-tail="${b.id}">${on ? '✓ Tailing' : '🤝 Tail'}</button><button data-match="${b.id}">Copy to my bets</button>`} <a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(tweet)}">Share on X</a></div>`;
+    : `<button data-tailu="${b.id}">${on ? '✓ Tailing' : '🤝 Tail'}</button><button data-match="${b.id}">Copy to my bets</button>`} <a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(tweet)}">Share on X</a></div>`;
 }
 function home() {
   const mine = bets.filter(b => b.user_id === me.id), open = mine.filter(b => b.status === 'Open');
@@ -455,7 +463,7 @@ function home() {
   const today = stats(mine.filter(b => b.placed === day())).net, yest = stats(mine.filter(b => b.placed === day(1))).net;
   const list = view === 'mine' ? [...open, ...mine.filter(b => b.status !== 'Open').slice(0, 10)] : bets.filter(b => b.user_id !== me.id && inCrew(b.user_id)).slice(0, 30);
   $('#home').innerHTML = `<div class="acts"><button class="go" data-go="Add bet">＋ Add a bet</button><button data-go="Leaderboard">🏆 Leaderboard</button></div>
-  <div class="tiles">${tile('Today', money(today), cls(today))}${tile('Yesterday', money(yest), cls(yest))}${tile('At stake', '$' + sum(risk).toFixed(2))}${tile('Possible winnings', '$' + sum(b => b.payout - risk(b)).toFixed(2), 'w')}</div>
+  <div class="tiles">${tile('Today', money(today), cls(today))}${tile('Yesterday', money(yest), cls(yest))}${tile('At stake', (sum(risk) / unitOf()).toFixed(2) + 'u')}${tile('Possible winnings', (sum(b => b.payout - risk(b)) / unitOf()).toFixed(2) + 'u', 'w')}</div>
   <section>${rank(points(mine))} · ${points(mine)} points${chart(mine)}</section>
   <nav><button data-view="mine" class="${view === 'mine' ? 'on' : ''}">My bets</button><button data-view="group" class="${view === 'group' ? 'on' : ''}">My group’s bets</button></nav>
   ${list.map(card).join('') || '<p>No bets here yet.</p>'}`;
@@ -477,7 +485,7 @@ function social() {
     const val = { Points: points(l), Profit: x.net, Units: x.net / p.unit, ROI: x.risk ? 100 * x.net / x.risk : 0 }[by];
     return { p, x, val };
   }).sort((a, b) => b.val - a.val);
-  $('#board').innerHTML = `<h2>Rankings</h2>` + rows.map((r, i) => `<div class="bet">${['🥇', '🥈', '🥉'][i] || i + 1} <strong>${esc(r.p.name)}</strong> · ${by === 'Profit' ? money(r.val) : by === 'ROI' ? r.val.toFixed(1) + '%' : +r.val.toFixed(2) + (by === 'Units' ? 'u' : ' pts')}<br><small>${rank(points(bets.filter(b => b.user_id === r.p.id)))} · ${r.x.rec}</small></div>`).join('');
+  $('#board').innerHTML = `<h2>Rankings</h2>` + rows.map((r, i) => `<div class="bet">${['🥇', '🥈', '🥉'][i] || i + 1} <strong>${esc(r.p.name)}</strong> · ${by === 'Profit' ? money(r.val, r.p.unit) : by === 'ROI' ? r.val.toFixed(1) + '%' : +r.val.toFixed(2) + (by === 'Units' ? 'u' : ' pts')}<br><small>${rank(points(bets.filter(b => b.user_id === r.p.id)))} · ${r.x.rec}</small></div>`).join('');
   $('#members').innerHTML = people.filter(p => p.id !== me.id).map(p => `<label><input type="checkbox" value="${p.id}"> ${esc(p.name)} </label>`).join('') || 'Invite friends first.';
   $('#delcrew').hidden = !crews.some(c => c.id == crew && c.owner === me.id);
   $('#posts').innerHTML = crewList.map((p, i) => `<div class="wb" style="color:${['#1b2a8a', '#c0182b', '#0a7a3d', '#111'][i % 4]}"><h2>${esc(p.name)}’s board</h2>${posts.filter(x => x.user_id === p.id).map(x => `<p>• ${lines(x.body)} <button data-unpost="${x.id}" ${p.id === me.id ? '' : 'hidden'}>erase</button></p>`).join('') || '<p>Blank for now…</p>'}</div>`).join('');
@@ -560,11 +568,11 @@ card = b => {
   const share = `${b.status === 'Won' ? 'Cashed ✅' : 'My pick'}: ${b.legs.split('\n').join(' + ')} (${b.odds > 0 ? '+' : ''}${b.odds}, ${b.book})`.slice(0, 250);
   return `<article class="bet ${esc(b.status.split(' ')[0])}"><div class="top"><span>${own ? 'You' : who(b.user_id)} · ${esc(b.book)}</span><span class="stamp">${esc(b.status)}</span></div>
   <small>${esc(b.type)} · ${esc(b.market)} · ${b.placed} ${'★'.repeat(b.stars || 0)}</small>
-  ${b.legs.split('\n').map(l => { const [n, o] = split(l); return `<div class="pick"><span>${esc(n)}</span><span>${esc(o)}</span></div>`; }).join('')}
+  ${legRows(b, own)}
   ${b.category ? `<span class="chip">${esc(b.category)}${b.subcategory ? ' › ' + esc(b.subcategory) : ''}</span>` : ''}${b.notes ? `<p><em>${lines(b.notes)}</em></p>` : ''}
-  <div class="perf"></div><div class="money"><span>Stake<b>$${b.stake}</b></span><span>Odds<b>${b.odds > 0 ? '+' : ''}${b.odds}</b></span><span>Payout<b class="${cls(profit(b))}">$${b.payout}</b></span></div>
+  <div class="perf"></div><div class="money"><span>Stake<b>${ustr(b.stake, b.user_id)}</b><small>$${b.stake}</small></span><span>Odds<b>${b.odds > 0 ? '+' : ''}${b.odds}</b></span><span>Payout<b class="${cls(profit(b))}">$${b.payout}</b></span></div>
   ${t.length ? `<small>🤝 Tailing: ${t.map(x => who(x.user_id)).join(', ')}</small>` : ''}
-  <div>${own ? (b.status === 'Open' ? ['Won', 'Lost', 'Push'].map(s => `<button data-id="${b.id}" data-set="${s}">${s}</button>`).join('') : '') + `<button data-edit="${b.id}">Edit</button>` : `<button data-tail="${b.id}">${t.some(x => x.user_id === me.id) ? '✓ Tailing' : '🤝 Tail'}</button><button data-match="${b.id}">Copy bet</button>`}<a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(share)}">Share on X</a></div>
+  <div>${own ? (b.status === 'Open' ? ['Won', 'Lost', 'Push'].map(s => `<button data-id="${b.id}" data-set="${s}">${s}</button>`).join('') : '') + `<button data-edit="${b.id}">Edit</button>` : `<button data-tailu="${b.id}">${t.some(x => x.user_id === me.id) ? '✓ Tailing' : '🤝 Tail'}</button><button data-match="${b.id}">Copy bet</button>`}<a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(share)}">Share on X</a></div>
   <div>${['🔥', '💰', '😂', '💀'].map(x => { const l = r.filter(y => y.emoji === x); return `<button class="${l.some(y => y.user_id === me.id) ? 'on' : ''}" data-react="${x}" data-bet="${b.id}">${x} ${l.length || ''}</button>`; }).join('')}</div>
   <details ${c.length ? 'open' : ''}><summary>💬 ${c.length} comments</summary>${c.map(x => `<p><b>${who(x.user_id)}</b> ${lines(x.body)} ${x.user_id === me.id ? `<button data-uncomment="${x.id}">✕</button>` : ''}</p>`).join('')}<input maxlength="500" placeholder="Comment" aria-label="Comment"><button data-comment="${b.id}">Send</button></details></article>`;
 };
@@ -616,22 +624,143 @@ let hold;
 const stop = () => clearTimeout(hold);
 document.addEventListener('pointerup', stop); document.addEventListener('pointercancel', stop);
 document.addEventListener('contextmenu', e => { if (e.target.closest('[data-t="Home"]')) e.preventDefault(); });
-document.addEventListener('pointerdown', e => {
-  if (!e.target.closest('[data-t="Home"]')) return;
-  hold = setTimeout(() => {
-    const o = document.createElement('div'); o.className = 'egg';
-    o.innerHTML = '<h2>4th quarter. 0:01. You need this kick.</h2><div class="posts">┃┃</div><div class="ball">🏈</div><button>KICK</button><p>Tap while the ball is centered.</p>';
-    document.body.append(o);
-    const ball = o.querySelector('.ball'), btn = o.querySelector('button'), start = Date.now();
-    let x = 0, kicked = false;
-    const move = setInterval(() => { x = Math.sin((Date.now() - start) / 220) * 130; ball.style.transform = `translateX(${x}px)`; }, 30);
-    btn.onclick = () => {
-      if (kicked) return o.remove();
-      kicked = true; clearInterval(move); ball.style.transform = `translate(${x}px,-170px) scale(.6)`;
-      o.querySelector('p').textContent = Math.abs(x) < 35 ? '🎉 IT’S GOOD! The parlay lives!' : '💀 WIDE. Classic bad beat.'; btn.textContent = 'Close';
-    };
-  }, 1200);
+
+/* Upgrade 5: legs, unit tails, calendar, levels, home feed, field goal */
+const ustr = (n, id) => `${(n / unitOf(id)).toFixed(2)}u`;
+const legKey = l => split(l)[0];
+function legRows(b, own) {
+  const legs = b.legs.split('\n'), res = b.legres || {}, multi = legs.length > 1;
+  const count = v => legs.filter(l => res[legKey(l)] === v).length;
+  return legs.map((l, i) => { const [n, o] = split(l), v = res[n];
+    return `<div class="pick"><span>${{ W: '✅ ', L: '❌ ', V: '⚪ ' }[v] || ''}${esc(n)}</span><span>${esc(o)}</span></div>${multi && own && b.status === 'Open' ? `<div>${[['W', 'Won'], ['L', 'Lost'], ['V', 'Void']].map(([k, t]) => `<button class="${v === k ? 'on' : ''}" data-mark="${k}" data-bet="${b.id}" data-i="${i}">${t}</button>`).join('')}</div>` : ''}`; }).join('') +
+    (multi ? `<meter min="0" max="${legs.length - count('V') || 1}" value="${count('W')}"></meter><small>${count('W')} won · ${count('L')} lost · ${count('V')} void · ${legs.length - count('W') - count('L') - count('V')} live</small>` : '');
+}
+async function markLeg(id, i, k) {
+  const b = bets.find(x => x.id == id), legs = b.legs.split('\n'), res = { ...b.legres, [legKey(legs[i])]: k }, up = { legres: res };
+  const all = legs.map(l => res[legKey(l)]);
+  if (all.includes('L')) { if (confirm('A leg lost. Settle this parlay as Lost?')) up.status = 'Lost'; }
+  else if (all.every(Boolean) && confirm('All legs are graded. Settle the parlay?')) {
+    up.status = all.includes('W') ? 'Won' : 'Push';
+    if (up.status === 'Won' && all.includes('V')) {
+      const live = legs.filter((l, j) => all[j] === 'W'), auto = b.type === 'Parlay' && live.every(l => split(l)[1]);
+      const pay = auto ? b.stake * live.reduce((a, l) => a * dec(+split(l)[1]), 1) - (b.bonus ? b.stake : 0) : +prompt('A leg was voided. Enter the payout your sportsbook shows:', b.payout);
+      if (!(pay > 0)) return say('Not settled: enter a valid payout.');
+      up.payout = +pay.toFixed(2);
+    }
+  }
+  const { error } = await sb.from('bets').update(up).eq('id', id);
+  if (error) say(error.message); load();
+}
+async function tailBet(id) {
+  const b = bets.find(x => x.id == id);
+  if (tails.some(t => t.bet_id == id && t.user_id === me.id)) {
+    if (confirm('Stop tailing? Your copied bet stays in your history.')) { await sb.from('tails').delete().eq('bet_id', id).eq('user_id', me.id); load(); }
+    return;
+  }
+  const v = (prompt(`Tail for how much? Enter units (1.5) or dollars ($25). Your unit is $${unitOf()}.`, '1') || '').trim();
+  if (!v) return;
+  const stake = +(v.startsWith('$') ? +v.slice(1) : +v.replace(/u$/i, '') * unitOf()).toFixed(2);
+  if (!(stake > 0)) return say('Enter a number like 1.5 or $25.');
+  const { placed, book, sport, type, market, category, subcategory, legs, odds } = b;
+  const { error } = await sb.from('bets').insert({ placed: day(), book, sport, type, market, category, subcategory, legs, odds, stake, payout: +(stake * dec(odds)).toFixed(2), status: 'Open', notes: 'Tailed from ' + (people.find(p => p.id === b.user_id)?.name || 'a friend') });
+  if (error) return say(error.message);
+  await sb.from('tails').insert({ bet_id: b.id }); say(`Tailed for ${ustr(stake)}.`); load();
+}
+const winPts = o => o >= 2000 ? Math.min(150 + Math.floor((o - 2000) / 1000) * 25, 300) : o >= 1000 ? 100 : o >= 600 ? 75 : o >= 300 ? 50 : o >= 100 ? 20 : 15;
+points = list => {
+  const perDay = {};
+  return Math.round(list.reduce((a, b) => {
+    const key = b.user_id + b.placed; perDay[key] = (perDay[key] || 0) + 1;
+    const mult = { Parlay: 1.2, 'Same game parlay': 1.1 }[b.type] || 1;
+    return a + (perDay[key] <= 5 ? 10 : 0) + (b.status === 'Won' ? winPts(b.odds) * mult : 0) + tails.filter(t => t.bet_id === b.id).length * 3;
+  }, 0));
+};
+function progress(mine) {
+  const p = points(mine), lv = level(p), base = 100 * (lv - 1) ** 2, next = 100 * lv ** 2, won = mine.filter(b => b.status === 'Won');
+  const badges = [['🎟️ First ticket', mine.length], ['✅ First win', won.length], ['🔟 Ten wins', won.length >= 10], ['🧩 Parlay hit', won.some(b => b.type !== 'Straight')], ['🚀 +600 hit', won.some(b => b.odds >= 600)], ['🌕 +2000 hit', won.some(b => b.odds >= 2000)]];
+  return `<section><h2>${rank(p)}</h2>${p} points · ${next - p} to level ${lv + 1}<meter min="${base}" max="${next}" value="${p}"></meter>${badges.map(([n, ok]) => `<span class="chip" style="opacity:${ok ? 1 : .35}">${n}</span> `).join('')}</section>`;
+}
+let month = day().slice(0, 7), metric = 'Units', span = 'Daily';
+function heat(v, full) {
+  const t = Math.min(Math.abs(v) / full, 1);
+  return v > 0 ? `background:hsl(145 ${50 + 50 * t}% ${82 - 47 * t}%);color:#071b10` : v < 0 ? `background:hsl(350 70% ${78 - 53 * t}%);color:${t > .4 ? '#fff' : '#300'}` : '';
+}
+function calendar(mine) {
+  const [y, m] = month.split('-').map(Number), first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
+  const cells = Array.from({ length: days }, (_, i) => {
+    const d = `${month}-${String(i + 1).padStart(2, '0')}`, s = stats(mine.filter(b => b.placed === d));
+    const has = s.rec !== '0-0-0', v = metric === 'ROI' ? parseFloat(s.roi) || 0 : metric === 'Units' ? s.net / unitOf() : s.net;
+    return `<div style="${has ? heat(v, { ROI: 100, Units: 5, Dollars: 5 * unitOf() }[metric]) : ''}">${i + 1}<b>${has ? v.toFixed(metric === 'ROI' ? 0 : 1) + { ROI: '%', Units: 'u', Dollars: '$' }[metric] : ''}</b></div>`;
+  });
+  const keyOf = d => { if (span === 'Monthly') return d.slice(0, 7); if (span === 'Yearly') return d.slice(0, 4); if (span === 'Daily') return d; const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return 'Week of ' + x.toLocaleDateString('en-CA'); };
+  const g = {}; mine.forEach(b => (g[keyOf(b.placed)] ||= []).push(b));
+  const pick = (id, list, cur) => `<select id="${id}" aria-label="${id}">${list.map(x => `<option ${x === cur ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+  return `<h2>Calendar</h2><nav><button data-month="-1">‹</button><button disabled>${new Date(y, m - 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })}</button><button data-month="1">›</button></nav>${pick('metric2', ['Units', 'ROI', 'Dollars'], metric)}
+  <div class="cal">${[...'SMTWTFS'].map(x => `<small>${x}</small>`).join('')}${'<i></i>'.repeat(first)}${cells.join('')}</div>
+  <h2>Breakdown</h2>${pick('span', ['Daily', 'Weekly', 'Monthly', 'Yearly'], span)}${table(HEAD, Object.keys(g).sort().reverse().slice(0, 31).map(k => row(k, stats(g[k]))))}`;
+}
+$('#summary').insertAdjacentHTML('afterend', '<section id="cal"></section><div id="levels"></div>');
+const social4 = social;
+social = () => { social4(); const mine = bets.filter(b => b.user_id === me.id); $('#cal').innerHTML = calendar(mine); $('#levels').innerHTML = progress(mine); };
+const home4 = home;
+home = () => {
+  home4();
+  const mine = bets.filter(b => b.user_id === me.id), s = stats(mine.filter(inPeriod)), today = mine.filter(b => b.placed === day());
+  const live = bets.filter(b => b.user_id !== me.id && b.status === 'Open' && inCrew(b.user_id)).slice(0, 15);
+  $('#home .acts').insertAdjacentHTML('afterend', `<section><h2>Performance</h2><nav id="periods3">${PERIODS.map(p => `<button class="${p === period ? 'on' : ''}">${p}</button>`).join('')}</nav><div class="big ${cls(s.net)}">${money(s.net)}</div>${s.rec} · ROI ${s.roi}</section>
+  <section><h2>Live in your group</h2>${live.map(b => `<details class="feed"><summary>${who(b.user_id)} · ${esc(legKey(b.legs.split('\n')[0]))}${b.legs.includes('\n') ? ` +${b.legs.split('\n').length - 1}` : ''} · ${b.odds > 0 ? '+' : ''}${b.odds} · ${ustr(b.stake, b.user_id)}</summary>${card(b)}</details>`).join('') || '<p>No live wagers right now.</p>'}</section>
+  <h2>Today’s wagers</h2>${today.map(card).join('') || '<p>Nothing yet today.</p>'}`);
+};
+document.addEventListener('change', e => {
+  if (e.target.id === 'metric2') { metric = e.target.value; render(); }
+  if (e.target.id === 'span') { span = e.target.value; render(); }
 });
+document.addEventListener('click', e => {
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.mark) markLeg(d.bet, +d.i, d.mark);
+  if (d.tailu) tailBet(+d.tailu);
+  if (d.month) { const [y, m] = month.split('-').map(Number); month = new Date(y, m - 1 + +d.month, 15).toLocaleDateString('en-CA').slice(0, 7); render(); }
+});
+function fieldGoal() {
+  if ($('.egg')) return;
+  const o = document.createElement('div'); o.className = 'egg';
+  o.innerHTML = '<div id="hud"></div><canvas width="320" height="440" aria-label="Field goal game"></canvas><p>Swipe up from the ball to kick. Aim against the wind.</p><button>Close</button>';
+  document.body.append(o);
+  const cv = o.querySelector('canvas'), c = cv.getContext('2d');
+  let made = 0, tries = 0, yards = 25, wind, ball, from, msg = '';
+  const next = () => { wind = Math.round(Math.random() * 16 - 8); ball = { x: 160, y: 400, z: 0 }; };
+  const line = (a, b, d, e, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
+  const draw = () => {
+    c.clearRect(0, 0, 320, 440); const half = 1900 / (yards + 20);
+    for (let y = 230; y < 440; y += 40) line(0, y, 320, y, '#fff5', 2);
+    line(160, 235, 160, 160, '#ffd21f', 8); line(160 - half, 160, 160 + half, 160, '#ffd21f', 7);
+    for (const x of [160 - half, 160 + half]) line(x, 162, x, 40, '#ffd21f', 7);
+    c.font = `${34 - ball.z * 16}px serif`; c.textAlign = 'center'; c.fillText('🏈', ball.x, ball.y);
+    o.querySelector('#hud').textContent = `${yards} yds · wind ${wind > 0 ? '→' : '←'} ${Math.abs(wind)} · ${made}/${tries} ${msg}`;
+  };
+  const kick = (dx, power) => {
+    const need = .35 + (yards - 25) / 100, endX = 160 + dx * 1.3 + wind * yards / 10, start = performance.now();
+    const half = 1900 / (yards + 20), off = Math.abs(endX - 160), short = power < need;
+    const good = !short && off < half - 6, post = !short && Math.abs(off - half) <= 6;
+    msg = '';
+    const fly = now => {
+      if (!o.isConnected) return;
+      const t = Math.min((now - start) / 1100, 1), endY = short ? 250 : 100;
+      ball = { x: 160 + (endX - 160) * t, y: 400 + (endY - 400) * t - Math.sin(Math.PI * t) * 90, z: t };
+      draw();
+      if (t < 1) return requestAnimationFrame(fly);
+      tries++; if (good) { made++; yards += 5; } else yards = 25;
+      msg = good ? 'IT’S GOOD!' : post ? 'DOINK off the upright!' : short ? 'Short.' : 'Wide.';
+      draw(); setTimeout(() => { next(); draw(); }, 900);
+    };
+    requestAnimationFrame(fly);
+  };
+  cv.onpointerdown = e => { if (ball.y === 400) { from = e; cv.setPointerCapture(e.pointerId); } };
+  cv.onpointerup = e => { if (!from) return; const up = from.clientY - e.clientY, dx = e.clientX - from.clientX; from = null; if (up > 30) { ball.y = 399; kick(dx, Math.min(up / 250, 1)); } };
+  o.querySelector('button').onclick = () => o.remove();
+  next(); draw();
+}
+document.addEventListener('pointerdown', e => { if (e.target.closest('[data-t="Home"]')) hold = setTimeout(fieldGoal, 900); });
 </script><script>(()=>{const b=document.createElement('button');b.id='theme-toggle';b.type='button';b.textContent='🌙 Dark mode';const h=document.querySelector('header');if(!h)return;h.appendChild(b);if(localStorage.getItem('slip-ledger-theme')==='dark')document.body.classList.add('dark');const sync=()=>b.textContent=document.body.classList.contains('dark')?'☀️ Light mode':'🌙 Dark mode';sync();b.onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('slip-ledger-theme',document.body.classList.contains('dark')?'dark':'light');sync();};})();</script></body></html>
 
 <script>
