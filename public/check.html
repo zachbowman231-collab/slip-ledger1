@@ -22,6 +22,17 @@ const DB = 'https://ysvdautjixntgwjcrkgc.supabase.co', KEY = 'sb_publishable_J0o
     });
     if (!bad) say('3. Script blocks: no syntax errors');
   } catch (e) { say('2. Could not read the live app file (' + e.message + ')'); }
+  for (const [label, path] of [['NFL', 'football/nfl'], ['NBA', 'basketball/nba']]) {
+    const base = 'https://site.api.espn.com/apis/site/v2/sports/' + path + '/teams';
+    try {
+      const r = await fetch(base);
+      const teams = (await r.json()).sports[0].leagues[0].teams;
+      say(label + ' teams: ' + r.status + ', ' + teams.length + ' found');
+      const rr = await fetch(base + '/' + teams[0].team.id + '/roster');
+      const list = ((await rr.json()).athletes || []).flatMap(a => a.items || [a]);
+      say(label + ' roster: ' + rr.status + ', ' + list.length + ' players, first: ' + (list[0]?.displayName || list[0]?.fullName || 'none'));
+    } catch (e) { say(label + ' name feed failed: ' + e.message); }
+  }
   say('Done. Screenshot this page.');
 })();
 </script>
