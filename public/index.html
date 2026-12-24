@@ -82,7 +82,17 @@ svg.jersey{width:36px;height:33px;flex:none;vertical-align:middle;margin-right:6
 #msg:not(:empty){position:fixed;left:16px;right:16px;bottom:92px;z-index:90;max-width:520px;margin:auto;background:#17133a;color:#fff;padding:14px 18px;border-radius:18px;box-shadow:0 10px 30px #0006}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:95;overflow:hidden}.confetti i{position:absolute;top:-20px;width:10px;height:16px;animation:drop 2.2s ease-in forwards}@keyframes drop{to{transform:translateY(110vh) rotate(720deg)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.card13{grid-column:1/-1;border:1px solid var(--line);border-radius:22px;padding:14px;background:var(--soft)}.card13 h3,.card13 summary{margin:0 0 10px;font-size:17px;font-weight:800}.card13 summary{cursor:pointer;margin:0;padding:4px 0}.card13[open] summary{margin-bottom:12px}
+.card13 input,.card13 select,.card13 textarea{background-color:var(--card);border-color:var(--line)}.card13>.grid{align-items:end}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;opacity:.95}.field input,.field select{font-size:16px;font-weight:400}
+#bf>button.go{position:sticky;bottom:12px;z-index:4;grid-column:1/-1;min-height:58px;font-size:19px;box-shadow:0 10px 24px #6541f580}
+.wb{position:relative;border-color:#aab0bc;background:repeating-linear-gradient(#fdfefd 0 31px,#e8edf5 31px 32px)}
+.wb:after{content:"";position:absolute;bottom:-15px;right:24px;width:120px;height:9px;border-radius:9px;background:linear-gradient(90deg,#c0182b 0 30%,transparent 30% 35%,#1b2a8a 35% 65%,transparent 65% 70%,#0a7a3d 70%)}
+.home-wb{font-size:17px}.home-wb h2{font-size:23px;color:#17133a}.write{display:flex;gap:8px}.write input{flex:1;min-width:0;background:#fff;color:#1b2a8a;border-color:#c9cfdb;font-family:'Permanent Marker',cursive}
+#nav [data-t="Home"]{order:-3}#nav [data-t="Add bet"]{order:-2}#nav [data-t="Whiteboard"]{order:-1}
+.money small{display:block;font-size:11px;opacity:.65}
 </style>
+
 
 
 </head><body>
@@ -1173,10 +1183,10 @@ function paint() {
   $('#vg').innerHTML = [...$('#pg').options].slice(1).map(o => { const x = list.find(y => y[0] === o.value); return `<button type="button" class="${$('#pg').value === o.value ? 'on' : ''}" data-set12="pg" data-v="${o.value}"><span>${jersey(x[4], sport)}<i>@</i>${jersey(x[5], sport)}</span><b>${esc(x[4])} · ${esc(x[5])}</b><small>${new Date(x[1]).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</small></button>`; }).join('');
   const q = $('#psearch').value.toLowerCase(), options = g ? [...$('#ps').options] : [];
   $('#psearch').hidden = options.length < 4;
-  $('#vs').innerHTML = options.filter(o => !o.value.startsWith('p:') || o.text.toLowerCase().includes(q)).slice(0, q ? 30 : 15).map(o => {
+  $('#vs').innerHTML = options.filter(o => !o.value.startsWith('p:') || o.text.toLowerCase().includes(q)).slice(0, 30).map(o => {
     const p = o.value.startsWith('p:') && sportData().players.find(x => x[0] === o.value.slice(2));
     const icon = o.value === 'game' ? '<i>🎯</i>' : jersey(p ? p[1] : o.value === 'away' ? g[4] : g[5], sport);
-    return `<button type="button" class="${$('#ps').value === o.value ? 'on' : ''}" data-set12="ps" data-v="${esc(o.value)}">${icon}<span>${esc(p ? p[0] : o.text)}<small>${p ? esc(p[2]) : ''}</small></span></button>`;
+    return `<button type="button" class="${$('#ps').value === o.value ? 'on' : ''}" data-set12="ps" data-v="${esc(o.value)}">${icon}<span>${esc(p ? p[0] : o.text)}<small>${p ? esc(p[2]) + (p[4] ? ' · ★ starter' : '') : ''}</small></span></button>`;
   }).join('') + (g && options.length > 18 && !q ? '<small>Search to find more players.</small>' : '');
   const chipRow = id => [...$('#' + id).options].map(o => `<button type="button" class="${$('#' + id).value === o.value ? 'on' : ''}" data-set12="${id}" data-v="${esc(o.value)}">${esc(o.text)}</button>`).join('');
   $('#vt').innerHTML = chipRow('pt'); $('#vd').innerHTML = $('#pd').hidden ? '' : chipRow('pd');
@@ -1231,6 +1241,68 @@ load = async () => {
   if (wins && now.some(id => !wins.has(id))) confetti();
   wins = new Set(now);
 };
+
+/* Upgrade 13: tidy bet form, odds formats, starters first, whiteboard up front */
+const UNIT = [['QB', 'RB', 'FB', 'WR', 'TE'], ['PK', 'K'], ['DE', 'DT', 'NT', 'DL', 'EDGE', 'LB', 'ILB', 'OLB', 'MLB', 'CB', 'S', 'FS', 'SS', 'DB']];
+function playerKey(name) {
+  const p = sportData()?.players.find(x => x[0] === name);
+  if (!p) return [0];
+  if (f.sport.value !== 'NFL') return [p[4] ? 0 : 1, 0, 0];
+  const unit = UNIT.findIndex(u => u.includes(p[2]));
+  return [p[4] ? 0 : 1, unit < 0 ? 3 : unit, unit < 0 ? 0 : UNIT[unit].indexOf(p[2])];
+}
+const oldPaint = paint;
+paint = () => {
+  const list = [...$('#ps').options], players = list.filter(o => o.value.startsWith('p:')), chosen = $('#ps').value;
+  players.map(o => [o, [...playerKey(o.value.slice(2)), o.value]]).sort((a, b) => { for (let i = 0; i < 4; i++) { if (a[1][i] < b[1][i]) return -1; if (a[1][i] > b[1][i]) return 1; } return 0; }).forEach(([o]) => $('#ps').append(o));
+  $('#ps').value = chosen; oldPaint();
+  if (chosen.startsWith('p:')) f.market.value = / TD$/.test($('#pt').value) ? $('#pt').value : 'Player prop';
+};
+function toAmerican(raw) {
+  const t = String(raw).trim().toLowerCase();
+  if (/^\d+\/\d+$/.test(t)) { const [a, b] = t.split('/').map(Number); return a && b ? amer(1 + a / b) : null; }
+  if (/^(\d*\.\d+x?|\d+x)$/.test(t)) { const d = parseFloat(t); return d > 1 ? amer(d) : null; }
+  const o = Number(t); return Math.abs(o) >= 100 ? Math.round(o) : null;
+}
+const oldCard13 = card;
+card = b => oldCard13(b).replace(/Odds<b>([+-]?\d+)<\/b>/, (m, o) => `${m}<small>${dec(+o).toFixed(2)} dec · ${Math.round(100 / dec(+o))}%</small>`);
+
+/* Form grouped into cards */
+const group = (title, nodes, more) => {
+  const el = document.createElement(more ? 'details' : 'div'); el.className = 'card13';
+  el.innerHTML = `<${more ? 'summary' : 'h3'}>${title}</${more ? 'summary' : 'h3'}><div class="grid"></div>`;
+  el.lastElementChild.append(...nodes.filter(Boolean)); return el;
+};
+const field = (label, input) => { const l = document.createElement('label'); l.className = 'field'; l.textContent = label; l.append(input); return l; };
+const oddsChips = f.odds.previousElementSibling, stakeChips = f.stake.previousElementSibling;
+f.market.options[0] && (f.market.ariaLabel = 'Type of bet');
+const convert = document.createElement('input'); convert.placeholder = 'Decimal 2.50, fraction 5/2, or 3x'; convert.setAttribute('aria-label', 'Convert other odds');
+convert.oninput = () => { const o = toAmerican(convert.value); if (o === null) return; f.odds.value = o; payoutManuallyEdited = false; f.odds.dispatchEvent(new Event('input', { bubbles: true })); };
+$('#po').placeholder = 'Odds: -110, 2.5, 5/2, 3x'; $('#po').inputMode = 'text';
+$('#po').onchange = () => { const o = toAmerican($('#po').value); if (o !== null) $('#po').value = o; };
+const top13 = f.querySelector('.seg'), save = f.querySelector('button.go:not(#padd):not([type=button])');
+top13.after(
+  group('🎯 Your pick', [$('#builder'), $('#legs'), $('#helper'), $('#addleg'), $('#rr')]),
+  group('🏟️ Game and book', [$('#c-sport'), f.sport, field('Sportsbook', f.book), field('Date', f.placed), field('Type of bet', f.market)]),
+  group('💵 Odds and stake', [field('Odds (American)', f.odds), field('Other odds format', convert), oddsChips, stakeChips, field('Stake $', f.stake), field('Total payout $', f.payout), $('#calc')]),
+  group('⚙️ More: result, promo, notes', [$('#c-status'), f.status, f.promo, f.boost, f.promoval, f.bonus.parentElement, field('Category', f.category), field('Subcategory', f.subcategory), $('#saved-select')?.parentElement, f.querySelector('[aria-label="Confidence"]'), f.notes, f.post.parentElement], true));
+const oldFill13 = fill; fill = d => { oldFill13(d); if (d.status && d.status !== 'Open' || d.notes || d.promo) f.querySelector('details.card13').open = true; };
+
+/* Whiteboard front and center */
+HIDE.me = HIDE.me.filter(x => x !== 'Whiteboard');
+const oldHome13 = home;
+home = () => {
+  oldHome13();
+  const notes = posts.filter(p => p.board === 'group').slice(0, 4);
+  $('#home .hero').insertAdjacentHTML('afterend', `<div class="wb home-wb"><h2>📝 Group whiteboard</h2>${notes.map((p, i) => `<p style="color:${['#1b2a8a', '#c0182b', '#0a7a3d', '#111'][i % 4]}">• ${lines(p.body)} <small>${who(p.user_id)}</small></p>`).join('') || '<p>Blank board. Drop the first take!</p>'}<div class="write"><input id="qnote" maxlength="500" placeholder="Write on the board" aria-label="Write on the group board"><button id="qpost">✏️ Post</button></div><button data-go="Whiteboard">Open all boards →</button></div>`);
+};
+document.addEventListener('click', async e => {
+  if (e.target.closest('#qpost')) {
+    const body = $('#qnote').value.trim(); if (!body) return;
+    const { error } = await sb.from('posts').insert({ body, board: 'group' });
+    if (error) return say(error.message); load();
+  }
+});
 </script><script>(()=>{const b=document.createElement('button');b.id='theme-toggle';b.type='button';b.textContent='🌙 Dark mode';const h=document.querySelector('header');if(!h)return;h.appendChild(b);if(localStorage.getItem('slip-ledger-theme')==='dark')document.body.classList.add('dark');const sync=()=>b.textContent=document.body.classList.contains('dark')?'☀️ Light mode':'🌙 Dark mode';sync();b.onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('slip-ledger-theme',document.body.classList.contains('dark')?'dark':'light');sync();};})();</script></body></html>
 
 <script>
