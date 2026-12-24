@@ -1025,6 +1025,18 @@ home = () => {
   const s = mode === 'me' && streak(bets.filter(b => b.user_id === me.id));
   if (s) $('#home').insertAdjacentHTML('afterbegin', `<div class="streak ${s.won ? 'hot' : 'cold'}">${s.won ? '🔥' : '🧊'} ${s.n} ${s.won ? (s.n > 1 ? 'wins' : 'win') : (s.n > 1 ? 'losses' : 'loss')} in a row</div>`);
 };
+
+/* Upgrade 10: names come from this site's own rosters.json */
+let rosterFile;
+loadSport = async sport => {
+  if (!FEEDS[sport] || state[sport] === 'loading' || state[sport] === 'ok') return;
+  state[sport] = 'loading'; helper();
+  try {
+    rosterFile ||= await getJson('/rosters.json');
+    TEAMS[sport] = rosterFile[sport].teams; PL[sport] = rosterFile[sport].players; state[sport] = 'ok';
+  } catch { rosterFile = null; state[sport] = 'failed'; }
+  helper();
+};
 </script><script>(()=>{const b=document.createElement('button');b.id='theme-toggle';b.type='button';b.textContent='🌙 Dark mode';const h=document.querySelector('header');if(!h)return;h.appendChild(b);if(localStorage.getItem('slip-ledger-theme')==='dark')document.body.classList.add('dark');const sync=()=>b.textContent=document.body.classList.contains('dark')?'☀️ Light mode':'🌙 Dark mode';sync();b.onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('slip-ledger-theme',document.body.classList.contains('dark')?'dark':'light');sync();};})();</script></body></html>
 
 <script>
