@@ -30,7 +30,7 @@ jobs:
                   assert len(players) > 300, sport + ' roster looks incomplete'
               out[sport] = {'teams': [t['displayName'] for t in teams], 'players': players}
               print(sport, len(teams), 'teams', len(players), 'players')
-          json.dump(out, open('rosters.json', 'w'), separators=(',', ':'))
+          json.dump(out, open('public/rosters.json', 'w'), separators=(',', ':'))
           PY
           git config user.name roster-bot
           git config user.email roster-bot@users.noreply.github.com
