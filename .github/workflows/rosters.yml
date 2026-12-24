@@ -32,10 +32,23 @@ jobs:
                   assert len(players) > 300, sport + ' roster looks incomplete'
               extra = '&groups=80' if sport == 'NCAAF' else '&groups=50' if sport == 'NCAAB' else ''
               games = []
-              for e in get(base + path + '/scoreboard?limit=500&dates=' + dates + extra).get('events', []):
-                  side = {c['homeAway']: c['team'] for c in e['competitions'][0]['competitors']}
-                  a, h = side['away'], side['home']
-                  games.append([e['id'], e['date'], a['displayName'], h['displayName'], a.get('abbreviation', ''), h.get('abbreviation', '')])
+              for n in range(-1, 9):
+                  url = base + path + '/scoreboard?dates=' + format(now + datetime.timedelta(days=n), '%Y%m%d')
+                  events = []
+                  for attempt in (url + extra, url):
+                      try:
+                          events = get(attempt).get('events', [])
+                          break
+                      except Exception as err:
+                          print('Schedule request failed:', err, attempt)
+                  for e in events:
+                      try:
+                          side = {c['homeAway']: c['team'] for c in e['competitions'][0]['competitors']}
+                          a, h = side['away'], side['home']
+                          games.append([e['id'], e['date'], a['displayName'], h['displayName'], a.get('abbreviation', ''), h.get('abbreviation', '')])
+                      except KeyError:
+                          pass
+              print(sport, len(games), 'games')
               out[sport] = {'games': games, 'teams': [t['displayName'] for t in teams], 'players': players}
               print(sport, len(teams), 'teams', len(players), 'players')
           json.dump(out, open('public/rosters.json', 'w'), separators=(',', ':'))
