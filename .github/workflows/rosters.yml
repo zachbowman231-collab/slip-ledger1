@@ -29,6 +29,19 @@ jobs:
                       for a in get(base + path + '/teams/' + t['id'] + '/roster').get('athletes', []):
                           for p in a.get('items', [a]):
                               players.append([p.get('displayName') or p.get('fullName'), t['abbreviation'], p.get('position', {}).get('abbreviation', ''), p.get('id')])
+                  starters = set()
+                  for t in teams:
+                      try:
+                          chart = get(base + path + '/teams/' + t['id'] + '/depthcharts')
+                          for group in chart.get('depthchart') or chart.get('items') or []:
+                              for key, pos in group.get('positions', {}).items():
+                                  for a in pos.get('athletes', [])[:3 if key.lower() == 'wr' else 1]:
+                                      starters.add(str(a.get('id') or a.get('athlete', {}).get('id')))
+                      except Exception as err:
+                          print('Depth chart failed:', err)
+                  for p in players:
+                      p.append(1 if str(p[3]) in starters else 0)
+                  print(sport, sum(p[4] for p in players), 'starters')
                   assert len(players) > 300, sport + ' roster looks incomplete'
               extra = '&groups=80' if sport == 'NCAAF' else '&groups=50' if sport == 'NCAAB' else ''
               games = []
