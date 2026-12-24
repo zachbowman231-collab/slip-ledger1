@@ -837,4 +837,196 @@ social = () => {
   const pairs = bets.filter(b => b.vs).map(b => [bets.find(x => x.id === b.vs), b]).filter(([a, b]) => a && (a.user_id === me.id || b.user_id === me.id));
   const rec = {};
   pairs.forEach(([a, b]) => { const [m, t] = a.user_id === me.id ? [a, b] : [b, a], r = rec[t.user_id] ||= [0, 0]; if (m.status === 'Won' && t.status === 'Lost') r[0]++; if (m.status === 'Lost' && t.status === 'Won') r[1]++; });
-  $('#vsbox').innerHTML = `<section><h2>Opposite-side record</h2>${Object.entries(rec).map(([id, r]) => `<p>You ${r[0]} – ${r[1]} ${who(id)}</p>`).join('') || '<p>Tap “Take other side” on a friend’s open bet to start one.</p>'}</section>${pairs.map(([a, b]) => `<section><h2>${who(a.user_id)} vs ${who(b.user_id)}</h2>${card(a)}${card(b)}</section>
+  $('#vsbox').innerHTML = `<section><h2>Opposite-side record</h2>${Object.entries(rec).map(([id, r]) => `<p>You ${r[0]} – ${r[1]} ${who(id)}</p>`).join('') || '<p>Tap “Take other side” on a friend’s open bet to start one.</p>'}</section>${pairs.map(([a, b]) => `<section><h2>${who(a.user_id)} vs ${who(b.user_id)}</h2>${card(a)}${card(b)}</section>`).join('')}`;
+  const fmt = (m, v) => m === 'Units' ? v.toFixed(2) + 'u' : m === 'ROI' ? v.toFixed(1) + '%' : '$' + v.toFixed(2);
+  const rows = gd.list.map((x, i) => ({ ...x, i, now: goalValue(x.metric) })), hit = rows.filter(x => x.now >= x.target);
+  $('#goalbox').innerHTML = `<section><h2>Bankroll</h2><div class="big">$${goalValue('Bankroll').toFixed(2)}</div>Withdrawn to savings: $${(+gd.withdrawn).toFixed(2)}</section>` + rows.map(x => `<section><b>${x.metric} goal: ${fmt(x.metric, x.target)}</b><meter min="0" max="${x.target}" value="${Math.max(x.now, 0)}"></meter>${fmt(x.metric, x.now)} now ${x.now >= x.target ? '🎉 Reached!' : ''} <button data-delgoal="${x.i}">Remove</button></section>`).join('');
+  $('#alerts').innerHTML = hit.map(x => `<section>🎯 <b>${x.metric} goal of ${fmt(x.metric, x.target)} reached!</b>${x.withdraw ? '<br>💸 Reminder: consider withdrawing some of it, then log it under Goals.' : ''}</section>`).join('');
+};
+const oldLoad6 = load;
+load = async () => {
+  const [r, g] = await Promise.all([sb.from('ratings').select('*'), sb.from('goals').select('*')]);
+  if (r.error || g.error) say('Run update6.sql in Supabase.');
+  ratings = r.data || []; const row6 = (g.data || []).find(x => x.user_id === me.id); hasGoals = !!row6; gd = row6?.data || { start: 0, withdrawn: 0, list: [] };
+  await oldLoad6();
+};
+$('#addgoal').onclick = () => { const target = +$('#gtarget').value; if (!(target > 0)) return say('Enter a target above zero.'); gd.list.push({ metric: $('#gmetric').value, target, withdraw: $('#gwd').checked }); saveGoals(); };
+$('#setstart').onclick = () => { gd.start = +$('#gstart').value || 0; saveGoals(); };
+$('#logwd').onclick = () => { const v = +$('#gamt').value; if (!(v > 0)) return say('Enter the amount you withdrew.'); gd.withdrawn = +gd.withdrawn + v; $('#gamt').value = ''; saveGoals(); };
+document.addEventListener('click', async e => {
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.fade) fade(d.fade);
+  if (d.delgoal) { gd.list.splice(+d.delgoal, 1); saveGoals(); }
+  if (d.rate) {
+    await sb.from('ratings').delete().eq('bet_id', d.bet).eq('user_id', me.id);
+    const { error } = await sb.from('ratings').insert({ bet_id: +d.bet, stars: +d.rate });
+    if (error) say(error.message); load();
+  }
+});
+TABS.push('Promos', 'Versus', 'Goals');
+
+/* Upgrade 7: Me/Group slider, tap chips, team helper, sport icons */
+let mode = 'me';
+const ICON = { NFL: '🏈', NCAAF: '🏈', NBA: '🏀', NCAAB: '🏀', WNBA: '🏀', NHL: '🏒', MLB: '⚾', Soccer: '⚽', Tennis: '🎾', Golf: '⛳', MMA: '🥊', Multiple: '🎯', Other: '🎲' };
+const TEAMS = Object.fromEntries(Object.entries({
+  NFL: 'Arizona Cardinals,Atlanta Falcons,Baltimore Ravens,Buffalo Bills,Carolina Panthers,Chicago Bears,Cincinnati Bengals,Cleveland Browns,Dallas Cowboys,Denver Broncos,Detroit Lions,Green Bay Packers,Houston Texans,Indianapolis Colts,Jacksonville Jaguars,Kansas City Chiefs,Las Vegas Raiders,Los Angeles Chargers,Los Angeles Rams,Miami Dolphins,Minnesota Vikings,New England Patriots,New Orleans Saints,New York Giants,New York Jets,Philadelphia Eagles,Pittsburgh Steelers,San Francisco 49ers,Seattle Seahawks,Tampa Bay Buccaneers,Tennessee Titans,Washington Commanders',
+  NBA: 'Atlanta Hawks,Boston Celtics,Brooklyn Nets,Charlotte Hornets,Chicago Bulls,Cleveland Cavaliers,Dallas Mavericks,Denver Nuggets,Detroit Pistons,Golden State Warriors,Houston Rockets,Indiana Pacers,LA Clippers,Los Angeles Lakers,Memphis Grizzlies,Miami Heat,Milwaukee Bucks,Minnesota Timberwolves,New Orleans Pelicans,New York Knicks,Oklahoma City Thunder,Orlando Magic,Philadelphia 76ers,Phoenix Suns,Portland Trail Blazers,Sacramento Kings,San Antonio Spurs,Toronto Raptors,Utah Jazz,Washington Wizards',
+  NHL: 'Anaheim Ducks,Boston Bruins,Buffalo Sabres,Calgary Flames,Carolina Hurricanes,Chicago Blackhawks,Colorado Avalanche,Columbus Blue Jackets,Dallas Stars,Detroit Red Wings,Edmonton Oilers,Florida Panthers,Los Angeles Kings,Minnesota Wild,Montreal Canadiens,Nashville Predators,New Jersey Devils,New York Islanders,New York Rangers,Ottawa Senators,Philadelphia Flyers,Pittsburgh Penguins,San Jose Sharks,Seattle Kraken,St. Louis Blues,Tampa Bay Lightning,Toronto Maple Leafs,Utah Mammoth,Vancouver Canucks,Vegas Golden Knights,Washington Capitals,Winnipeg Jets'
+}).map(([k, v]) => [k, v.split(',')]));
+const chips = (name, values) => values.map(v => `<button type="button" data-pickchip="${name}" data-v="${v}">${name === 'sport' ? ICON[v] || '🎲' : ''} ${v}</button>`).join('');
+for (const name of ['sport', 'status']) {
+  f[name].insertAdjacentHTML('beforebegin', `<div class="chips" id="c-${name}">${chips(name, [...f[name].options].map(o => o.value))}</div>`);
+  f[name].classList.add('gone');
+}
+f.odds.insertAdjacentHTML('beforebegin', '<div class="chips"><button type="button" id="flip">± Flip odds sign</button></div>');
+f.stake.insertAdjacentHTML('beforebegin', `<div class="chips">${[.5, 1, 2, 5].map(u => `<button type="button" data-u="${u}">${u}u</button>`).join('')}</div>`);
+$('#legs').insertAdjacentHTML('afterend', '<div class="chips" id="helper"></div>');
+let leg;
+function sync() { for (const n of ['sport', 'status']) document.querySelectorAll(`#c-${n} button`).forEach(x => x.classList.toggle('on', x.dataset.v === f[n].value)); }
+function helper() {
+  if (!leg?.isConnected) { $('#helper').innerHTML = ''; return; }
+  const list = TEAMS[f.sport.value], q = leg.value.trim().toLowerCase(), team = list?.find(t => q.startsWith(t.toLowerCase()));
+  const found = team ? ['Moneyline', 'Spread -', 'Spread +', 'Team total over ', 'Team total under '].map(x => [x, `${team} ${x}`]) : list && q.length > 1 ? list.filter(t => t.toLowerCase().includes(q)).slice(0, 6).map(t => [t, t]) : [];
+  $('#helper').innerHTML = found.map(([label, v]) => `<button type="button" data-fillleg="${v}">${label}</button>`).join('');
+}
+f.addEventListener('focusin', e => { if (e.target.closest('#legs')) { const [a, o] = e.target.closest('.leg').children; o.inputMode = 'text'; if (e.target === a) { leg = a; helper(); } } });
+f.addEventListener('input', e => { if (e.target === leg) helper(); });
+const oldFill7 = fill; fill = d => { oldFill7(d); sync(); };
+const oldHome7 = home;
+home = () => {
+  view = mode === 'me' ? 'mine' : 'group';
+  oldHome7();
+  document.querySelector('#home [data-view]')?.parentElement.remove();
+  for (const h of document.querySelectorAll('#home h2')) {
+    const groupOnly = h.textContent === 'Live in your group', box = h.closest('section');
+    if (mode === 'me' ? groupOnly : h.textContent === 'Performance') box.remove();
+    if (mode === 'group' && h.textContent === 'Today’s wagers') { while (h.nextElementSibling?.matches('article, p')) { const n = h.nextElementSibling; const next = n.nextElementSibling; if (next?.matches('article, p')) n.remove(); else { n.remove(); break; } } h.textContent = 'Group bets'; }
+  }
+  if (mode === 'group') { $('#home .tiles')?.remove(); $('#home .tiles + section')?.remove(); }
+  $('#alerts').hidden = mode === 'group';
+};
+$('#nav').insertAdjacentHTML('beforebegin', '<div id="mode" role="group" aria-label="Personal or group view"><button data-mode="me">👤 Me</button><button data-mode="group">👥 Group</button></div>');
+const HIDE = { me: ['Leaderboard', 'Whiteboard', 'Versus'], group: ['My stats', 'Ladders', 'Promos', 'Goals'] };
+const oldRender7 = render;
+render = () => {
+  if (HIDE[mode].includes(tab)) tab = 'Home';
+  oldRender7();
+  $('#mode').dataset.on = mode; $('#crew').hidden = mode === 'me';
+  document.querySelectorAll('#nav [data-t], #home [data-go]').forEach(x => x.hidden = HIDE[mode].includes(x.dataset.t || x.dataset.go));
+  sync();
+};
+const oldCard7 = card;
+card = b => oldCard7(b).replace('<div class="top"><span>', `<div class="top"><span><i class="sport">${ICON[b.sport] || '🎲'}</i>`);
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if (d.mode) { mode = d.mode; render(); }
+  if (d.pickchip) { f[d.pickchip].value = d.v; f[d.pickchip].dispatchEvent(new Event('change', { bubbles: true })); helper(); }
+  if (d.u) { f.stake.value = (d.u * unitOf()).toFixed(2); f.stake.dispatchEvent(new Event('input', { bubbles: true })); }
+  if (t.id === 'flip' && f.odds.value) { f.odds.value = -f.odds.value; f.odds.dispatchEvent(new Event('input', { bubbles: true })); }
+  if (d.fillleg) { leg.value = d.fillleg; leg.focus(); helper(); }
+  setTimeout(sync);
+});
+sync();
+
+/* Upgrade 8: NFL/NBA players and college teams from ESPN's unofficial feed */
+const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/';
+const FEEDS = { NFL: 'football/nfl', NBA: 'basketball/nba', NCAAF: 'football/college-football', NCAAB: 'basketball/mens-college-basketball' };
+const PROPS = { NFL: ['Anytime TD', 'First TD', 'passing yards', 'passing TDs', 'rushing yards', 'receiving yards', 'receptions'], NBA: ['points', 'rebounds', 'assists', '3-pointers made', 'points + rebounds + assists'] };
+const PL = {}, state = {};
+const getJson = async url => { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); };
+async function loadSport(sport) {
+  if (!FEEDS[sport] || state[sport] === 'loading' || state[sport] === 'ok') return;
+  const key = 'slip-roster-' + sport;
+  try {
+    const c = JSON.parse(localStorage.getItem(key));
+    if (c && Date.now() - c.at < 864e5) { TEAMS[sport] = c.teams; PL[sport] = c.players; state[sport] = 'ok'; return; }
+  } catch {}
+  state[sport] = 'loading'; helper();
+  try {
+    const teams = (await getJson(`${ESPN}${FEEDS[sport]}/teams?limit=1000`)).sports[0].leagues[0].teams.map(x => x.team);
+    TEAMS[sport] = teams.map(t => t.displayName);
+    let complete = true;
+    PL[sport] = !PROPS[sport] ? [] : (await Promise.all(teams.map(async t => {
+      try {
+        const r = await getJson(`${ESPN}${FEEDS[sport]}/teams/${t.id}/roster`);
+        return (r.athletes || []).flatMap(a => a.items || [a]).map(p => [p.displayName || p.fullName, t.abbreviation, p.position?.abbreviation || '']);
+      } catch { complete = false; return []; }
+    }))).flat().filter(p => p[0]);
+    state[sport] = 'ok';
+    if (complete) try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), teams: TEAMS[sport], players: PL[sport] })); } catch {}
+  } catch { state[sport] = 'failed'; }
+  helper();
+}
+const norm = v => v.toLowerCase().replace(/[.'’]/g, '');
+helper = () => {
+  if (!leg?.isConnected) { $('#helper').innerHTML = ''; return; }
+  const sport = f.sport.value, q = norm(leg.value.trim()), teams = TEAMS[sport] || [], players = PL[sport] || [];
+  const chip = (label, v, market) => `<button type="button" data-fillleg="${esc(v)}" data-market="${market || ''}">${esc(label)}</button>`;
+  const starts = name => q === norm(name) || q.startsWith(norm(name) + ' ');
+  const player = players.find(p => starts(p[0])), team = !player && teams.find(starts);
+  let out = '';
+  if (player) out = PROPS[sport].flatMap(x => / TD$/.test(x) ? [chip(x, `${player[0]} ${x}`, x)] : ['over', 'under'].map(side => chip(`${side === 'over' ? 'O' : 'U'} ${x}`, `${player[0]} ${x} ${side} `, 'Player prop'))).join('');
+  else if (team) out = [['Moneyline', 'Moneyline'], ['Spread -', 'Spread / line'], ['Spread +', 'Spread / line'], ['Team total over ', 'Total (over/under)'], ['Team total under ', 'Total (over/under)']].map(([x, m]) => chip(x, `${team} ${x}`, m)).join('');
+  else if (q.length > 1) out = players.filter(p => norm(p[0]).includes(q)).slice(0, 8).map(p => chip(`${p[0]} · ${p[1]} ${p[2]}`, p[0])).join('') + teams.filter(t => norm(t).includes(q)).slice(0, 5).map(t => chip(t, t)).join('');
+  const note = { loading: 'Loading names…', failed: 'Name list unavailable. You can still type it.' }[state[sport]];
+  $('#helper').innerHTML = (note ? `<small>${note}</small>` : '') + out;
+};
+f.addEventListener('focusin', e => { if (e.target.closest('#legs')) loadSport(f.sport.value); });
+document.addEventListener('click', e => {
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.pickchip === 'sport') loadSport(f.sport.value);
+  if (d.market) f.market.value = d.market;
+});
+
+/* Upgrade 9: team color badges, stat charts, streaks */
+const CLUBS = {
+  NFL: 'ARI97233f ATLa71930 BAL241773 BUF00338d CAR0085ca CHI0b162a CINfb4f14 CLE311d00 DAL003594 DENfb4f14 DET0076b6 GB203731 HOU03202f IND002c5f JAX006778 KCe31837 LV222222 LAC0080c6 LAR003594 MIA008e97 MIN4f2683 NE002244 NO8a7443 NYG0b2265 NYJ125740 PHI004c54 PIT101820 SFaa0000 SEA002244 TBd50a0a TEN0c2340 WSH5a1414',
+  NBA: 'ATLe03a3e BOS007a33 BKN222222 CHA1d1160 CHIce1141 CLE860038 DAL00538c DEN0e2240 DETc8102e GS1d428a HOUce1141 IND002d62 LACc8102e LAL552583 MEM5d76a9 MIA98002e MIL00471b MIN0c2340 NO0c2340 NY006bb6 OKC007ac1 ORL0077c0 PHI006bb6 PHX1d1160 PORe03a3e SAC5a2d81 SA222222 TORce1141 UTAH002b5c WSH002b5c',
+  NHL: 'ANAf47a38 BOS111111 BUF003087 CGYc8102e CARcc0000 CHIcf0a2c COL6f263d CBJ002654 DAL006847 DETce1126 EDM041e42 FLA041e42 LA222222 MIN154734 MTLaf1e2d NSH041e42 NJce1126 NYI00539b NYR0038a8 OTTc52032 PHIf74902 PIT111111 SJ006d75 SEA001628 STL002f87 TB002868 TOR00205b UTAH010101 VAN00205b VGK333f42 WSH041e42 WPG041e42'
+};
+const CLUB = {}, BY_ABBR = {};
+for (const [sport, str] of Object.entries(CLUBS)) str.split(' ').forEach((c, i) => { const club = [c.slice(0, -6), '#' + c.slice(-6)]; CLUB[sport + TEAMS[sport][i]] = club; BY_ABBR[sport + club[0]] = club; });
+function badge(text, sport) {
+  const known = Object.keys(CLUB).find(k => k.startsWith(sport) && text.includes(k.slice(sport.length)));
+  const team = known ? known.slice(sport.length) : TEAMS[sport]?.find(t => text.includes(t)), player = PL[sport]?.find(p => text.includes(p[0]));
+  let club = team ? CLUB[sport + team] : player && BY_ABBR[sport + player[1]];
+  if (!club && team) club = [team.split(' ').map(w => w[0]).join('').slice(0, 3), `hsl(${[...team].reduce((a, c) => a + c.charCodeAt(0), 0) % 360} 55% 32%)`];
+  return club ? `<i class="club" style="background:${club[1]}">${club[0]}</i>` : '';
+}
+const oldCard9 = card;
+card = b => oldCard9(b).replace(/<div class="pick"><span>([^<]*)/g, (m, text) => `<div class="pick"><span>${badge(text, b.sport)}${text}`);
+function streak(list) {
+  const done = list.filter(b => b.status === 'Won' || b.status === 'Lost').sort((a, b) => b.placed.localeCompare(a.placed) || b.id - a.id);
+  const n = done.findIndex(b => b.status !== done[0].status);
+  return done.length ? { n: n < 0 ? done.length : n, won: done[0].status === 'Won' } : null;
+}
+function viz(all) {
+  const list = all.filter(inPeriod), s = stats(list), [w, l, p] = s.rec.split('-').map(Number), total = w + l + p || 1;
+  const bars = key => {
+    const rows = uniqKeys(list, key).map(k => [k, stats(list.filter(b => b[key] === k))]).filter(r => r[1].rec !== '0-0-0').sort((a, b) => b[1].net - a[1].net);
+    const max = Math.max(1, ...rows.map(r => Math.abs(r[1].net)));
+    return rows.map(([k, x]) => `<div class="hbar"><span>${key === 'sport' ? ICON[k] || '🎲' : ''} ${esc(k)}</span><div><i style="width:${Math.max(4, 100 * Math.abs(x.net) / max)}%;${heat(x.net, max)}"></i></div><b class="${cls(x.net)}">${(x.net / unitOf()).toFixed(1)}u</b></div>`).join('') || '<p>Settle a bet to see this.</p>';
+  };
+  const days = Array.from({ length: 14 }, (_, i) => { const d = day(13 - i); return [d, stats(all.filter(b => b.placed === d)).net]; });
+  const top = Math.max(1, ...days.map(d => Math.abs(d[1])));
+  return `<section><h2>Win rate</h2><div class="donut" style="background:conic-gradient(var(--win) 0 ${100 * w / total}%,var(--loss) 0 ${100 * (w + l) / total}%,var(--line) 0)"><b>${w + l ? Math.round(100 * w / (w + l)) : 0}%</b></div><p class="mid">${w} won · ${l} lost · ${p} push</p></section>
+  <section><h2>Last 14 days</h2><div class="cols">${days.map(([d, v]) => `<div title="${d}: ${(v / unitOf()).toFixed(2)}u"><i style="height:${v ? Math.max(8, 100 * Math.abs(v) / top) : 3}%;${v ? heat(v, top) : 'background:var(--line)'}"></i><small>${+d.slice(8)}</small></div>`).join('')}</div></section>
+  <section><h2>Units by sport</h2>${bars('sport')}</section><section><h2>Units by sportsbook</h2>${bars('book')}</section>`;
+}
+const uniqKeys = (list, key) => [...new Set(list.map(b => b[key]))];
+$('#cal').insertAdjacentHTML('beforebegin', '<div id="viz"></div>');
+const social9 = social;
+social = () => { social9(); $('#viz').innerHTML = viz(bets.filter(b => b.user_id === me.id)); };
+const oldHome9 = home;
+home = () => {
+  oldHome9();
+  const tiles = $('#home .tiles'); if (tiles) $('#home .acts').after(tiles);
+  const s = mode === 'me' && streak(bets.filter(b => b.user_id === me.id));
+  if (s) $('#home').insertAdjacentHTML('afterbegin', `<div class="streak ${s.won ? 'hot' : 'cold'}">${s.won ? '🔥' : '🧊'} ${s.n} ${s.won ? (s.n > 1 ? 'wins' : 'win') : (s.n > 1 ? 'losses' : 'loss')} in a row</div>`);
+};
+</script><script>(()=>{const b=document.createElement('button');b.id='theme-toggle';b.type='button';b.textContent='🌙 Dark mode';const h=document.querySelector('header');if(!h)return;h.appendChild(b);if(localStorage.getItem('slip-ledger-theme')==='dark')document.body.classList.add('dark');const sync=()=>b.textContent=document.body.classList.contains('dark')?'☀️ Light mode':'🌙 Dark mode';sync();b.onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('slip-ledger-theme',document.body.classList.contains('dark')?'dark':'light');sync();};})();</script></body></html>
+
+<script>
+(()=>{let taps=0,timer;const brand=document.querySelector('header h1');if(!brand)return;brand.style.cursor='default';brand.addEventListener('click',()=>{taps++;clearTimeout(timer);timer=setTimeout(()=>taps=0,1500);if(taps>=5){taps=0;const d=document.createElement('div');d.className='easter-toast';d.textContent='🎰 The house always loses… in your spreadsheet. +1 luck';document.body.appendChild(d);setTimeout(()=>d.remove(),3500);}})})();
+</script>
