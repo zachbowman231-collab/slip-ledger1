@@ -109,7 +109,22 @@ header{background:linear-gradient(120deg,#17103f,#3b1f8f 60%,#8a2a86);max-width:
 #app:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 370px;column-gap:22px;align-content:start;align-items:start}#app>*{grid-column:1;min-width:0}
 #app>#side{grid-column:2;grid-row:1/span 30;position:sticky;top:12px;max-height:96vh;width:auto;transform:none;visibility:visible;background:none;padding:0;z-index:1;box-shadow:none}
 #sidetab,#sideclose,.home-podium{display:none}.tiles{grid-template-columns:repeat(4,1fr)}.subjects{grid-template-columns:repeat(3,1fr)}}
+#builder,#helper,#rr{display:none!important}
+section,.bet,.card13,.podium-card,.feed-card{border-radius:16px;box-shadow:0 1px 2px #17133a14,0 6px 18px #17133a0f;border:1px solid var(--line)}section{margin-bottom:24px}.bet{border-top:5px solid var(--c);margin:18px 0}
+button{border-width:1px}input,select,textarea{border-radius:12px}h2{letter-spacing:-.3px}
+.zone{display:flex;align-items:center;gap:10px;margin:30px 0 10px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;opacity:.75}.zone:after{content:"";flex:1;height:2px;background:linear-gradient(90deg,var(--felt),transparent)}.zone:before{display:none}
+#nav{backdrop-filter:blur(12px);background:color-mix(in srgb,var(--bg) 82%,transparent);border-radius:16px;padding:8px}#nav button{box-shadow:none;border-color:transparent;background:transparent}#nav button.on{background:linear-gradient(135deg,#6541f5,#a23df0)}
+.picker{grid-column:1/-1}.searchbar{display:flex;align-items:center;gap:8px;background:var(--card);border:2px solid var(--felt);border-radius:99px;padding:0 16px}.searchbar input{border:0!important;background:transparent!important;box-shadow:none}
+.results{display:grid;gap:6px;margin-top:8px}.results button{justify-content:flex-start;text-align:left;border-radius:12px;gap:8px}.results small,.who small{display:block;opacity:.6}
+.slip:not(:empty){margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}.who{display:flex;align-items:center;gap:8px}
+.addrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.addrow input{flex:1;min-width:90px;width:auto}
+#rrbox{grid-column:1/-1;border:1px dashed var(--felt);border-radius:14px;padding:12px}#rrbox small{display:block;opacity:.65}
+.ladder ol{list-style:none;padding:0 0 0 14px;margin:12px 0;border-left:4px solid var(--line);border-right:4px solid var(--line)}.ladder li{display:flex;gap:10px;align-items:center;padding:12px 10px 12px 0;border-bottom:4px solid var(--line)}.ladder li b{font-size:20px;min-width:62px}.ladder li em{margin-left:auto;font-style:normal;font-weight:800}.ladder li.Won em{color:var(--win)}.ladder li.Lost em{color:var(--loss)}
+.rung button{flex:none}
+[data-day]{cursor:pointer}[data-day].sel{outline:3px solid var(--felt)}#daybox{border-top:2px solid var(--line);margin:12px 0;padding-top:10px}
+#sidetab{bottom:auto;top:56%;writing-mode:vertical-rl;padding:12px 4px;font-size:13px;min-height:0;border-radius:0 12px 12px 0}
 </style>
+
 
 
 
@@ -378,7 +393,7 @@ f.onsubmit = async e => {
 };
 document.addEventListener('click', async e => {
   const t = e.target.closest('button') || e.target; if (t.tagName !== 'BUTTON' && !t.closest('#nav button')) return;
-  const where = t.closest('#nav') ? 'nav' : t.parentElement.id;
+  const where = t.closest('#nav') ? 'nav' : t.parentElement?.id || '';
   if (where === 'nav') { tab = t.dataset.t; say(''); render(); scrollTo(0, 0); }
   if (t.dataset.go) { tab = t.dataset.go; render(); scrollTo(0, 0); }
   if (t.dataset.set && confirm(`Mark this bet as ${t.dataset.set}?`)) {
@@ -765,7 +780,7 @@ function calendar(mine) {
   const cells = Array.from({ length: days }, (_, i) => {
     const d = `${month}-${String(i + 1).padStart(2, '0')}`, s = stats(mine.filter(b => b.placed === d));
     const has = s.rec !== '0-0-0', v = metric === 'ROI' ? parseFloat(s.roi) || 0 : metric === 'Units' ? s.net / unitOf() : s.net;
-    return `<div style="${has ? heat(v, { ROI: 100, Units: 5, Dollars: 5 * unitOf() }[metric]) : ''}">${i + 1}<b>${has ? v.toFixed(metric === 'ROI' ? 0 : 1) + { ROI: '%', Units: 'u', Dollars: '$' }[metric] : ''}</b></div>`;
+    return `<div data-day="${d}" style="${has ? heat(v, { ROI: 100, Units: 5, Dollars: 5 * unitOf() }[metric]) : ''}">${i + 1}<b>${has ? v.toFixed(metric === 'ROI' ? 0 : 1) + { ROI: '%', Units: 'u', Dollars: '$' }[metric] : ''}</b></div>`;
   });
   const keyOf = d => { if (span === 'Monthly') return d.slice(0, 7); if (span === 'Yearly') return d.slice(0, 4); if (span === 'Daily') return d; const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return 'Week of ' + x.toLocaleDateString('en-CA'); };
   const g = {}; mine.forEach(b => (g[keyOf(b.placed)] ||= []).push(b));
@@ -1401,6 +1416,218 @@ document.addEventListener('click', async e => {
     editNote = null; load();
   }
 });
+
+/* Upgrade 15: one search bar, round robin and ladder tickets, calendar days, cleaner home */
+const TD_TYPES = ['Anytime TD', 'First TD', '2+ TDs'], NO_LINE = t => t === 'Moneyline' || t === 'double-double' || TD_TYPES.includes(t);
+const signed = o => (o > 0 ? '+' : '') + o;
+function picker(box, cfg) {
+  let sel = null, type = '', side = 'over';
+  box.className = 'picker';
+  box.innerHTML = `<div class="searchbar">🔍<input type="search" placeholder="${cfg.hint}" aria-label="${cfg.hint}"></div><div class="results"></div><div class="slip"></div>`;
+  const input = box.querySelector('input'), results = box.querySelector('.results'), slip = box.querySelector('.slip');
+  const data = () => rosterFile?.[cfg.sport()];
+  const nextGame = abbr => (data()?.games || []).filter(g => (g[4] === abbr || g[5] === abbr) && new Date(g[1]) > Date.now() - 5 * 36e5).sort((a, b) => a[1].localeCompare(b[1]))[0];
+  const abbrOf = team => { const g = (data()?.games || []).find(x => x[2] === team || x[3] === team); return g ? (g[2] === team ? g[4] : g[5]) : CLUB[cfg.sport() + team]?.[0] || team.slice(0, 3).toUpperCase(); };
+  function search() {
+    const q = norm(input.value.trim()), sport = cfg.sport(); sel = null; slip.innerHTML = '';
+    if (q.length < 2) { results.innerHTML = state[sport] === 'loading' ? '<small>Loading names…</small>' : ''; return; }
+    const players = (data()?.players || []).filter(p => norm(p[0]).includes(q)).sort((a, b) => (b[4] || 0) - (a[4] || 0)).slice(0, 8);
+    const teams = cfg.playersOnly ? [] : (TEAMS[sport] || []).filter(t => norm(t).includes(q)).slice(0, 4);
+    results.innerHTML = players.map(p => `<button type="button" data-p="${esc(p[0])}">${jersey(p[1], sport)}<span>${esc(p[0])}<small>${esc(p[1])} ${esc(p[2])}${p[4] ? ' · ★ starter' : ''}</small></span></button>`).join('') +
+      teams.map(t => `<button type="button" data-team="${esc(t)}">${jersey(abbrOf(t), sport)}<span>${esc(t)}<small>Team bet</small></span></button>`).join('') +
+      (cfg.typed ? `<button type="button" data-typed="1">✏️<span>Use “${esc(input.value.trim())}”<small>Add exactly as typed</small></span></button>` : '');
+  }
+  function show() {
+    const sport = cfg.sport(), g = nextGame(sel.abbr), types = cfg.types(sel);
+    if (!types.includes(type)) type = types[0];
+    const chips = (attr, list, on) => `<div class="chips">${list.map(x => `<button type="button" data-${attr}="${x}" class="${x === on ? 'on' : ''}">${x}</button>`).join('')}</div>`;
+    const lineless = NO_LINE(type);
+    slip.innerHTML = `<div class="who">${jersey(sel.abbr, sport)}<span><b>${esc(sel.name)}</b><small>${g ? `${esc(g[4])} at ${esc(g[5])} · ${new Date(g[1]).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'No game saved'}</small></span></div>${chips('type', types, type)}${lineless || type === 'Spread' || cfg.noSide ? '' : chips('side', ['over', 'under'], side)}
+    <div class="addrow">${lineless || cfg.noSide ? '' : '<input class="pline" type="number" step="0.5" placeholder="Line" aria-label="Line">'}${cfg.noSide ? '' : '<input class="podds" placeholder="Odds (opt.)" aria-label="Odds">'}<button type="button" class="go" data-add="1">${cfg.button}</button></div>`;
+  }
+  input.addEventListener('focus', async () => { await loadSport(cfg.sport()); if (!sel) search(); });
+  input.addEventListener('input', search);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+  box.addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t) return; e.preventDefault();
+    const d = t.dataset;
+    if (d.p) { const p = data().players.find(x => x[0] === d.p); sel = { name: p[0], abbr: p[1], player: p }; }
+    if (d.team) sel = { name: d.team, abbr: abbrOf(d.team) };
+    if (d.p || d.team) { results.innerHTML = ''; type = ''; return show(); }
+    if (d.typed) { cfg.add({ text: input.value.trim() }); input.value = ''; results.innerHTML = ''; return; }
+    if (d.type) { type = d.type; return show(); }
+    if (d.side) { side = d.side; return show(); }
+    if (d.add) {
+      const lineEl = slip.querySelector('.pline'), raw = slip.querySelector('.podds')?.value.trim(), line = lineEl ? lineEl.value : '';
+      const odds = raw ? toAmerican(raw) : null;
+      if (lineEl && line === '') return say('Enter the line.');
+      if (raw && odds === null) return say('Check the odds, for example -110, 2.5 or 5/2.');
+      const g = nextGame(sel.abbr), s = lineEl && type !== 'Spread' ? side : '';
+      const text = type === 'Spread' ? `${sel.name} ${signed(+line)}` : s ? `${sel.name} ${type.toLowerCase() === 'team total' ? 'team total' : type} ${s} ${line}` : `${sel.name} ${type}`;
+      const ok = cfg.add({ text, sport: cfg.sport(), game: g?.[0] || null, start: g?.[1] || null, subject: sel.name, playerId: sel.player?.[3] || null, team: sel.abbr, isPlayer: !!sel.player, type, side: s, line: line === '' ? null : +line, odds });
+      if (ok !== false) { sel = null; slip.innerHTML = ''; input.value = ''; }
+    }
+  });
+}
+const typesFor = sel => sel.player ? propsFor(sel.player) : ['Moneyline', 'Spread', 'Team total'];
+function addToSlip(p) {
+  let box = [...$('#legs').children].find(el => !el.hidden && !el.value);
+  if (!box) { if (!parlay()) f.elements.type.value = 'Parlay'; addLeg(); box = $('#legs').lastElementChild; }
+  box.value = p.text + (p.odds ? ` @ ${signed(p.odds)}` : ''); showLegs();
+  if (p.subject) {
+    const picks = JSON.parse(f.picks.value || '[]'); picks.push(p); f.picks.value = JSON.stringify(picks);
+    f.market.value = TD_TYPES.includes(p.type) ? (p.type === '2+ TDs' ? '2+ TDs' : p.type) : p.isPlayer ? 'Player prop' : p.type === 'Moneyline' ? 'Moneyline' : p.type === 'Spread' ? 'Spread / line' : 'Total (over/under)';
+  }
+  const all = legEls().filter(el => el.value).map(el => +split(el.value)[1]);
+  if (all.length && all.every(Boolean) && f.elements.type.value !== 'Same game parlay') { f.odds.value = all.length === 1 ? all[0] : amer(all.reduce((a, o) => a * dec(o), 1)); payoutManuallyEdited = false; f.odds.dispatchEvent(new Event('input', { bubbles: true })); }
+  preview(); say('Pick added.');
+}
+$('#builder').insertAdjacentHTML('beforebegin', '<div id="mainpick"></div>');
+picker($('#mainpick'), { sport: () => f.sport.value, types: typesFor, add: addToSlip, hint: 'Search a player or team, or type any pick', button: 'Add pick', typed: true });
+
+$('#mainpick').before($('#c-sport'));
+
+/* TD Bar */
+$('#td').insertAdjacentHTML('beforebegin', '<section class="tdfind"><h2>Find a TD scorer</h2><div id="tdpick"></div><div id="tdslip"></div></section>');
+const tdLegs = () => legEls().map(el => split(el.value)[0]).filter(x => / TDs?$/.test(x));
+function tdSlip() { const l = tdLegs(); $('#tdslip').innerHTML = l.length ? `${l.map(x => `<p>🏈 ${esc(x)}</p>`).join('')}<button class="go" data-finish="1">Finish ${l.length > 1 ? 'parlay' : 'bet'} →</button>` : ''; }
+picker($('#tdpick'), { sport: () => 'NFL', types: () => TD_TYPES, playersOnly: true, hint: 'Search an NFL player', button: 'Add to TD slip', add: p => { f.sport.value = 'NFL'; addToSlip(p); tdSlip(); } });
+
+/* Round robin: several sizes, live preview, one graded ticket */
+$('#rr').insertAdjacentHTML('afterend', '<div id="rrbox"><b>Round robin</b><small>Pick one or more sizes. Every leg needs odds.</small><div class="chips" id="rrsizes"></div><p id="rrprev"></p></div>');
+let sizes = new Set();
+const rrLegs = () => legEls().map(el => el.value).filter(Boolean);
+const rrList = () => [...sizes].sort().flatMap(k => combos(rrLegs(), k));
+const ret = (c, stake, bonus) => { const d = c.reduce((a, l) => a * dec(+split(l)[1]), 1); return stake * (bonus ? d - 1 : d); };
+function preview() {
+  const legs = rrLegs(), on = f.elements.type.value === 'Parlay' && !editing && legs.length >= 3 && legs.length <= 8;
+  $('#rrbox').hidden = !on; if (!on) sizes.clear();
+  for (const k of sizes) if (k >= legs.length) sizes.delete(k);
+  $('#rrsizes').innerHTML = on ? Array.from({ length: legs.length - 2 }, (_, i) => i + 2).map(k => `<button type="button" data-size="${k}" class="${sizes.has(k) ? 'on' : ''}">By ${k}s (${combos(legs, k).length})</button>`).join('') : '';
+  const list = on ? rrList() : [], stake = +f.stake.value || 0, priced = legs.every(l => +split(l)[1]);
+  $('#rrprev').innerHTML = !list.length ? '' : !priced ? 'Add odds to every leg to see returns.' : `<b>${list.length} parlays × $${stake.toFixed(2)} = $${(list.length * stake).toFixed(2)} total risk</b><br>Returns $${list.reduce((a, c) => a + ret(c, stake, f.bonus.checked), 0).toFixed(2)} if every leg hits. Stake is per parlay.`;
+}
+f.addEventListener('input', preview); f.addEventListener('change', preview);
+const oldSubmit15 = f.onsubmit;
+f.onsubmit = async e => {
+  if (!sizes.size || f.elements.type.value !== 'Parlay') return oldSubmit15(e);
+  e.preventDefault();
+  const list = rrList(), stake = +f.stake.value, bonus = f.bonus.checked;
+  if (!rrLegs().every(l => +split(l)[1]) || !(stake > 0) || !f.book.value) return say('A round robin needs a book, a stake and odds on every leg.');
+  if (!confirm(`Save round robin: ${list.length} parlays, $${(list.length * stake).toFixed(2)} total?`)) return;
+  const b = Object.fromEntries(['placed', 'book', 'sport', 'market', 'category', 'notes', 'picks'].map(n => [n, f[n].value]));
+  const id = 'rr-' + crypto.randomUUID(), label = `Round robin by ${[...sizes].sort().join('s, ')}s`, stars = +f.elements.stars.value || null;
+  const { error } = await sb.from('bets').insert(list.map(c => ({ ...b, subcategory: label, bonus, stars, ladder: id, type: 'Parlay', status: 'Open', stake, odds: amer(c.reduce((a, l) => a * dec(+split(l)[1]), 1)), payout: +ret(c, stake, bonus).toFixed(2), legs: c.join('\n') })));
+  if (error) return say(error.message);
+  sizes.clear(); reset(); tab = 'Home'; say('Round robin saved.'); load();
+};
+const rrGroup = id => bets.filter(b => b.ladder === id).sort((a, b) => a.id - b.id);
+const oldCard15 = card;
+card = b => {
+  if (!b.ladder?.startsWith('rr-')) return oldCard15(b);
+  const g = rrGroup(b.ladder), rep = g.find(x => x.status === 'Open') || g[0];
+  if (rep.id !== b.id) return '';
+  const own = b.user_id === me.id, legs = [...new Set(g.flatMap(x => x.legs.split('\n')))], res = Object.assign({}, ...g.map(x => x.legres || {}));
+  const stake = g.reduce((a, x) => a + +x.stake, 0), back = g.reduce((a, x) => a + (x.status === 'Open' ? 0 : x.status === 'Lost' ? 0 : +x.payout), 0), live = g.filter(x => x.status === 'Open');
+  return `<article class="bet rrt"><div class="top"><span>${ava(b.user_id)}${who(b.user_id)} · ${esc(b.book)}</span><span class="stamp">${live.length ? 'Live' : 'Final'}</span></div><small>${esc(b.subcategory)} · ${g.length} parlays · ${b.placed}</small>
+  ${legs.map(l => { const [n, o] = split(l), v = res[n]; return `<div class="pick"><span>${{ W: '✅ ', L: '❌ ', V: '⚪ ' }[v] || ''}${esc(n)}</span><span>${esc(o)}</span></div>${own ? `<div>${[['W', 'Won'], ['L', 'Lost'], ['V', 'Void']].map(([k, t]) => `<button class="${v === k ? 'on' : ''}" data-rrmark="${k}" data-group="${b.ladder}" data-leg15="${esc(n)}">${t}</button>`).join('')}</div>` : ''}`; }).join('')}
+  <div class="money"><span>Total risk<b>$${stake.toFixed(2)}</b></span><span>Returned<b>$${back.toFixed(2)}</b></span><span>Max now<b>$${(back + live.reduce((a, x) => a + +x.payout, 0)).toFixed(2)}</b></span></div>
+  <details><summary>See all ${g.length} parlays</summary>${g.map(x => `<p><b>${esc(x.status)}</b> · ${signed(x.odds)} · $${x.payout}<br><small>${x.legs.split('\n').map(l => esc(split(l)[0])).join(' + ')}</small></p>`).join('')}</details></article>`;
+};
+async function gradeRR(group, leg, mark) {
+  for (const b of rrGroup(group).filter(x => x.legs.split('\n').some(l => split(l)[0] === leg))) {
+    const res = { ...b.legres }; if (res[leg] === mark) delete res[leg]; else res[leg] = mark;
+    const legs = b.legs.split('\n'), marks = legs.map(l => res[split(l)[0]]), live = legs.filter((l, i) => marks[i] !== 'V');
+    const status = marks.includes('L') ? 'Lost' : marks.every(Boolean) ? (marks.includes('W') ? 'Won' : 'Push') : 'Open';
+    const { error } = await sb.from('bets').update({ legres: res, status, payout: +ret(live, +b.stake, b.bonus).toFixed(2) }).eq('id', b.id);
+    if (error) { say(error.message); break; }
+  }
+  load();
+}
+
+/* Ladders: player search, N+ rungs, settle from the final stat */
+$('#lf').closest('section').hidden = true;
+$('#ladders').insertAdjacentHTML('beforebegin', `<section><h2>Build a ladder</h2><div class="grid"><select id="lsport" aria-label="Sport"><option>NFL</option><option>NBA</option></select><select id="lbook" aria-label="Sportsbook">${f.book.innerHTML}</select></div><div id="lpick"></div><div id="lrungs"></div></section>`);
+let lad = null;
+function drawRungs() {
+  if (!lad) return $('#lrungs').innerHTML = '';
+  $('#lrungs').innerHTML = `<h3>${esc(lad.subject)} · ${esc(lad.type)}</h3>${lad.rungs.map((r, i) => `<div class="rung" data-i="${i}">${['line:At least', 'odds:Odds', 'stake:Stake $'].map(x => { const [k, p] = x.split(':'); return `<input data-k="${k}" value="${r[k] ?? ''}" placeholder="${p}" aria-label="${p}" inputmode="${k === 'odds' ? 'text' : 'decimal'}">`; }).join('')}<button type="button" data-delrung="${i}" aria-label="Remove rung">✕</button></div>`).join('')}<button type="button" data-addrung="1">＋ Rung</button><p id="lprev"></p><button type="button" class="go" data-saveladder="1">Save ladder</button>`;
+  ladPreview();
+}
+const rungData = () => lad.rungs.map(r => ({ line: +r.line, odds: toAmerican(r.odds || ''), stake: +r.stake })).filter(r => r.line > 0 && r.odds !== null && r.stake > 0).sort((a, b) => a.line - b.line);
+function ladPreview() {
+  const r = rungData(), risk = r.reduce((a, x) => a + x.stake, 0); let back = 0;
+  $('#lprev').innerHTML = r.length ? `<b>Total risk $${risk.toFixed(2)}</b><br>` + r.map(x => { back += x.stake * dec(x.odds); return `${x.line}+ → net ${money(back - risk)}`; }).join('<br>') : 'Fill in each rung to see what you make at every level.';
+}
+picker($('#lpick'), { sport: () => $('#lsport').value, types: s => propsFor(s.player).filter(t => !NO_LINE(t)), playersOnly: true, noSide: true, hint: 'Search a player for your ladder', button: 'Start ladder', add: p => { lad = { ...p, rungs: [{}, {}, {}] }; drawRungs(); } });
+$('#lrungs').addEventListener('input', e => { const row = e.target.closest('.rung'); if (row) { lad.rungs[row.dataset.i][e.target.dataset.k] = e.target.value; ladPreview(); } });
+async function saveLadder() {
+  const r = rungData(), book = $('#lbook').value;
+  if (!book || book === 'Other' || r.length < 2 || r.length !== lad.rungs.length) return say('Choose a book and complete at least two rungs.');
+  const id = crypto.randomUUID();
+  const { error } = await sb.from('bets').insert(r.map(x => { const text = `${lad.subject} ${x.line}+ ${lad.type}`; return { placed: day(), book, sport: lad.sport, type: 'Straight', market: 'Player prop', legs: text, odds: x.odds, stake: x.stake, payout: +(x.stake * dec(x.odds)).toFixed(2), status: 'Open', ladder: id, picks: JSON.stringify([{ ...lad, rungs: undefined, text, side: 'over', line: x.line }]) }; }));
+  if (error) return say(error.message);
+  lad = null; drawRungs(); say('Ladder saved.'); load();
+}
+const lineOf = b => { try { const l = JSON.parse(b.picks)[0].line; if (l != null) return +l; } catch {} return parseFloat((b.legs.match(/(\d+(\.\d+)?)\+?(?!.*\d)/) || [])[1]); };
+function ladderCards() {
+  const g = {}; bets.filter(b => b.ladder && !b.ladder.startsWith('rr-') && b.user_id === me.id).forEach(b => (g[b.ladder] ||= []).push(b));
+  $('#ladders').innerHTML = Object.entries(g).map(([id, r]) => {
+    r.sort((a, b) => lineOf(a) - lineOf(b));
+    const risk = r.reduce((a, b) => a + +b.stake, 0);
+    return `<section class="ladder"><h2>🪜 ${esc(r[0].legs.replace(/ [\d.]+\+?/, ''))}</h2><small>${esc(r[0].book)} · ${r[0].placed} · $${risk.toFixed(2)} risked · net ${money(stats(r).net)}</small><ol>${r.slice().reverse().map(b => `<li class="${esc(b.status)}"><b>${lineOf(b)}+</b><span>${signed(b.odds)} · $${b.stake} → $${b.payout}</span><em>${esc(b.status)}</em></li>`).join('')}</ol><div class="addrow"><input type="number" step="0.5" placeholder="Final stat" aria-label="Final stat"><button data-settle="${id}">Settle all rungs</button><button data-dnp="${id}">Didn’t play</button></div></section>`;
+  }).join('') || '<p>No ladders yet.</p>';
+}
+async function settleLadder(id, value) {
+  for (const b of bets.filter(x => x.ladder === id)) {
+    const { error } = await sb.from('bets').update({ status: value === null ? 'Push' : value >= lineOf(b) ? 'Won' : 'Lost' }).eq('id', b.id);
+    if (error) { say(error.message); break; }
+  }
+  load();
+}
+
+/* Calendar day details */
+let dayPick = null;
+const oldSocial15 = social;
+social = () => {
+  oldSocial15(); ladderCards(); tdSlip();
+  $('#daybox')?.remove();
+  if (dayPick) {
+    const list = bets.filter(b => b.user_id === me.id && b.placed === dayPick), s = stats(list);
+    $('#cal .cal').insertAdjacentHTML('afterend', `<div id="daybox"><h3>${new Date(dayPick + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</h3><p>${list.length} bet${list.length === 1 ? '' : 's'} · ${s.rec} · <span class="${cls(s.net)}">${money(s.net)}</span></p>${list.map(card).join('') || '<p>Nothing placed this day.</p>'}<button data-closeday="1">Close day</button></div>`);
+    document.querySelector(`[data-day="${dayPick}"]`)?.classList.add('sel');
+  }
+};
+
+/* Clear section headings on Home */
+const oldHome15 = home;
+home = () => {
+  oldHome15();
+  const head = (sel, text) => $('#home ' + sel)?.insertAdjacentHTML('beforebegin', `<h4 class="zone">${text}</h4>`);
+  head('.tiles', 'Your numbers'); head('.home-wb', 'Whiteboard'); head('.home-podium', 'Standings');
+  for (const h of document.querySelectorAll('#home > h2')) { h.className = 'zone'; }
+  const rankBox = [...document.querySelectorAll('#home > section')].find(x => x.textContent.includes(' points'));
+  if (rankBox && mode === 'me') {
+    rankBox.insertAdjacentHTML('afterend', '<h4 class="zone">Earlier and still open</h4>');
+    for (let n = rankBox.nextElementSibling.nextElementSibling, next; n; n = next) { next = n.nextElementSibling; if (n.matches('article') && n.textContent.includes(day())) n.remove(); }
+  }
+};
+document.addEventListener('click', e => {
+  const day15 = e.target.closest('[data-day]'); if (day15) { dayPick = day15.dataset.day; render(); $('#daybox')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if (d.closeday) { dayPick = null; render(); }
+  if (d.size) { const k = +d.size; sizes.has(k) ? sizes.delete(k) : sizes.add(k); preview(); }
+  if (d.rrmark) gradeRR(d.group, d.leg15, d.rrmark);
+  if (d.finish) { tab = 'Add bet'; render(); scrollTo(0, 0); }
+  if (d.addrung) { lad.rungs.push({}); drawRungs(); }
+  if (d.delrung) { lad.rungs.splice(+d.delrung, 1); drawRungs(); }
+  if (d.saveladder) saveLadder();
+  if (d.settle) { const v = t.parentElement.querySelector('input').value; if (v === '') return say('Enter the final stat.'); settleLadder(d.settle, +v); }
+  if (d.dnp && confirm('Mark every rung as a push?')) settleLadder(d.dnp, null);
+});
+$('#clear').addEventListener('click', () => { sizes.clear(); preview(); });
+preview();
 </script><script>(()=>{const b=document.createElement('button');b.id='theme-toggle';b.type='button';b.textContent='🌙 Dark mode';const h=document.querySelector('header');if(!h)return;h.appendChild(b);if(localStorage.getItem('slip-ledger-theme')==='dark')document.body.classList.add('dark');const sync=()=>b.textContent=document.body.classList.contains('dark')?'☀️ Light mode':'🌙 Dark mode';sync();b.onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('slip-ledger-theme',document.body.classList.contains('dark')?'dark':'light');sync();};})();</script></body></html>
 
 <script>
