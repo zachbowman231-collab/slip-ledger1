@@ -71,7 +71,7 @@ section h2{display:flex;align-items:center;gap:8px}section h2:before{content:"";
 <p id="msg" role="status"></p>
 <section id="auth">
  <h2>Log in or sign up</h2>
- <form id="af" class="grid">
+ <form id="af" class="grid" method="post" onsubmit="return false">
   <input name="email" type="email" placeholder="Email" required>
   <input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required>
   <input name="name" placeholder="Display name (new accounts)">
@@ -140,6 +140,8 @@ section h2{display:flex;align-items:center;gap:8px}section h2:before{content:"";
 </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>window.supabase || document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>')</script>
+<script>if (!window.supabase) document.getElementById('msg').textContent = 'The login library didn’t load. Turn off ad or script blockers, or try another network, then refresh.';</script>
 <script>
 // Paste your two values from Supabase (Project Settings, API)
 const URL_ = 'https://ysvdautjixntgwjcrkgc.supabase.co', KEY = 'sb_publishable_J0oCCa4icOPa13RnsbB_rA_qwOJ3oXz';
@@ -835,7 +837,4 @@ social = () => {
   const pairs = bets.filter(b => b.vs).map(b => [bets.find(x => x.id === b.vs), b]).filter(([a, b]) => a && (a.user_id === me.id || b.user_id === me.id));
   const rec = {};
   pairs.forEach(([a, b]) => { const [m, t] = a.user_id === me.id ? [a, b] : [b, a], r = rec[t.user_id] ||= [0, 0]; if (m.status === 'Won' && t.status === 'Lost') r[0]++; if (m.status === 'Lost' && t.status === 'Won') r[1]++; });
-  $('#vsbox').innerHTML = `<section><h2>Opposite-side record</h2>${Object.entries(rec).map(([id, r]) => `<p>You ${r[0]} – ${r[1]} ${who(id)}</p>`).join('') || '<p>Tap “Take other side” on a friend’s open bet to start one.</p>'}</section>${pairs.map(([a, b]) => `<section><h2>${who(a.user_id)} vs ${who(b.user_id)}</h2>${card(a)}${card(b)}</section>`).join('')}`;
-  const fmt = (m, v) => m === 'Units' ? v.toFixed(2) + 'u' : m === 'ROI' ? v.toFixed(1) + '%' : '$' + v.toFixed(2);
-  const rows = gd.list.map((x, i) => ({ ...x, i, now: goalValue(x.metric) })), hit = rows.filter(x => x.now >= x.target);
-  $('#goalbox').innerHTML = `<section><h2>Bankroll</h2><div class="big">$${goalValue('Bankroll').toFixed(2)}</div>Withdr
+  $('#vsbox').innerHTML = `<section><h2>Opposite-side record</h2>${Object.entries(rec).map(([id, r]) => `<p>You ${r[0]} – ${r[1]} ${who(id)}</p>`).join('') || '<p>Tap “Take other side” on a friend’s open bet to start one.</p>'}</section>${pairs.map(([a, b]) => `<section><h2>${who(a.user_id)} vs ${who(b.user_id)}</h2>${card(a)}${card(b)}</section>
