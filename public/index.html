@@ -91,7 +91,26 @@ svg.jersey{width:36px;height:33px;flex:none;vertical-align:middle;margin-right:6
 .home-wb{font-size:17px}.home-wb h2{font-size:23px;color:#17133a}.write{display:flex;gap:8px}.write input{flex:1;min-width:0;background:#fff;color:#1b2a8a;border-color:#c9cfdb;font-family:'Permanent Marker',cursive}
 #nav [data-t="Home"]{order:-3}#nav [data-t="Add bet"]{order:-2}#nav [data-t="Whiteboard"]{order:-1}
 .money small{display:block;font-size:11px;opacity:.65}
+header{background:linear-gradient(120deg,#17103f,#3b1f8f 60%,#8a2a86);max-width:none;padding-bottom:14px;border-radius:0 0 26px 26px;margin-bottom:12px;box-shadow:0 8px 24px #17103f55}header h1{background:linear-gradient(90deg,#fff,#ffd27a);-webkit-background-clip:text}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:10px 0}.note{position:relative;background:#fffffff2;border:1px solid #d8dde8;border-radius:6px 16px 6px 16px;padding:18px 12px 8px;box-shadow:3px 6px 14px #0002;transform:rotate(-.6deg)}.note:nth-child(even){transform:rotate(.7deg)}
+.note:before{content:"";position:absolute;top:-8px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff9a9a,#c0182b);box-shadow:0 3px 4px #0005}.note:nth-child(3n+2):before{background:radial-gradient(circle at 35% 35%,#9ab8ff,#1b2a8a)}.note:nth-child(3n):before{background:radial-gradient(circle at 35% 35%,#8fe0b0,#0a7a3d)}
+.note p{margin:0 0 8px}.note footer{font:600 12px Outfit,sans-serif;color:#555;border-top:1px dashed #ccd;padding-top:6px}.note footer .ava{width:22px;height:22px;font-size:9px}.note textarea{background:#fff;color:#17133a;font-family:'Permanent Marker',cursive}
+.inks{display:flex;gap:8px;margin:6px 0}.inks button{width:30px;height:30px;min-height:30px;padding:0!important;border:3px solid #fff}.inks button.on{box-shadow:0 0 0 3px #17133a}
+.wb h2 small{font:600 13px Outfit,sans-serif;color:#667}
+.podium-card,.feed-card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px;margin-bottom:16px;box-shadow:0 10px 26px #2a1a701f}.podium-card{border-top:6px solid #f5b50a}.podium-card h2 small{font-size:13px;opacity:.6}.podium-card>button{width:100%;margin-top:10px}
+.podium{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;align-items:end;text-align:center}.podium div{display:flex;flex-direction:column;align-items:center;min-width:0}.podium b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis}.podium span{font-weight:800}.podium .ava{width:46px;height:46px;margin:0 0 4px}
+.podium i:not(.ava){width:100%;font-style:normal;font-size:24px;border-radius:12px 12px 0 0;padding-top:6px;color:#3a2a00}.podium i small{display:block;font-size:11px}.p1 i:not(.ava){height:86px;background:linear-gradient(#ffe27a,#f5b50a)}.p2 i:not(.ava){height:66px;background:linear-gradient(#eef1f6,#b7bfcc)}.p3 i:not(.ava){height:54px;background:linear-gradient(#f0c29a,#c27a45)}
+#side .feed summary{display:flex;align-items:center;gap:6px;list-style:none}#side .feed small{display:block;opacity:.65}#side{min-width:0}
+.dot{display:inline-block;margin-right:6px;width:10px;height:10px;border-radius:50%;background:#12c265;animation:pulse 1.6s infinite}@keyframes pulse{50%{box-shadow:0 0 0 7px #12c26522}}
+.bet:after{content:"";display:block;height:20px;margin:12px 24px 0;opacity:.35;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 4px,var(--ink) 4px 5px,transparent 5px 9px,var(--ink) 9px 12px,transparent 12px 14px)}
+#sidetab{position:fixed;left:0;bottom:24px;z-index:20;border-radius:0 99px 99px 0;background:#17103f;color:#fff;border:0}
+#side{position:fixed;top:0;right:0;bottom:0;width:min(380px,92vw);overflow:auto;background:var(--bg);padding:14px;z-index:60;transform:translateX(105%);visibility:hidden;transition:.25s}#side.show{transform:none;visibility:visible;box-shadow:-20px 0 50px #0006}#sideclose{margin-bottom:10px}
+@media(min-width:1000px){main{max-width:1200px}header{padding-left:max(16px,calc(50% - 584px));padding-right:max(16px,calc(50% - 584px))}
+#app:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 370px;column-gap:22px;align-content:start;align-items:start}#app>*{grid-column:1;min-width:0}
+#app>#side{grid-column:2;grid-row:1/span 30;position:sticky;top:12px;max-height:96vh;width:auto;transform:none;visibility:visible;background:none;padding:0;z-index:1;box-shadow:none}
+#sidetab,#sideclose,.home-podium{display:none}.tiles{grid-template-columns:repeat(4,1fr)}.subjects{grid-template-columns:repeat(3,1fr)}}
 </style>
+
 
 
 
@@ -1301,6 +1320,85 @@ document.addEventListener('click', async e => {
     const body = $('#qnote').value.trim(); if (!body) return;
     const { error } = await sb.from('posts').insert({ body, board: 'group' });
     if (error) return say(error.message); load();
+  }
+});
+
+/* Upgrade 14: position props, default builder, editable notes, podium and side feed */
+const NFL_PROPS = {
+  QB: ['passing yards', 'passing TDs', 'completions', 'pass attempts', 'interceptions thrown', 'longest completion', 'rushing yards', 'Anytime TD', 'First TD'],
+  RB: ['rushing yards', 'rushing attempts', 'rushing + receiving yards', 'receptions', 'receiving yards', 'longest rush', 'Anytime TD', 'First TD'],
+  WR: ['receiving yards', 'receptions', 'longest reception', 'rushing yards', 'Anytime TD', 'First TD'],
+  K: ['field goals made', 'extra points made', 'total kicking points', 'longest field goal'],
+  D: ['tackles + assists', 'sacks', 'interceptions', 'Anytime TD']
+};
+PROPS.NBA = ['points', 'rebounds', 'assists', '3-pointers made', 'points + rebounds + assists', 'points + rebounds', 'points + assists', 'rebounds + assists', 'steals', 'blocks', 'double-double'];
+const propsFor = p => f.sport.value !== 'NFL' ? PROPS[f.sport.value] || [] : NFL_PROPS[{ FB: 'RB', TE: 'WR', PK: 'K' }[p?.[2]] || p?.[2]] || (UNIT[2].includes(p?.[2]) ? NFL_PROPS.D : PROPS.NFL);
+const oldTypes = showTypes;
+showTypes = () => {
+  const v = $('#ps').value;
+  if (!v.startsWith('p:')) return oldTypes();
+  $('#pt').innerHTML = propsFor(sportData().players.find(p => p[0] === v.slice(2))).map(t => opt(t, t)).join(''); showLine();
+};
+$('#ps').onchange = showTypes;
+const oldLine14 = showLine;
+showLine = () => { oldLine14(); if ($('#pt').value === 'double-double') { $('#pl').hidden = $('#pd').hidden = true; paint(); } };
+$('#pt').onchange = showLine;
+$('#builder').open = true;
+const oldReset14 = reset; reset = () => { oldReset14(); if ($('#builder').open) openBuilder(); }; $('#clear').onclick = reset;
+
+let editNote = null;
+const INK = ['#1b2a8a', '#c0182b', '#0a7a3d', '#111111', '#7b2ccf'];
+function note(p) {
+  const ink = INK.includes(p.color) ? p.color : INK[hue(p.user_id) % 4], own = p.user_id === me.id;
+  if (editNote === p.id && own) return `<div class="note" data-note="${p.id}"><textarea rows="3" maxlength="2000" aria-label="Edit note">${esc(p.body)}</textarea><div class="inks">${INK.map(c => `<button data-ink="${c}" class="${c === ink ? 'on' : ''}" style="background:${c}" aria-label="Marker color"></button>`).join('')}</div><button data-notesave="${p.id}">💾 Save</button><button data-notecancel="1">Cancel</button></div>`;
+  return `<div class="note" style="color:${ink}"><p>${lines(p.body)}</p><footer>${ava(p.user_id)}${who(p.user_id)} · ${new Date(p.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}${p.edited ? ' · edited' : ''}${own ? `<button data-noteedit="${p.id}">✏️ Edit</button><button data-unpost="${p.id}">🧽 Erase</button>` : ''}</footer></div>`;
+}
+const oldSocial14 = social;
+social = () => {
+  oldSocial14();
+  const boards = [['group', '📣 Whole group'], ...crews.map(c => [String(c.id), '🤝 ' + c.name])];
+  const all = [...boards.map(([k, n]) => [n, posts.filter(p => p.board === k)]), ...people.filter(p => inCrew(p.id)).map(p => [p.name + '’s board', posts.filter(x => !x.board && x.user_id === p.id)])];
+  $('#posts').innerHTML = all.map(([n, l]) => `<div class="wb"><h2>${esc(n)} <small>${l.length} note${l.length === 1 ? '' : 's'}</small></h2><div class="notes">${l.map(note).join('') || '<p>Blank for now…</p>'}</div><button data-shareboard="1">📤 Share board</button></div>`).join('');
+  side();
+};
+const standings = () => people.filter(p => inCrew(p.id)).map(p => ({ p, s: stats(bets.filter(b => b.user_id === p.id && inPeriod(b))) })).map(r => ({ ...r, u: r.s.net / (+r.p.unit || 10) })).sort((a, b) => b.u - a.u);
+function podium() {
+  const rows = standings();
+  return `<div class="podium-card"><h2>🏆 Leaderboard <small>${period}</small></h2><div class="podium">${[1, 0, 2].map(i => rows[i] ? `<div class="p${i + 1}">${ava(rows[i].p.id)}<b>${esc(rows[i].p.name)}</b><span>${rows[i].u > 0 ? '+' : ''}${rows[i].u.toFixed(2)}u</span><i>${['🥇', '🥈', '🥉'][i]}<small>${rows[i].s.rec}</small></i></div>` : '<div></div>').join('')}</div>${rows.slice(3, 8).map((r, i) => `<p>${i + 4}. ${esc(r.p.name)} <b>${r.u.toFixed(2)}u</b></p>`).join('')}<button data-go="Leaderboard">Full rankings →</button></div>`;
+}
+document.body.insertAdjacentHTML('beforeend', '<button id="sidetab" hidden>👥 Feed</button>');
+$('#app').insertAdjacentHTML('beforeend', '<aside id="side" aria-label="Group leaderboard and feed"></aside>');
+function side() {
+  const open = new Set([...document.querySelectorAll('#side details.feed[open]')].map(d => d.dataset.id));
+  const feed = bets.filter(b => b.user_id !== me.id && inCrew(b.user_id)).sort((a, b) => b.id - a.id).slice(0, 12);
+  $('#side').innerHTML = `<button id="sideclose">✕ Close</button>${podium()}<div class="feed-card"><h2><span class="dot"></span> Group feed</h2>${feed.map(b => `<details class="feed" data-id="${b.id}" ${open.has(String(b.id)) ? 'open' : ''}><summary>${ava(b.user_id)}<span><b>${who(b.user_id)}</b> ${esc(split(b.legs.split('\n')[0])[0])}${b.legs.includes('\n') ? ` +${b.legs.split('\n').length - 1}` : ''}<small>${b.odds > 0 ? '+' : ''}${b.odds} · ${ustr(b.stake, b.user_id)} · ${esc(b.status)}</small></span></summary>${card(b)}</details>`).join('') || '<p>No friends’ bets yet. Share your group code from the Leaderboard.</p>'}</div>`;
+}
+HIDE.me = HIDE.me.filter(x => x !== 'Leaderboard');
+const oldHome14 = home;
+home = () => {
+  oldHome14();
+  const notes = posts.filter(p => p.board === 'group').slice(0, 4), wb = $('#home .home-wb');
+  wb.querySelectorAll(':scope > p').forEach(p => p.remove());
+  wb.querySelector('h2').insertAdjacentHTML('afterend', `<div class="notes">${notes.map(note).join('') || '<p>Blank board. Drop the first take!</p>'}</div>`);
+  $('#home .hero').insertAdjacentHTML('afterend', `<div class="home-podium">${podium()}</div>`);
+};
+const oldRender14 = render;
+render = () => { oldRender14(); $('#sidetab').hidden = !me; };
+$('#sidetab').onclick = () => $('#side').classList.add('show');
+$('#out').addEventListener('click', () => { $('#sidetab').hidden = true; $('#side').classList.remove('show'); });
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if (t.id === 'sideclose' || d.go || d.match || d.edit) $('#side').classList.remove('show');
+  if (d.noteedit) { editNote = +d.noteedit; render(); }
+  if (d.notecancel) { editNote = null; render(); }
+  if (d.ink) t.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === t));
+  if (d.notesave) {
+    const box = t.closest('.note'), body = box.querySelector('textarea').value.trim();
+    if (!body) return say('A note can’t be empty. Use Erase to remove it.');
+    const { error } = await sb.from('posts').update({ body, color: box.querySelector('.inks .on')?.dataset.ink || '', edited: true }).eq('id', d.notesave);
+    if (error) return say('Run update9.sql in Supabase first: ' + error.message);
+    editNote = null; load();
   }
 });
 </script><script>(()=>{const b=document.createElement('button');b.id='theme-toggle';b.type='button';b.textContent='🌙 Dark mode';const h=document.querySelector('header');if(!h)return;h.appendChild(b);if(localStorage.getItem('slip-ledger-theme')==='dark')document.body.classList.add('dark');const sync=()=>b.textContent=document.body.classList.contains('dark')?'☀️ Light mode':'🌙 Dark mode';sync();b.onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('slip-ledger-theme',document.body.classList.contains('dark')?'dark':'light');sync();};})();</script></body></html>
