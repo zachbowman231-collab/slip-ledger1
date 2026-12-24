@@ -64,7 +64,26 @@ select{appearance:none;-webkit-appearance:none;padding-right:40px;background-ima
 section h2{display:flex;align-items:center;gap:8px}section h2:before{content:"";width:6px;height:20px;border-radius:9px;background:linear-gradient(#6541f5,#ff4fa0)}
 .top{background:var(--soft);margin:-14px -16px 8px;padding:12px 16px;border-radius:14px 14px 0 0}
 #builder{grid-column:1/-1;background:var(--soft);border-radius:18px;padding:12px}#builder summary{font-weight:800;cursor:pointer;margin-bottom:8px}#builder select,#builder input{background:var(--card)}
+body{background:radial-gradient(circle at 10% 0,#7c5cff33,transparent 40%),radial-gradient(circle at 100% 25%,#ff4fa026,transparent 35%),var(--bg) fixed}
+section,.bet{border:1px solid var(--line);animation:up .35s ease-out}@keyframes up{from{opacity:0;transform:translateY(12px)}}
+header h1{background:linear-gradient(90deg,#6541f5,#e8338b,#ff8a00);-webkit-background-clip:text;color:transparent}
+.hero{position:relative;display:flex;align-items:center;gap:14px;min-height:120px;border-radius:26px;overflow:hidden;padding:18px;color:#fff;margin-bottom:16px;box-shadow:0 14px 30px #0004}
+.hero>svg{position:absolute;inset:0;width:100%;height:100%}.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0a0620d9,#0a062055)}
+.hero>label,.hero>div,.hero>em{position:relative;z-index:1}.hero .ava{width:68px;height:68px;font-size:22px;border:3px solid #fff;margin:0}.hero label{cursor:pointer}.hero label small{position:absolute;right:-4px;bottom:0}
+.hero b{display:block;font-size:23px;line-height:1.1}.hero em{margin-left:auto;font-size:52px;font-style:normal;animation:bob 2.4s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-9px) rotate(14deg)}}
+.ava{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;object-fit:cover;color:#fff;font:800 12px Outfit,sans-serif;font-style:normal;vertical-align:middle;margin-right:8px}
+.bet{overflow:hidden}.bet .art{position:relative;height:46px;margin:-14px -16px 14px}.art svg{width:100%;height:100%;display:block}.art span{position:absolute;left:12px;top:10px;background:#000a;color:#fff;border-radius:99px;padding:2px 12px;font-size:13px;font-weight:800}
+svg.jersey{width:36px;height:33px;flex:none;vertical-align:middle;margin-right:6px}
+.games{display:flex;gap:10px;overflow-x:auto;grid-column:1/-1;padding:4px 0}.games button{flex:none;flex-direction:column;border-radius:20px;padding:10px 14px;min-width:132px}.games span{display:flex;align-items:center}.games i{font-style:normal;margin-right:6px;opacity:.5}
+.subjects{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:290px;overflow:auto}.subjects button{justify-content:flex-start;text-align:left;border-radius:16px;padding:6px 10px;font-size:14px}.subjects small{display:block;opacity:.6}.subjects i{font-size:26px;margin-right:8px;font-style:normal}
+#psearch{grid-column:1/-1}.games button.on,.subjects button.on{border-color:var(--felt);background:#6541f526;box-shadow:0 0 0 3px #6541f555}
+.oddsrow{grid-column:1/-1;display:flex;gap:8px}#builder{border:2px dashed var(--felt)}#builder[open]{border-style:solid}
+#fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:20;width:62px;height:62px;border:0;font-size:32px;color:#fff;background:linear-gradient(135deg,#6541f5,#e8338b);box-shadow:0 10px 24px #6541f580}
+#msg:not(:empty){position:fixed;left:16px;right:16px;bottom:92px;z-index:90;max-width:520px;margin:auto;background:#17133a;color:#fff;padding:14px 18px;border-radius:18px;box-shadow:0 10px 30px #0006}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:95;overflow:hidden}.confetti i{position:absolute;top:-20px;width:10px;height:16px;animation:drop 2.2s ease-in forwards}@keyframes drop{to{transform:translateY(110vh) rotate(720deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
+
 
 </head><body>
 <header><h1>Slip Ledger</h1><button id="out" hidden>Log out</button></header>
@@ -1097,6 +1116,120 @@ f.onsubmit = e => {
   const keep = [...new Map(picks.filter(p => legs.includes(p.text)).map(p => [p.text, p])).values()];
   f.picks.value = keep.length ? JSON.stringify(keep) : '';
   return oldSubmit11(e);
+};
+
+/* Upgrade 12: odds in the pick builder, original artwork, avatars, visual pick builder */
+const hue = s => [...String(s)].reduce((a, c) => a + c.charCodeAt(0) * 7, 0) % 360;
+const color = (abbr, sport) => BY_ABBR[sport + abbr]?.[1] || `hsl(${hue(abbr)} 60% 36%)`;
+const jersey = (abbr, sport, c = color(abbr, sport)) => `<svg class="jersey" viewBox="0 0 48 44" aria-hidden="true"><path d="M15 3 3 11l5 11 5-3v22h22V19l5 3 5-11-12-8c-2 7-16 7-18 0z" fill="${c}" stroke="#fff" stroke-width="2"/><text x="24" y="31" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">${esc(abbr)}</text></svg>`;
+badge = (text, sport) => {
+  const known = Object.keys(CLUB).find(k => k.startsWith(sport) && text.includes(k.slice(sport.length)));
+  const player = PL[sport]?.find(p => text.includes(p[0]));
+  const abbr = known ? CLUB[known][0] : player?.[1];
+  return abbr ? jersey(abbr, sport) : '';
+};
+function art(sport) {
+  const svg = (bg, shapes) => `<svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="320" height="120" fill="${bg}"/><g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2">${shapes}</g></svg>`;
+  const x = n => Array.from({ length: n }, (_, i) => `M${(i + 1) * 320 / (n + 1)} 0V120`).join('');
+  if (/NFL|NCAAF/.test(sport)) return svg('#157a3d', `<path d="${x(9)}"/><path d="M0 34H320M0 86H320" stroke-dasharray="3 13"/>`);
+  if (/NBA|NCAAB|WNBA/.test(sport)) return svg('#c4761f', '<path d="M160 0V120M0 14Q130 60 0 106M320 14Q190 60 320 106"/><circle cx="160" cy="60" r="30"/><rect x="0" y="36" width="54" height="48"/><rect x="266" y="36" width="54" height="48"/>');
+  if (sport === 'NHL') return svg('#5aa7d8', '<path d="M160 0V120" stroke="#d52b3f" stroke-width="5"/><path d="M95 0V120M225 0V120" stroke="#1746a2" stroke-width="5"/><circle cx="160" cy="60" r="28"/><circle cx="42" cy="60" r="22"/><circle cx="278" cy="60" r="22"/>');
+  if (sport === 'MLB') return svg('#2f7d3a', '<path d="M160 112 100 62 160 14 220 62Z"/><path d="M160 112 30 0M160 112 290 0"/><circle cx="160" cy="62" r="9"/>');
+  if (sport === 'Soccer') return svg('#1f8a4c', '<path d="M160 0V120"/><circle cx="160" cy="60" r="30"/><rect x="0" y="28" width="48" height="64"/><rect x="272" y="28" width="48" height="64"/>');
+  return svg('#4b2bbd', '<circle cx="50" cy="20" r="60"/><circle cx="280" cy="110" r="80"/><circle cx="190" cy="30" r="25"/>');
+}
+const ava = id => {
+  const p = people.find(x => x.id === id), name = p?.name || '?';
+  return /^data:image\/jpeg;base64,[\w+/=]+$/.test(p?.avatar || '') ? `<img class="ava" src="${p.avatar}" alt="">` : `<i class="ava" style="background:hsl(${hue(name)} 65% 45%)">${esc(name.slice(0, 2).toUpperCase())}</i>`;
+};
+const oldCard12 = card;
+card = b => oldCard12(b).replace(/<i class="sport">.*?<\/i>/, ava(b.user_id)).replace(/(<article class="bet[^>]*>)/, `$1<div class="art">${art(b.sport)}<span>${ICON[b.sport] || '🎲'} ${esc(b.sport)}</span></div>`);
+
+/* Home banner and avatar upload */
+const oldHome12 = home;
+home = () => {
+  oldHome12();
+  const mine = bets.filter(b => b.user_id === me.id), count = {};
+  mine.forEach(b => count[b.sport] = (count[b.sport] || 0) + 1);
+  const fav = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || 'NFL', open = mine.filter(b => b.status === 'Open').length;
+  $('#home').insertAdjacentHTML('afterbegin', `<div class="hero">${art(fav)}<label title="Change your photo">${ava(me.id)}<input type="file" id="avafile" accept="image/*" hidden><small>📷</small></label><div><b>${mode === 'me' ? `Let’s go, ${who(me.id)}` : 'The group locker room'}</b><span>${open} live ticket${open === 1 ? '' : 's'}</span></div><em>${ICON[fav] || '🎲'}</em></div>`);
+};
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'avafile' || !e.target.files[0]) return;
+  try {
+    const img = await createImageBitmap(e.target.files[0]), c = document.createElement('canvas'), side = Math.min(img.width, img.height);
+    c.width = c.height = 96; c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 96, 96);
+    const { error } = await sb.from('profiles').update({ avatar: c.toDataURL('image/jpeg', .8) }).eq('id', me.id);
+    say(error ? 'Run update8.sql in Supabase first: ' + error.message : 'Photo updated.'); load();
+  } catch { say('Use a JPG or PNG photo.'); }
+});
+
+/* Visual pick builder with odds */
+$('#padd').insertAdjacentHTML('beforebegin', '<div class="oddsrow"><button type="button" id="pflip">±</button><input id="po" inputmode="numeric" placeholder="Odds for this pick (-110)" aria-label="Pick odds"></div><div class="chips">' + [-120, -110, 100, 150, 250].map(o => `<button type="button" data-po="${o}">${o > 0 ? '+' : ''}${o}</button>`).join('') + '</div>');
+$('#pg').insertAdjacentHTML('beforebegin', '<div id="vg" class="games"></div><input id="psearch" type="search" placeholder="Search players" aria-label="Search players" hidden><div id="vs" class="subjects"></div><div id="vt" class="chips"></div><div id="vd" class="chips"></div>');
+for (const id of ['pg', 'ps', 'pt', 'pd']) $('#' + id).classList.add('gone');
+function paint() {
+  const sport = f.sport.value, list = sportData()?.games || [], g = game();
+  $('#vg').innerHTML = [...$('#pg').options].slice(1).map(o => { const x = list.find(y => y[0] === o.value); return `<button type="button" class="${$('#pg').value === o.value ? 'on' : ''}" data-set12="pg" data-v="${o.value}"><span>${jersey(x[4], sport)}<i>@</i>${jersey(x[5], sport)}</span><b>${esc(x[4])} · ${esc(x[5])}</b><small>${new Date(x[1]).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</small></button>`; }).join('');
+  const q = $('#psearch').value.toLowerCase(), options = g ? [...$('#ps').options] : [];
+  $('#psearch').hidden = options.length < 4;
+  $('#vs').innerHTML = options.filter(o => !o.value.startsWith('p:') || o.text.toLowerCase().includes(q)).slice(0, q ? 30 : 15).map(o => {
+    const p = o.value.startsWith('p:') && sportData().players.find(x => x[0] === o.value.slice(2));
+    const icon = o.value === 'game' ? '<i>🎯</i>' : jersey(p ? p[1] : o.value === 'away' ? g[4] : g[5], sport);
+    return `<button type="button" class="${$('#ps').value === o.value ? 'on' : ''}" data-set12="ps" data-v="${esc(o.value)}">${icon}<span>${esc(p ? p[0] : o.text)}<small>${p ? esc(p[2]) : ''}</small></span></button>`;
+  }).join('') + (g && options.length > 18 && !q ? '<small>Search to find more players.</small>' : '');
+  const chipRow = id => [...$('#' + id).options].map(o => `<button type="button" class="${$('#' + id).value === o.value ? 'on' : ''}" data-set12="${id}" data-v="${esc(o.value)}">${esc(o.text)}</button>`).join('');
+  $('#vt').innerHTML = chipRow('pt'); $('#vd').innerHTML = $('#pd').hidden ? '' : chipRow('pd');
+}
+const oldLine = showLine; showLine = () => { oldLine(); paint(); }; $('#pt').onchange = showLine;
+$('#psearch').oninput = paint;
+const oldAdd = addPick;
+$('#padd').onclick = () => {
+  const raw = $('#po').value.trim(), o = +raw;
+  if (raw && !(Math.abs(o) >= 100)) return say('Odds are +100 or higher, or -100 or lower.');
+  const before = (JSON.parse(f.picks.value || '[]')).length;
+  oldAdd();
+  const picks = JSON.parse(f.picks.value || '[]');
+  if (picks.length === before || !raw) return;
+  const last = picks.at(-1), box = legEls().find(el => el.value === last.text);
+  last.odds = o; f.picks.value = JSON.stringify(picks);
+  box.value = `${last.text} @ ${o > 0 ? '+' : ''}${o}`;
+  const all = legEls().filter(el => el.value).map(el => +split(el.value)[1]);
+  if (all.length === 1) f.odds.value = o;
+  else if (f.elements.type.value === 'Parlay' && all.every(Boolean)) f.odds.value = amer(all.reduce((a, x) => a * dec(x), 1));
+  else say('Added. For this parlay, check the total odds yourself.');
+  payoutManuallyEdited = false; f.odds.dispatchEvent(new Event('input', { bubbles: true })); $('#po').value = '';
+  f.stake.scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+document.addEventListener('click', e => {
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.set12) { const s = $('#' + d.set12); s.value = d.v; if (s.onchange) s.onchange(); else paint(); if (d.set12 === 'pd') paint(); }
+  if (d.po) $('#po').value = d.po;
+  if (e.target.id === 'pflip' && $('#po').value) $('#po').value = -$('#po').value;
+});
+
+document.querySelector('#bf .seg').after($('#builder'));
+
+/* Floating add button, toasts, win confetti */
+document.body.insertAdjacentHTML('beforeend', '<button id="fab" aria-label="Add a bet" hidden>＋</button>');
+$('#fab').onclick = () => { tab = 'Add bet'; render(); scrollTo({ top: 0, behavior: 'smooth' }); };
+const oldRender12 = render;
+render = () => { oldRender12(); $('#fab').hidden = !me || tab === 'Add bet'; };
+$('#out').addEventListener('click', () => $('#fab').hidden = true);
+let toast; new MutationObserver(() => { clearTimeout(toast); toast = setTimeout(() => say(''), 6000); }).observe($('#msg'), { childList: true });
+let wins;
+function confetti() {
+  const box = document.createElement('div'); box.className = 'confetti';
+  box.innerHTML = Array.from({ length: 50 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:hsl(${i * 47} 90% 55%);animation-delay:${Math.random() * .6}s"></i>`).join('');
+  document.body.append(box); setTimeout(() => box.remove(), 3000);
+}
+const oldLoad12 = load;
+load = async () => {
+  await oldLoad12();
+  if (!me) return;
+  const now = bets.filter(b => b.user_id === me.id && b.status === 'Won').map(b => b.id);
+  if (wins && now.some(id => !wins.has(id))) confetti();
+  wins = new Set(now);
 };
 </script><script>(()=>{const b=document.createElement('button');b.id='theme-toggle';b.type='button';b.textContent='🌙 Dark mode';const h=document.querySelector('header');if(!h)return;h.appendChild(b);if(localStorage.getItem('slip-ledger-theme')==='dark')document.body.classList.add('dark');const sync=()=>b.textContent=document.body.classList.contains('dark')?'☀️ Light mode':'🌙 Dark mode';sync();b.onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('slip-ledger-theme',document.body.classList.contains('dark')?'dark':'light');sync();};})();</script></body></html>
 
