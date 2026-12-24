@@ -63,7 +63,11 @@ th,td:not(:nth-child(2)){white-space:nowrap}
 <div id="app" hidden>
  <nav id="nav"></nav>
  <select id="crew" aria-label="Show group or subgroup" style="width:100%;margin-bottom:10px"></select>
- <div data-tab="Home"><div id="home"></div></div>
+ <div data-tab="Promos"><div id="promobox"></div></div>
+ <div data-tab="Versus"><div id="vsbox"></div></div>
+ <div data-tab="Goals"><section><h2>New goal</h2><div class="grid"><select id="gmetric"><option>Units</option><option>ROI</option><option>Profit</option><option>Bankroll</option><option>Savings</option></select><input id="gtarget" type="number" placeholder="Target"><label><input id="gwd" type="checkbox"> Remind me to withdraw</label><button class="go" id="addgoal">Add goal</button></div></section>
+  <section><h2>Money (only you can see this)</h2><div class="grid"><input id="gstart" type="number" placeholder="Starting bankroll $"><button id="setstart">Set bankroll</button><input id="gamt" type="number" placeholder="Amount withdrawn $"><button id="logwd">Log withdrawal</button></div></section><div id="goalbox"></div></div>
+ <div data-tab="Home"><div id="alerts"></div><div id="home"></div></div>
  <div data-tab="Add bet">
   <section><h2>📸 Read a screenshot</h2><input id="shot" type="file" accept="image/*"><p id="reader-status">Upload a sportsbook slip image. OCR runs in your browser; verify every extracted field before saving.</p><div class="metric-scale"><span></span></div><small>Screenshot parsing uses browser OCR, not an AI API. Complex slips may need manual correction.</small></section>
   <section><h2>Bet details</h2>
@@ -77,6 +81,8 @@ th,td:not(:nth-child(2)){white-space:nowrap}
     <input name="stake" type="number" step="0.01" min="0" placeholder="Stake $" required>
     <input name="payout" type="number" step="0.01" min="0" placeholder="Total payout $ (auto)">
     <p id="calc"></p>
+    <select name="promo" aria-label="Promo"><option value="">No promo</option><option>Odds boost</option><option>Profit boost</option><option>Percentage boost</option><option>Bet-and-Get</option><option>No-Sweat</option><option>Bonus bet</option><option>Other promo</option></select>
+    <input name="boost" type="number" min="0" step="any" placeholder="Boost % (if any)"><input name="promoval" type="number" min="0" step="0.01" placeholder="Bonus or refund received $">
     <select name="status"><option>Open<option>Won<option>Lost<option>Push<option>Cashed out</select>
     <label><input name="bonus" type="checkbox"> Bonus bet</label>
     <select name="market" aria-label="Market type"></select>
@@ -202,7 +208,7 @@ function breakdown(id, title, key, list) {
 }
 function baseRender() {
   home(); extras();
-  $('#nav').innerHTML = TABS.map((t, i) => `<button data-t="${t}" class="${t === tab ? 'on' : ''}"><b>${['🏠','➕','📈','🏆','📝','🏈','🪜'][i]}</b>${t}</button>`).join('');
+  $('#nav').innerHTML = TABS.map((t, i) => `<button data-t="${t}" class="${t === tab ? 'on' : ''}"><b>${['🏠','➕','📈','🏆','📝','🏈','🪜','🎁','⚔️','🎯'][i]}</b>${t}</button>`).join('');
   document.querySelectorAll('[data-tab]').forEach(d => d.hidden = d.dataset.tab !== tab);
   for (const id of ['#periods', '#periods2']) $(id).innerHTML = PERIODS.map(p => `<button class="${p === period ? 'on' : ''}">${p}</button>`).join('');
   const shown = bets.filter(inPeriod), mine = shown.filter(b => b.user_id === me.id), s = stats(mine);
@@ -761,6 +767,83 @@ function fieldGoal() {
   next(); draw();
 }
 document.addEventListener('pointerdown', e => { if (e.target.closest('[data-t="Home"]')) hold = setTimeout(fieldGoal, 900); });
+
+/* Upgrade 6: promos, fades, private goals, friend ratings */
+let ratings = [], gd = { start: 0, withdrawn: 0, list: [] }, hasGoals = false;
+const std = b => !b.bonus && !b.promo;
+const oldStats = stats; stats = l => ({ ...oldStats(l.filter(std)), open: l.filter(b => b.status === 'Open').length });
+const oldChart = chart; chart = l => oldChart(l.filter(std));
+const promoNet = b => (b.status === 'Open' ? 0 : profit(b) + +(b.promoval || 0));
+const oldSubmit6 = f.onsubmit;
+f.onsubmit = async e => {
+  e.preventDefault();
+  f.boost.value ||= 0; f.promoval.value ||= 0;
+  const pct = +f.boost.value, o = +f.odds.value, s = +f.stake.value;
+  if (/^(Profit|Percentage)/.test(f.promo.value) && pct > 0 && (!f.payout.value || !payoutManuallyEdited) && Math.abs(o) >= 100 && s > 0) f.payout.value = (s * ((dec(o) - 1) * (1 + pct / 100) + (f.bonus.checked || f.promo.value === 'Bonus bet' ? 0 : 1))).toFixed(2);
+  if (f.promo.value === 'Bonus bet') f.bonus.checked = true;
+  return oldSubmit6(e);
+};
+const oldCard6 = card;
+card = b => {
+  const r = ratings.filter(x => x.bet_id === b.id), mine = r.find(x => x.user_id === me.id)?.stars, own = b.user_id === me.id;
+  return oldCard6(b).replace(/<\/article>$/, `<div>${b.promo ? `<span class="chip">🎁 ${esc(b.promo)}${+b.boost ? ' ' + b.boost + '%' : ''}</span> ` : ''}${r.length ? `<small>Friends rate it ${(r.reduce((a, x) => a + x.stars, 0) / r.length).toFixed(1)}★ (${r.length})</small>` : ''}</div>${own ? '' : `<div>${[1, 2, 3, 4, 5].map(n => `<button aria-label="Rate ${n} stars" data-rate="${n}" data-bet="${b.id}">${n <= (mine || 0) ? '★' : '☆'}</button>`).join('')}${b.status === 'Open' ? `<button data-fade="${b.id}">⚔️ Take other side</button>` : ''}</div>`}</article>`);
+};
+async function fade(id) {
+  const b = bets.find(x => x.id == id);
+  const pick = (prompt(`Your pick against: ${b.legs.split('\n').join(' + ')}`) || '').trim(); if (!pick) return;
+  const odds = Math.round(+prompt('Your odds (like -110 or +150)', '-110')); if (!(Math.abs(odds) >= 100)) return say('Enter American odds.');
+  const units = +prompt('How many units?', '1'); if (!(units > 0)) return;
+  const stake = +(units * unitOf()).toFixed(2);
+  const { error } = await sb.from('bets').insert({ placed: day(), book: b.book, sport: b.sport, type: 'Straight', market: b.market, legs: pick, odds, stake, payout: +(stake * dec(odds)).toFixed(2), status: 'Open', vs: b.id });
+  say(error ? error.message : 'Head-to-head is on.'); load();
+}
+const settledAll = () => bets.filter(b => b.user_id === me.id && b.status !== 'Open');
+function goalValue(m) {
+  const s = stats(bets.filter(b => b.user_id === me.id)), total = settledAll().reduce((a, b) => a + profit(b) + +(b.promoval || 0), 0);
+  return { Units: s.net / unitOf(), ROI: s.risk ? 100 * s.net / s.risk : 0, Profit: s.net, Bankroll: +gd.start + total - gd.withdrawn, Savings: +gd.withdrawn }[m];
+}
+async function saveGoals() {
+  const q = sb.from('goals');
+  const { error } = hasGoals ? await q.update({ data: gd }).eq('user_id', me.id) : await q.insert({ data: gd });
+  if (error) say(error.message); load();
+}
+const social6 = social;
+social = () => {
+  social6();
+  const promos = bets.filter(b => b.user_id === me.id && (b.promo || b.bonus) && inPeriod(b)), g = {};
+  promos.forEach(b => (g[b.promo || 'Bonus bet'] ||= []).push(b));
+  const sum = (l, fn) => l.reduce((a, b) => a + fn(b), 0);
+  $('#promobox').innerHTML = `<section><h2>Promo profit</h2><div class="big ${cls(sum(promos, promoNet))}">${money(sum(promos, promoNet))}</div>Kept separate from your regular ROI and units.${table(['Promo', 'Bets', 'Wagered', 'Bonus received', 'Net'], Object.entries(g).map(([k, l]) => `<tr><td>${esc(k)}<td>${l.length}<td>$${sum(l, b => +b.stake).toFixed(2)}<td>$${sum(l, b => +(b.promoval || 0)).toFixed(2)}<td>${money(sum(l, promoNet))}`))}</section>${promos.slice(0, 20).map(card).join('')}`;
+  const pairs = bets.filter(b => b.vs).map(b => [bets.find(x => x.id === b.vs), b]).filter(([a, b]) => a && (a.user_id === me.id || b.user_id === me.id));
+  const rec = {};
+  pairs.forEach(([a, b]) => { const [m, t] = a.user_id === me.id ? [a, b] : [b, a], r = rec[t.user_id] ||= [0, 0]; if (m.status === 'Won' && t.status === 'Lost') r[0]++; if (m.status === 'Lost' && t.status === 'Won') r[1]++; });
+  $('#vsbox').innerHTML = `<section><h2>Opposite-side record</h2>${Object.entries(rec).map(([id, r]) => `<p>You ${r[0]} – ${r[1]} ${who(id)}</p>`).join('') || '<p>Tap “Take other side” on a friend’s open bet to start one.</p>'}</section>${pairs.map(([a, b]) => `<section><h2>${who(a.user_id)} vs ${who(b.user_id)}</h2>${card(a)}${card(b)}</section>`).join('')}`;
+  const fmt = (m, v) => m === 'Units' ? v.toFixed(2) + 'u' : m === 'ROI' ? v.toFixed(1) + '%' : '$' + v.toFixed(2);
+  const rows = gd.list.map((x, i) => ({ ...x, i, now: goalValue(x.metric) })), hit = rows.filter(x => x.now >= x.target);
+  $('#goalbox').innerHTML = `<section><h2>Bankroll</h2><div class="big">$${goalValue('Bankroll').toFixed(2)}</div>Withdrawn to savings: $${(+gd.withdrawn).toFixed(2)}</section>` + rows.map(x => `<section><b>${x.metric} goal: ${fmt(x.metric, x.target)}</b><meter min="0" max="${x.target}" value="${Math.max(x.now, 0)}"></meter>${fmt(x.metric, x.now)} now ${x.now >= x.target ? '🎉 Reached!' : ''} <button data-delgoal="${x.i}">Remove</button></section>`).join('');
+  $('#alerts').innerHTML = hit.map(x => `<section>🎯 <b>${x.metric} goal of ${fmt(x.metric, x.target)} reached!</b>${x.withdraw ? '<br>💸 Reminder: consider withdrawing some of it, then log it under Goals.' : ''}</section>`).join('');
+};
+const oldLoad6 = load;
+load = async () => {
+  const [r, g] = await Promise.all([sb.from('ratings').select('*'), sb.from('goals').select('*')]);
+  if (r.error || g.error) say('Run update6.sql in Supabase.');
+  ratings = r.data || []; const row6 = (g.data || []).find(x => x.user_id === me.id); hasGoals = !!row6; gd = row6?.data || { start: 0, withdrawn: 0, list: [] };
+  await oldLoad6();
+};
+$('#addgoal').onclick = () => { const target = +$('#gtarget').value; if (!(target > 0)) return say('Enter a target above zero.'); gd.list.push({ metric: $('#gmetric').value, target, withdraw: $('#gwd').checked }); saveGoals(); };
+$('#setstart').onclick = () => { gd.start = +$('#gstart').value || 0; saveGoals(); };
+$('#logwd').onclick = () => { const v = +$('#gamt').value; if (!(v > 0)) return say('Enter the amount you withdrew.'); gd.withdrawn = +gd.withdrawn + v; $('#gamt').value = ''; saveGoals(); };
+document.addEventListener('click', async e => {
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.fade) fade(d.fade);
+  if (d.delgoal) { gd.list.splice(+d.delgoal, 1); saveGoals(); }
+  if (d.rate) {
+    await sb.from('ratings').delete().eq('bet_id', d.bet).eq('user_id', me.id);
+    const { error } = await sb.from('ratings').insert({ bet_id: +d.bet, stars: +d.rate });
+    if (error) say(error.message); load();
+  }
+});
+TABS.push('Promos', 'Versus', 'Goals');
 </script><script>(()=>{const b=document.createElement('button');b.id='theme-toggle';b.type='button';b.textContent='🌙 Dark mode';const h=document.querySelector('header');if(!h)return;h.appendChild(b);if(localStorage.getItem('slip-ledger-theme')==='dark')document.body.classList.add('dark');const sync=()=>b.textContent=document.body.classList.contains('dark')?'☀️ Light mode':'🌙 Dark mode';sync();b.onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('slip-ledger-theme',document.body.classList.contains('dark')?'dark':'light');sync();};})();</script></body></html>
 
 <script>
