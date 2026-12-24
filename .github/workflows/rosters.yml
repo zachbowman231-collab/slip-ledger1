@@ -9,15 +9,17 @@ jobs:
   rosters:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: |
           python3 - <<'PY'
-          import json, urllib.request
+          import json, urllib.request, datetime
+          now = datetime.datetime.now(datetime.timezone.utc)
+          dates = f"{now - datetime.timedelta(days=1):%Y%m%d}-{now + datetime.timedelta(days=8):%Y%m%d}"
           def get(url):
               req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
               return json.load(urllib.request.urlopen(req, timeout=30))
           base = 'https://site.api.espn.com/apis/site/v2/sports/'
-          feeds = {'NFL': 'football/nfl', 'NBA': 'basketball/nba', 'NCAAF': 'football/college-football', 'NCAAB': 'basketball/mens-college-basketball'}
+          feeds = {'NFL': 'football/nfl', 'NBA': 'basketball/nba', 'NHL': 'hockey/nhl', 'NCAAF': 'football/college-football', 'NCAAB': 'basketball/mens-college-basketball'}
           out = {}
           for sport, path in feeds.items():
               teams = [t['team'] for t in get(base + path + '/teams?limit=1000')['sports'][0]['leagues'][0]['teams']]
@@ -26,9 +28,15 @@ jobs:
                   for t in teams:
                       for a in get(base + path + '/teams/' + t['id'] + '/roster').get('athletes', []):
                           for p in a.get('items', [a]):
-                              players.append([p.get('displayName') or p.get('fullName'), t['abbreviation'], p.get('position', {}).get('abbreviation', '')])
+                              players.append([p.get('displayName') or p.get('fullName'), t['abbreviation'], p.get('position', {}).get('abbreviation', ''), p.get('id')])
                   assert len(players) > 300, sport + ' roster looks incomplete'
-              out[sport] = {'teams': [t['displayName'] for t in teams], 'players': players}
+              extra = '&groups=80' if sport == 'NCAAF' else '&groups=50' if sport == 'NCAAB' else ''
+              games = []
+              for e in get(base + path + '/scoreboard?limit=500&dates=' + dates + extra).get('events', []):
+                  side = {c['homeAway']: c['team'] for c in e['competitions'][0]['competitors']}
+                  a, h = side['away'], side['home']
+                  games.append([e['id'], e['date'], a['displayName'], h['displayName'], a.get('abbreviation', ''), h.get('abbreviation', '')])
+              out[sport] = {'games': games, 'teams': [t['displayName'] for t in teams], 'players': players}
               print(sport, len(teams), 'teams', len(players), 'players')
           json.dump(out, open('public/rosters.json', 'w'), separators=(',', ':'))
           PY
