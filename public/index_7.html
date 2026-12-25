@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slip Ledger</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Permanent+Marker&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="app.css?v=3">
+</head><body>
+<header><h1>Slip Ledger</h1><button id="out" hidden>Log out</button></header>
+<main>
+<p id="msg" role="status"></p>
+<section id="auth">
+ <h2>Log in or sign up</h2>
+ <form id="af" class="grid" method="post" onsubmit="return false">
+  <input name="email" type="email" placeholder="Email" required>
+  <input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required>
+  <input name="name" placeholder="Display name (new accounts)">
+  <button class="go" type="submit" name="action" value="in">Log in</button><button type="submit" name="action" value="up">Create account</button>
+ </form>
+</section>
+<div id="app" hidden>
+ <nav id="nav"></nav>
+ <select id="crew" aria-label="Show group or subgroup" style="width:100%;margin-bottom:10px"></select>
+ <div data-tab="Promos"><div id="promobox"></div></div>
+ <div data-tab="Versus"><div id="vsbox"></div></div>
+ <div data-tab="Goals"><section><h2>New goal</h2><div class="grid"><select id="gmetric"><option>Units</option><option>ROI</option><option>Profit</option><option>Bankroll</option><option>Savings</option></select><input id="gtarget" type="number" placeholder="Target"><label><input id="gwd" type="checkbox"> Remind me to withdraw</label><button class="go" id="addgoal">Add goal</button></div></section>
+  <section><h2>Money (only you can see this)</h2><div class="grid"><input id="gstart" type="number" placeholder="Starting bankroll $"><button id="setstart">Set bankroll</button><input id="gamt" type="number" placeholder="Amount withdrawn $"><button id="logwd">Log withdrawal</button></div></section><div id="goalbox"></div></div>
+ <div data-tab="Home"><div id="alerts"></div><div id="home"></div></div>
+ <div data-tab="Add bet">
+  <section><h2>📸 Read a screenshot</h2><input id="shot" type="file" accept="image/*"><p id="reader-status">Upload a sportsbook slip image. OCR runs in your browser; verify every extracted field before saving.</p><div class="metric-scale"><span></span></div><small>Screenshot parsing uses browser OCR, not an AI API. Complex slips may need manual correction.</small></section>
+  <section><h2>Bet details</h2>
+   <form id="bf" class="grid">
+    <div class="seg"><label><input type="radio" name="type" value="Straight" checked><span>Straight</span></label><label><input type="radio" name="type" value="Parlay"><span>Parlay</span></label><label><input type="radio" name="type" value="Same game parlay"><span>Same game parlay</span></label></div>
+    <input name="placed" type="date" required>
+    <select name="book" required></select>
+    <select name="sport"></select>
+    
+    <input name="odds" type="number" placeholder="Odds (+150 or -110)" required>
+    <input name="stake" type="number" step="0.01" min="0" placeholder="Stake $" required>
+    <input name="payout" type="number" step="0.01" min="0" placeholder="Total payout $ (auto)">
+    <p id="calc"></p>
+    <select name="promo" aria-label="Promo"><option value="">No promo</option><option>Odds boost</option><option>Profit boost</option><option>Percentage boost</option><option>Bet-and-Get</option><option>No-Sweat</option><option>Bonus bet</option><option>Other promo</option></select>
+    <input name="boost" type="number" min="0" step="any" placeholder="Boost % (if any)"><input name="promoval" type="number" min="0" step="0.01" placeholder="Bonus or refund received $">
+    <select name="status"><option>Open<option>Won<option>Lost<option>Push<option>Cashed out</select>
+    <label><input name="bonus" type="checkbox"> Bonus bet</label>
+    <select name="market" aria-label="Market type"></select>
+    <input name="category" placeholder="Category (e.g. NFL, player props, futures)">
+    <input name="subcategory" placeholder="Subcategory (e.g. passing, anytime TD)">
+    <div id="legs"></div><button type="button" id="addleg">Add another leg</button>
+    <div style="grid-column:1/-1"><label for="saved-select">Reuse a saved selection / previous bet</label><select id="saved-select"><option value="">Choose saved legs or a previous bet…</option></select><div class="feature-row"><button type="button" id="save-selections">☆ Save current legs</button><button type="button" id="reuse-selected">↻ Load selected legs</button><button type="button" id="autofill-last">⚡ Autofill from latest bet</button></div></div>
+    <div class="seg" aria-label="Confidence"><label><input type="radio" name="stars" value="1"><span>1★</span></label><label><input type="radio" name="stars" value="2"><span>2★</span></label><label><input type="radio" name="stars" value="3"><span>3★</span></label><label><input type="radio" name="stars" value="4"><span>4★</span></label><label><input type="radio" name="stars" value="5"><span>5★</span></label></div>
+    <textarea name="notes" rows="3" maxlength="1500" placeholder="Why this pick? Stats, matchup, gut feel"></textarea>
+    <label><input type="checkbox" name="post"> Post my notes to the whiteboard</label>
+    <button class="go">Save bet</button><button type="button" id="clear">Clear</button>
+   </form>
+  </section>
+ </div>
+ <div data-tab="Whiteboard">
+  <section><h2>Whiteboard</h2><textarea id="note" rows="3" maxlength="2000" placeholder="Notes or stats for the group"></textarea><button class="go" id="postb">Post</button></section>
+  <div id="posts"></div>
+ </div>
+ <div data-tab="The TD Bar"><div class="acts"><button class="go" id="addtd">Add TD single</button><button class="go" id="addtdp">Add TD parlay</button></div><div id="td"></div></div>
+ <div data-tab="Ladders">
+  <section><h2>Build a prop ladder</h2>
+   <form id="lf" class="grid"><input name="subject" placeholder="Player and stat (receiving yards)" required><select name="book" required></select><select name="sport"></select>
+   <div id="rungs" style="grid-column:1/-1"></div><button type="button" id="addrung">Add rung</button><button class="go">Save ladder</button></form></section>
+  <div id="ladders"></div>
+ </div>
+ <div data-tab="My stats">
+  <nav id="periods"></nav>
+  <section id="summary"></section><section><h2>Units and ROI</h2><div id="goalstats"></div><label>Unit $ <input id="unit" type="number" min="1" style="width:90px"></label> <label>ROI goal % <input id="goal" type="number" style="width:90px"></label> <button id="savegoal">Save</button></section><section id="bybook"></section><section id="bysport"></section><section id="bytype"></section><section id="bymarket"></section><section id="catbox"></section><section id="hist"></section>
+ </div>
+ <div data-tab="Leaderboard">
+  <section><h2>Your group</h2><p>Friends who enter your code share a leaderboard and can see each other's bets.</p>
+   <p class="big" id="code"></p><input id="join" placeholder="Friend's group code"> <button id="joinb">Join group</button></section>
+  <nav id="periods2"></nav>
+  <select id="metric" aria-label="Rank by" style="margin-bottom:8px"><option>Points</option><option>Profit</option><option>Units</option><option>ROI</option></select><section id="board"></section><section><h2>Subgroups</h2><input id="crewname" placeholder="Subgroup name"><p id="members"></p><button class="go" id="addcrew">Create</button> <button id="delcrew" hidden>Delete selected subgroup</button></section>
+  <section><h2>Head to head</h2><select id="rival"></select><div id="h2h"></div></section>
+ </div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>window.supabase || document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>')</script>
+<script>if (!window.supabase) document.getElementById('msg').textContent = 'The login library didn’t load. Turn off ad or script blockers, or try another network, then refresh.';</script>
+<script src="app.js?v=3"></script></body></html>
