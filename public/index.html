@@ -142,7 +142,12 @@ button{border-width:1px}input,select,textarea{border-radius:12px}h2{letter-spaci
 .mtable .scroll{overflow-x:auto}.mtable th{background:#17214a;color:#fff;font-size:12px;white-space:nowrap}.mtable td{white-space:nowrap!important;text-align:right}.mtable td:nth-child(2){text-align:left;font-weight:600}.mtable tr:nth-child(odd){background:var(--soft)}.mtable tr.avg{font-weight:800;border-top:2px solid var(--felt)}
 .mtable details button{margin:4px;font-size:13px;min-height:36px}
 .mtag{margin:0;padding:7px 12px;font-size:12px;font-weight:600;background:#222a3a}.mtag.soft{background:#12411d;color:#8dfb8f}.mtag.tough{background:#4a1620;color:#ff9aa8}
+#wx{margin:8px 0}.wxhead{background:#1a1f2b;border-radius:12px 12px 0 0;padding:10px;font-size:13px}.wxhead.good{background:#12411d}.wxhead.mid{background:#5a4210}.wxhead.bad{background:#5c1a24}
+.wxrow{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#151a25;padding:8px;border-radius:0 0 12px 12px;text-align:center}.wxrow div{display:flex;flex-direction:column;align-items:center;gap:2px}.wxrow span{font-size:24px}.wxrow b{font-size:19px}.wxrow i{font-style:normal;font-size:22px;color:#6cc8ff;line-height:1}#wx a{color:#8aa}
+.facts{display:flex;flex-wrap:wrap;gap:4px;padding:0 10px 8px}.facts span{background:#222a3a;border-radius:99px;padding:4px 9px;font-size:11px}
+.avgs{width:calc(100% - 20px);margin:0 10px 10px;font-size:12px}.avgs th{font-size:11px;opacity:.6;text-align:right}.avgs th:first-child{text-align:left}.avgs td{padding:3px 6px;border-bottom:1px solid #2a3142;text-align:right}.avgs td:first-child{text-align:left}
 </style>
+
 
 
 
@@ -1836,6 +1841,56 @@ openResearch = async () => {
 };
 $('#matchups').addEventListener('change', e => { const k = e.target.dataset.m; if (k) { M[k] = e.target.value; drawMatchups(); } });
 $('#matchups').addEventListener('click', e => { const t = e.target.closest('[data-mteam]'); if (t) { M.team = t.dataset.mteam; drawMatchups(); } });
+
+/* Upgrade 18: full stat lines, research factors, injuries, gametime weather */
+for (const [c, pos] of [['rushing yards', 'QB RB WR TE'], ['rushing attempts', 'QB RB WR'], ['receiving yards', 'WR TE RB'], ['receptions', 'WR TE RB']]) { const x = CATS.NFL.find(y => y[0] === c); if (x) x[2] = pos; }
+CATS.NFL.splice(8, 0, ['rushing + receiving yards', ['rushingYards', 'receivingYards'], 'RB WR TE']);
+const rush = [['rushingAttempts', 'Rush att'], ['rushingYards', 'Rush yds'], ['rushingTouchdowns', 'Rush TD']], rec = [['receivingTargets', 'Tgt'], ['receptions', 'Rec'], ['receivingYards', 'Rec yds'], ['receivingTouchdowns', 'Rec TD']];
+Object.assign(MCOLS.NFL, { QB: [['passingYards', 'Pass yds'], ['completions', 'Comp'], ['passingAttempts', 'Att'], ['passingTouchdowns', 'Pass TD'], ['interceptions', 'INT'], ...rush], RB: [...rush, ...rec], WR: [...rec, ...rush], TE: [...rec, ...rush] });
+const LINE_STATS = p => R.sport === 'NBA' ? [['points', 'Points'], ['totalRebounds', 'Rebounds'], ['assists', 'Assists'], ['threePointFieldGoalsMade', '3PM'], ['steals', 'Steals'], ['blocks', 'Blocks'], ['minutes', 'Minutes']]
+  : p === 'QB' ? MCOLS.NFL.QB : ['RB', 'FB', 'WR', 'TE'].includes(p) ? MCOLS.NFL[p === 'FB' ? 'RB' : p] : MCOLS.NFL.K;
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+function extras18() {
+  const g = upcoming(), keys = CATS[R.sport].find(c => c[0] === R.cat)?.[1];
+  if (!g || !keys) return;
+  for (const el of document.querySelectorAll('.pcard')) {
+    const v = views[el.dataset.id]; if (!v) continue;
+    const logs = (research?.[R.sport]?.[v.p[3]] || []).filter(l => new Date(l[0]) < new Date(g[1])), vals = logs.map(l => values(l, keys)).filter(x => x !== null);
+    const opp = v.p[1] === g[4] ? g[5] : g[4], hurt = research?.[R.sport + '_injuries']?.[v.p[0]];
+    const rest = logs.length ? Math.round((new Date(g[1]) - new Date(logs[0][0])) / 864e5) : null, last3 = mean(vals.slice(0, 3)), all = mean(vals), vs = logs.filter(l => l[1] === opp).map(l => values(l, keys));
+    const over = x => R.side === 'under' && R.cat !== 'Anytime TD' ? x < v.line : x > v.line, miss = vals.findIndex(x => !over(x)), streak = miss < 0 ? vals.length : miss;
+    const facts = [hurt ? `🚑 ${esc(hurt)}` : '', `${last3 > all * 1.1 ? '📈 Trending up' : last3 < all * .9 ? '📉 Trending down' : '➖ Steady'}: L3 ${last3.toFixed(1)}`, rest !== null ? `😴 ${rest > 30 ? '30+' : rest} days since last game` : '', vs.length ? `🆚 ${esc(opp)} this season: ${vs.join(', ')}` : '', streak > 1 ? `🔥 ${streak} straight hits` : ''].filter(Boolean);
+    const rows = LINE_STATS(v.p[2]).filter(([k]) => logs.some(l => k in l[2])).map(([k, label]) => { const a = logs.map(l => l[2][k] || 0); return `<tr><td>${label}<td>${mean(a.slice(0, 5)).toFixed(1)}<td>${mean(a.slice(0, 10)).toFixed(1)}<td>${mean(a).toFixed(1)}`; }).join('');
+    el.querySelector('.acts16').insertAdjacentHTML('beforebegin', `<div class="facts">${facts.map(x => `<span>${x}</span>`).join('')}</div><table class="avgs"><tr><th>Averages<th>L5<th>L10<th>All ${logs.length}</tr>${rows}</table>`);
+  }
+}
+/* Weather: Open-Meteo forecast at the home stadium, around kickoff */
+const SPOTS = Object.fromEntries('ARI,33.528,-112.263,1 ATL,33.755,-84.401,1 BAL,39.278,-76.623 BUF,42.774,-78.787 CAR,35.226,-80.853 CHI,41.862,-87.617 CIN,39.095,-84.516 CLE,41.506,-81.699 DAL,32.747,-97.093,1 DEN,39.744,-105.02 DET,42.34,-83.046,1 GB,44.501,-88.062 HOU,29.685,-95.411,1 IND,39.76,-86.164,1 JAX,30.324,-81.638 KC,39.049,-94.484 LV,36.091,-115.184,1 LAC,33.953,-118.339,1 LAR,33.953,-118.339,1 MIA,25.958,-80.239 MIN,44.974,-93.258,1 NE,42.091,-71.264 NO,29.951,-90.081,1 NYG,40.814,-74.074 NYJ,40.814,-74.074 PHI,39.901,-75.168 PIT,40.447,-80.016 SF,37.403,-121.97 SEA,47.595,-122.332 TB,27.976,-82.503 TEN,36.166,-86.771 WSH,38.908,-76.864'.split(' ').map(x => { const [k, ...v] = x.split(','); return [k, v.map(Number)]; }));
+const wx = {};
+const sky = c => c >= 95 ? '⛈️' : c >= 71 && c <= 86 && !(c >= 80 && c <= 82) ? '❄️' : c >= 51 ? '🌧️' : c >= 45 ? '🌫️' : c >= 2 ? '⛅' : '☀️';
+async function weather() {
+  const g = upcoming(), box = $('#wx'); if (!g || !box) return;
+  const spot = SPOTS[g[5]];
+  if (R.sport !== 'NFL' || spot?.[2]) return box.innerHTML = `<div class="wxhead">🏟️ ${R.sport === 'NFL' ? 'Dome or covered stadium' : 'Indoor arena'}: weather shouldn’t be a factor.</div>`;
+  if (!spot) return;
+  try {
+    wx[g[5]] ||= getJson(`https://api.open-meteo.com/v1/forecast?latitude=${spot[0]}&longitude=${spot[1]}&hourly=temperature_2m,precipitation_probability,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code&temperature_unit=fahrenheit&wind_speed_unit=mph&forecast_days=16&timezone=UTC`);
+    const h = (await wx[g[5]]).hourly, start = h.time.indexOf(new Date(g[1]).toISOString().slice(0, 13) + ':00');
+    if (upcoming()?.[0] !== g[0] || !$('#wx')) return;
+    if (start < 0) return $('#wx').innerHTML = '<div class="wxhead">Forecast not available for this date yet.</div>';
+    const hours = [0, 1, 2, 3].map(n => start + n).filter(i => i < h.time.length), most = k => Math.max(...hours.map(i => h[k][i] ?? 0));
+    const wind = most('wind_speed_10m'), wet = most('precipitation_probability'), cold = h.temperature_2m[start];
+    const level = wind >= 20 || (wet >= 60 && wind >= 12) ? ['bad', 'High impact: passing and kicking may suffer'] : wind >= 13 || wet >= 50 || cold <= 25 ? ['mid', 'Some impact: watch deep passes and long kicks'] : ['good', 'Low impact'];
+    $('#wx').innerHTML = `<div class="wxhead ${level[0]}">${sky(h.weather_code[start])} <b>${esc(g[5])} gametime</b> · ${level[1]}</div><div class="wxrow">${hours.map((i, n) => `<div><small>${n ? '+' + n + 'h' : 'Kickoff'}</small><span>${sky(h.weather_code[i])}</span><b>${Math.round(h.temperature_2m[i])}°</b><small>💧 ${h.precipitation_probability[i] ?? 0}%</small><i style="transform:rotate(${h.wind_direction_10m[i] + 180}deg)">↑</i><small>${Math.round(h.wind_speed_10m[i])} mph<br>gust ${Math.round(h.wind_gusts_10m[i])}</small></div>`).join('')}</div><small><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a></small>`;
+  } catch { delete wx[g[5]]; if ($('#wx')) $('#wx').innerHTML = '<div class="wxhead">Weather couldn’t be loaded.</div>'; }
+}
+const oldDraw18 = drawResearch;
+drawResearch = () => {
+  oldDraw18();
+  const chips = document.querySelector('#research [data-r="game"]')?.parentElement;
+  chips?.insertAdjacentHTML('afterend', '<div id="wx"></div>');
+  extras18(); weather(); focusCard17();
+};
 </script><script>(()=>{const b=document.createElement('button');b.id='theme-toggle';b.type='button';b.textContent='🌙 Dark mode';const h=document.querySelector('header');if(!h)return;h.appendChild(b);if(localStorage.getItem('slip-ledger-theme')==='dark')document.body.classList.add('dark');const sync=()=>b.textContent=document.body.classList.contains('dark')?'☀️ Light mode':'🌙 Dark mode';sync();b.onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('slip-ledger-theme',document.body.classList.contains('dark')?'dark':'light');sync();};})();</script></body></html>
 
 <script>
