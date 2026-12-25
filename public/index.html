@@ -139,7 +139,11 @@ button{border-width:1px}input,select,textarea{border-radius:12px}h2{letter-spaci
 #slip16 input,#slip16 textarea,#slip16 button{background:#1a1f2b;color:#eef2f8;border-color:#2a3142}#slip16 input[type=checkbox]{margin-right:8px;accent-color:#53d337}.shead{display:flex;justify-content:space-between}
 .sitem{border:1px solid #2a3142;border-left:4px solid #53d337;border-radius:14px;padding:10px;margin-bottom:10px}.sitem small{display:block;opacity:.65;margin:4px 0}.sitem div{display:flex;gap:6px;margin-top:6px}.sitem div input{flex:1;min-width:0}.big16{width:100%;margin-bottom:8px;font-size:17px}
 .money{background:#11141d;color:#fff}.money b.w{color:#53d337}
+.mtable .scroll{overflow-x:auto}.mtable th{background:#17214a;color:#fff;font-size:12px;white-space:nowrap}.mtable td{white-space:nowrap!important;text-align:right}.mtable td:nth-child(2){text-align:left;font-weight:600}.mtable tr:nth-child(odd){background:var(--soft)}.mtable tr.avg{font-weight:800;border-top:2px solid var(--felt)}
+.mtable details button{margin:4px;font-size:13px;min-height:36px}
+.mtag{margin:0;padding:7px 12px;font-size:12px;font-weight:600;background:#222a3a}.mtag.soft{background:#12411d;color:#8dfb8f}.mtag.tough{background:#4a1620;color:#ff9aa8}
 </style>
+
 
 
 
@@ -1666,6 +1670,12 @@ function values(log, keys) {
   if (!keys.some(k => k in log[2])) return null;
   return keys.reduce((a, k) => a + (log[2][k] || 0), 0);
 }
+// Estimate: half recency-weighted average, half median of up to 12 games, set to a .5 line
+function estimate(v) {
+  const w = v.map((x, i) => .85 ** i), avg = v.reduce((a, x, i) => a + x * w[i], 0) / w.reduce((a, b) => a + b, 0);
+  const s = [...v].sort((a, b) => a - b), m = (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2;
+  return Math.floor((avg + m) / 2) + .5;
+}
 function drawResearch() {
   const box = $('#research'), games = (rosterFile?.[R.sport]?.games || []).slice().sort((a, b) => a[1].localeCompare(b[1]));
   const dates = [...new Set(games.map(g => localDay(g[1])))].filter(d => d >= day());
@@ -1677,18 +1687,18 @@ function drawResearch() {
   const game = todays.find(g => g[0] === R.game), [, keys, pos] = cats.find(c => c[0] === R.cat), td = R.cat === 'Anytime TD';
   views = {};
   const cards = !game ? [] : rosterFile[R.sport].players.filter(p => (p[1] === game[4] || p[1] === game[5]) && (!pos || pos.split(' ').includes(p[2]))).map(p => {
-    const logs = (research?.[R.sport]?.[p[3]] || []).filter(l => new Date(l[0]) < new Date(game[1]) && values(l, keys) !== null).slice(0, R.span);
-    return { p, logs, v: logs.map(l => values(l, keys)) };
+    const all = (research?.[R.sport]?.[p[3]] || []).filter(l => new Date(l[0]) < new Date(game[1]) && values(l, keys) !== null), logs = all.slice(0, R.span);
+    return { p, logs, v: logs.map(l => values(l, keys)), est: all.length ? estimate(all.map(l => values(l, keys))) : 0 };
   }).filter(c => c.v.length).sort((a, b) => (b.p[4] || 0) - (a.p[4] || 0) || b.v.reduce((x, y) => x + y, 0) / b.v.length - a.v.reduce((x, y) => x + y, 0) / a.v.length);
   const chips = (attr, list, on) => `<div class="rchips">${list.map(([v, label]) => `<button data-r="${attr}" data-v="${esc(v)}" class="${String(v) === String(on) ? 'on' : ''}">${label}</button>`).join('')}</div>`;
-  const wheel = cards.map(({ p, logs, v }) => {
-    const id = p[3] + R.cat, sorted = [...v].sort((a, b) => a - b), line = td ? .5 : R.lines[id] ?? Math.floor(sorted[sorted.length >> 1]) + .5;
+  const wheel = cards.map(({ p, logs, v, est }) => {
+    const id = p[3] + R.cat, sorted = [...v].sort((a, b) => a - b), line = td ? .5 : R.lines[id] ?? est;
     const hits = v.filter(x => R.side === 'over' || td ? x > line : x < line).length, pct = Math.round(100 * hits / v.length), avg = v.reduce((a, b) => a + b, 0) / v.length, top = Math.max(line, ...v, 1);
     views[id] = { p, game, line, note: `L${v.length}: ${hits}/${v.length}, avg ${avg.toFixed(1)} (vs ${p[1] === game[4] ? game[5] : game[4]} ${new Date(game[1]).toLocaleDateString([], { month: 'short', day: 'numeric' })})` };
     return `<article class="pcard" data-id="${id}"><header style="background:linear-gradient(135deg,${color(p[1], R.sport)},#10131c)">${jersey(p[1], R.sport)}<div><b>${esc(p[0])}</b><small>${esc(p[2])}${p[4] ? ' · ★ starter' : ''} · ${p[1] === game[4] ? '@ ' + esc(game[5]) : 'vs ' + esc(game[4])}</small></div><span class="ring ${pct >= 60 ? 'hot' : pct <= 40 ? 'cold' : ''}">${pct}%</span></header>
     <div class="stats"><span>Average<b>${avg.toFixed(1)}</b></span><span>High<b>${sorted.at(-1)}</b></span><span>Low<b>${sorted[0]}</b></span><span>Hit<b>${hits}/${v.length}</b></span></div>
     <div class="bars"><u style="bottom:${18 + 100 * line / top}px"></u>${v.map((x, i) => `<div><em>${x}</em><i class="${R.side === 'over' || td ? (x > line ? 'y' : 'n') : (x < line ? 'y' : 'n')}" style="height:${Math.max(3, 100 * x / top)}px"></i><small>${esc(logs[i][1])}</small></div>`).reverse().join('')}</div>
-    ${td ? '<p class="linebar">To score a touchdown</p>' : `<div class="linebar"><button data-step="-1" aria-label="Lower line">−</button><span>${R.side} <b>${line}</b></span><button data-step="1" aria-label="Raise line">＋</button></div>`}
+    ${td ? '<p class="linebar">To score a touchdown</p>' : `<div class="linebar"><button data-step="-1" aria-label="Lower line">−</button><span>${R.side} <b>${line}</b><small style="display:block;font-size:11px;opacity:.6;text-align:center">${R.lines[id] === undefined ? 'estimated line' : 'your line'}</small></span><button data-step="1" aria-label="Raise line">＋</button></div>`}
     <div class="acts16"><button data-act="bet">Add to bet</button><button data-act="slip" class="neon">＋ SGP</button><button data-act="board">📝 Board</button></div></article>`;
   }).join('');
   const scroll = $('.wheel')?.scrollLeft || 0;
@@ -1761,6 +1771,71 @@ card = b => {
   try { const starts = [...new Set(JSON.parse(b.picks).map(p => p.start).filter(Boolean).map(s => new Date(s).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })))]; when = starts.length ? `<span class="chip">📅 Game ${starts.join(', ')}</span>` : ''; } catch {}
   return oldCard16(b).replace('<div class="perf"></div>', `${when}<div class="perf"></div>`);
 };
+
+/* Upgrade 17: matchup rankings by position */
+const MCOLS = {
+  NFL: { QB: [['passingYards', 'Pass yds'], ['completions', 'Comp'], ['passingAttempts', 'Att'], ['passingTouchdowns', 'Pass TD'], ['interceptions', 'INT'], ['rushingYards', 'Rush yds']], RB: [['rushingYards', 'Rush yds'], ['rushingAttempts', 'Rush att'], ['rushingTouchdowns', 'Rush TD'], ['receptions', 'Rec'], ['receivingYards', 'Rec yds'], ['receivingTargets', 'Tgt']], WR: [['receivingYards', 'Rec yds'], ['receptions', 'Rec'], ['receivingTargets', 'Tgt'], ['receivingTouchdowns', 'Rec TD'], ['rushingYards', 'Rush yds']], TE: [['receivingYards', 'Rec yds'], ['receptions', 'Rec'], ['receivingTargets', 'Tgt'], ['receivingTouchdowns', 'Rec TD']], K: [['fieldGoalsMade', 'FG'], ['extraPointsMade', 'XP'], ['totalKickingPoints', 'Points']] },
+  NBA: Object.fromEntries(['G', 'F', 'C'].map(p => [p, [['points', 'Pts'], ['rebounds', 'Reb'], ['assists', 'Ast'], ['threePointFieldGoalsMade', '3PM'], ['steals', 'Stl'], ['blocks', 'Blk']]]))
+};
+const M = { pos: '', team: '', stat: '' };
+let matchups = null, matchupsAsked = false;
+$('#research').insertAdjacentHTML('afterend', '<div id="matchups"></div>');
+const ordinal = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+const upcoming = () => (rosterFile?.[R.sport]?.games || []).find(g => g[0] === R.game);
+const playedBefore = () => { const g = upcoming(); return (matchups?.[R.sport] || []).filter(x => !g || new Date(x[1]) < new Date(g[1])); };
+function ranks(rows, pos, stat) {
+  const by = {};
+  rows.forEach(r => (by[r[2]] ||= []).push(r[4][pos]?.[stat] || 0));
+  return Object.entries(by).map(([team, v]) => ({ team, avg: v.reduce((a, b) => a + b, 0) / v.length, games: v.length })).sort((a, b) => b.avg - a.avg);
+}
+function drawMatchups() {
+  const box = $('#matchups');
+  if (!matchups) return box.innerHTML = matchupsAsked ? '<section><h2>Matchup rankings</h2><p>No data yet. Run “Update matchups” in GitHub.</p></section>' : '';
+  const cols = MCOLS[R.sport], rows = playedBefore(), g = upcoming();
+  if (!cols[M.pos]) M.pos = Object.keys(cols)[R.sport === 'NFL' ? 2 : 0];
+  if (!cols[M.pos].some(c => c[0] === M.stat)) M.stat = cols[M.pos][0][0];
+  const teams = [...new Set(rows.map(r => r[2]))].sort();
+  if (!teams.includes(M.team)) M.team = g && teams.includes(g[5]) ? g[5] : teams[0] || '';
+  const list = rows.filter(r => r[2] === M.team), rank = ranks(rows, M.pos, M.stat);
+  const select = (key, options) => `<select data-m="${key}" aria-label="${key}">${options.map(([v, l]) => `<option value="${esc(v)}" ${v === M[key] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const cells = s => cols[M.pos].map(c => `<td>${+(s?.[c[0]] || 0).toFixed(1)}`).join('');
+  const average = Object.fromEntries(cols[M.pos].map(([k]) => [k, list.reduce((a, r) => a + (r[4][M.pos]?.[k] || 0), 0) / (list.length || 1)]));
+  const place = rank.findIndex(x => x.team === M.team) + 1;
+  box.innerHTML = `<section class="mtable"><h2>🛡️ Allowed to ${M.pos}s</h2><div class="grid">${select('pos', Object.keys(cols).map(p => [p, p]))}${select('team', teams.map(t => [t, 'vs ' + t]))}${select('stat', cols[M.pos].map(c => [c[0], 'Rank by ' + c[1]]))}</div>
+  <p><b>${esc(M.team)}</b> allows the <b>${ordinal(place)} most</b> of ${rank.length} teams. 1st is the softest matchup.</p>
+  <div class="scroll"><table><tr><th>${R.sport === 'NFL' ? 'Week' : 'Date'}<th>Opponent${cols[M.pos].map(c => `<th>${c[1]}`).join('')}</tr>${list.map(r => `<tr><td>${R.sport === 'NFL' ? r[0] : new Date(r[1]).toLocaleDateString([], { month: 'numeric', day: 'numeric' })}<td>${esc(r[3])} ${M.pos}${cells(r[4][M.pos])}`).join('')}<tr class="avg"><td><td>Average${cells(average)}</table></div>
+  <details><summary>All teams ranked</summary>${rank.map((x, i) => `<button data-mteam="${esc(x.team)}" class="${x.team === M.team ? 'on' : ''}">${i + 1}. ${esc(x.team)} <b>${x.avg.toFixed(1)}</b></button>`).join('')}</details></section>`;
+}
+const CATPOS = { 'passing yards': 'QB', 'passing TDs': 'QB', completions: 'QB', 'pass attempts': 'QB', 'interceptions thrown': 'QB' };
+function matchupTags() {
+  const g = upcoming(), keys = CATS[R.sport].find(c => c[0] === R.cat)?.[1];
+  if (!g || !matchups || !keys) return;
+  const rows = playedBefore();
+  for (const el of document.querySelectorAll('.pcard')) {
+    const v = views[el.dataset.id]; if (!v) continue;
+    const raw = { FB: 'RB', PK: 'K', PG: 'G', SG: 'G', SF: 'F', PF: 'F' }[v.p[2]] || v.p[2];
+    if (!MCOLS[R.sport][raw] || keys.length > 1) continue;
+    const key = keys[0] === 'totalRebounds' ? 'rebounds' : keys[0], opp = v.p[1] === g[4] ? g[5] : g[4], rank = ranks(rows, raw, key), at = rank.findIndex(x => x.team === opp);
+    if (at >= 0 && rank[0].avg > 0) el.querySelector('.stats').insertAdjacentHTML('beforebegin', `<p class="mtag ${at < rank.length / 3 ? 'soft' : at >= rank.length * 2 / 3 ? 'tough' : ''}">${esc(opp)}: ${ordinal(at + 1)} most to ${raw}s (${rank[at].avg.toFixed(1)}/game)</p>`);
+  }
+}
+const oldDraw17 = drawResearch;
+drawResearch = () => {
+  oldDraw17();
+  if (CATPOS[R.cat] && M.cat !== R.cat) M.pos = CATPOS[R.cat];
+  if (M.game !== R.game || M.sport !== R.sport) M.team = '';
+  Object.assign(M, { game: R.game, sport: R.sport, cat: R.cat });
+  matchupTags(); drawMatchups(); focusCard17();
+};
+const focusCard17 = () => $('.wheel') && focusCard();
+const oldOpen17 = openResearch;
+openResearch = async () => {
+  if (!matchups) try { matchups = await getJson('/matchups.json'); } catch {}
+  matchupsAsked = true;
+  await oldOpen17();
+};
+$('#matchups').addEventListener('change', e => { const k = e.target.dataset.m; if (k) { M[k] = e.target.value; drawMatchups(); } });
+$('#matchups').addEventListener('click', e => { const t = e.target.closest('[data-mteam]'); if (t) { M.team = t.dataset.mteam; drawMatchups(); } });
 </script><script>(()=>{const b=document.createElement('button');b.id='theme-toggle';b.type='button';b.textContent='🌙 Dark mode';const h=document.querySelector('header');if(!h)return;h.appendChild(b);if(localStorage.getItem('slip-ledger-theme')==='dark')document.body.classList.add('dark');const sync=()=>b.textContent=document.body.classList.contains('dark')?'☀️ Light mode':'🌙 Dark mode';sync();b.onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('slip-ledger-theme',document.body.classList.contains('dark')?'dark':'light');sync();};})();</script></body></html>
 
 <script>
