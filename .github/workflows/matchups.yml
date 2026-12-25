@@ -1,0 +1,83 @@
+name: Update matchups
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 11 * * *'
+permissions:
+  contents: write
+jobs:
+  matchups:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          python3 - <<'PY'
+          import json, re, urllib.request, datetime
+          from concurrent.futures import ThreadPoolExecutor
+          rosters = json.load(open('public/rosters.json'))
+          base = 'https://site.api.espn.com/apis/site/v2/sports/'
+          sports = {'NFL': ('football/nfl', 9, {'passing', 'rushing', 'receiving', 'kicking'}), 'NBA': ('basketball/nba', 10, None)}
+          def get(url):
+              req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+              return json.load(urllib.request.urlopen(req, timeout=30))
+          def safe(url):
+              try:
+                  return get(url)
+              except Exception as err:
+                  print('failed:', err, url)
+                  return {}
+          today = datetime.date.today()
+          out = {}
+          for sport, (path, first_month, groups) in sports.items():
+              day = datetime.date(today.year if today.month >= first_month else today.year - 1, first_month, 1)
+              days = [day + datetime.timedelta(n) for n in range((today - day).days + 1)]
+              with ThreadPoolExecutor(8) as pool:
+                  boards = list(pool.map(lambda d: safe(base + path + '/scoreboard?dates=' + d.strftime('%Y%m%d')), days))
+              events = {e['id']: e for b in boards for e in b.get('events', [])
+                        if e.get('season', {}).get('type') == 2 and e.get('status', {}).get('type', {}).get('completed')}
+              with ThreadPoolExecutor(8) as pool:
+                  summaries = dict(zip(events, pool.map(lambda i: safe(base + path + '/summary?event=' + i), events)))
+              position = {str(p[3]): p[2] for p in rosters[sport]['players'] if len(p) > 3}
+              box = {i: s.get('boxscore', {}).get('players', []) for i, s in summaries.items()}
+              ids = {str(a['athlete']['id']) for teams in box.values() for t in teams for g in t.get('statistics', [])
+                     if not groups or g.get('name') in groups for a in g.get('athletes', []) if a.get('athlete', {}).get('id')}
+              def lookup(i):
+                  d = safe('https://site.web.api.espn.com/apis/common/v3/sports/' + path + '/athletes/' + i)
+                  return i, d.get('athlete', {}).get('position', {}).get('abbreviation', '')
+              with ThreadPoolExecutor(8) as pool:
+                  position.update(dict(pool.map(lookup, ids - set(position))))
+              games = []
+              for i, teams in box.items():
+                  if len(teams) != 2:
+                      continue
+                  e = events[i]
+                  for n, team in enumerate(teams):
+                      total = {}
+                      for g in team.get('statistics', []):
+                          if groups and g.get('name') not in groups:
+                              continue
+                          for a in g.get('athletes', []):
+                              pos = position.get(str(a.get('athlete', {}).get('id')), '')
+                              pos = {'FB': 'RB', 'PK': 'K', 'PG': 'G', 'SG': 'G', 'SF': 'F', 'PF': 'F'}.get(pos, pos)
+                              if pos not in ('QB', 'RB', 'WR', 'TE', 'K', 'G', 'F', 'C'):
+                                  continue
+                              for key, value in zip(g.get('keys', []), a.get('stats', [])):
+                                  names = re.split(r'[/-]', key)
+                                  values = re.split(r'[/-]', str(value)) if len(names) > 1 else [value]
+                                  for name, v in zip(names, values):
+                                      try:
+                                          total.setdefault(pos, {})[name] = total.get(pos, {}).get(name, 0) + float(v)
+                                      except ValueError:
+                                          pass
+                      games.append([e.get('week', {}).get('number'), e['date'], teams[1 - n]['team']['abbreviation'], team['team']['abbreviation'], total])
+              out[sport] = sorted(games, key=lambda g: g[1])
+              print(sport, len(events), 'finished games,', len(games), 'team rows')
+              if games:
+                  print(sport, 'stat names:', sorted({k for g in games[:4] for s in g[4].values() for k in s}))
+          assert out['NFL'] or out['NBA'], 'No box scores returned'
+          json.dump(out, open('public/matchups.json', 'w'), separators=(',', ':'))
+          PY
+          git config user.name roster-bot
+          git config user.email roster-bot@users.noreply.github.com
+          git add public/matchups.json
+          git diff --cached --quiet || (git commit -m "Update matchups" && git pull --rebase && git push)
