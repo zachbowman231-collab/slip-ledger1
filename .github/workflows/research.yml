@@ -50,7 +50,7 @@ jobs:
                               stats = {n.split('-')[0]: number(v) for n, v in zip(names, e.get('stats', []))}
                               if info.get('gameDate'):
                                   games[e['eventId']] = [info['gameDate'], info.get('opponent', {}).get('abbreviation', ''), stats]
-                  return str(p[3]), sorted(games.values(), reverse=True)[:12]
+                  return str(p[3]), sorted(games.values(), reverse=True)[:20]
               except Exception as err:
                   errors.append(str(err))
                   return str(p[3]), []
@@ -62,6 +62,19 @@ jobs:
               print(sport, len(out[sport]), 'players with game logs of', len(result))
               if out[sport]:
                   print(sport, 'stat names:', sorted(next(iter(out[sport].values()))[0][2]))
+          for sport in paths:
+              hurt = {}
+              try:
+                  d = get('https://site.api.espn.com/apis/site/v2/sports/' + paths[sport] + '/injuries')
+                  for team in d.get('injuries', []):
+                      for x in team.get('injuries', []):
+                          name = x.get('athlete', {}).get('displayName')
+                          if name and x.get('status'):
+                              hurt[name] = x['status']
+              except Exception as err:
+                  print('Injuries failed:', err)
+              out[sport + '_injuries'] = hurt
+              print(sport, len(hurt), 'injury listings')
           print('errors:', len(errors), errors[:3])
           assert out['NFL'] or out['NBA'], 'No game logs returned'
           json.dump(out, open('public/research.json', 'w'), separators=(',', ':'))
