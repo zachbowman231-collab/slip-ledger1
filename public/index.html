@@ -123,7 +123,24 @@ button{border-width:1px}input,select,textarea{border-radius:12px}h2{letter-spaci
 .rung button{flex:none}
 [data-day]{cursor:pointer}[data-day].sel{outline:3px solid var(--felt)}#daybox{border-top:2px solid var(--line);margin:12px 0;padding-top:10px}
 #sidetab{bottom:auto;top:56%;writing-mode:vertical-rl;padding:12px 4px;font-size:13px;min-height:0;border-radius:0 12px 12px 0}
+.rpanel{--g:#53d337;background:#0d1017;color:#eef2f8;border-radius:22px;padding:16px;margin-bottom:24px;overflow:hidden}.rpanel button{background:#1a1f2b;color:#eef2f8;border-color:#2a3142}
+.rchips{display:flex;gap:8px;overflow-x:auto;padding:4px 0}.rchips button{flex:none;border-radius:99px;font-size:14px;min-height:40px}.rchips small{display:block;font-size:10px;opacity:.65;margin-left:6px}.rpanel .rchips button.on,.rpanel .neon,#slip16 .neon{background:#53d337;border-color:#53d337;color:#07130a}
+.wheel{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:18px calc(50% - 150px);scrollbar-width:none}
+.pcard{flex:none;width:300px;scroll-snap-align:center;background:#151a25;border:1px solid #2a3142;border-radius:22px;overflow:hidden;transform:scale(.92);opacity:.55;transition:.25s}.pcard.mid{transform:none;opacity:1;border-color:#53d337;box-shadow:0 0 26px #53d33755}
+.pcard header{display:flex;align-items:center;gap:8px;padding:14px;background-size:cover;margin:0;border-radius:0;box-shadow:none}.pcard header div{min-width:0;margin-right:auto}.pcard header small{display:block;opacity:.75;font-size:12px}
+.ring{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;border:4px solid #f5b50a;font-weight:800;font-size:14px;flex:none}.ring.hot{border-color:#53d337}.ring.cold{border-color:#ff4d67}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:11px;padding:10px 6px;opacity:.9}.stats b{display:block;font-size:19px}
+.bars{position:relative;display:flex;gap:4px;align-items:flex-end;height:150px;padding:0 10px}.bars div{flex:1;text-align:center;min-width:0}.bars i{display:block;border-radius:5px 5px 0 0;background:#ff4d67}.bars i.y{background:#53d337}.bars em{font:700 10px Outfit,sans-serif}.bars small{display:block;height:18px;font-size:9px;opacity:.6;overflow:hidden}.bars u{position:absolute;left:6px;right:6px;border-top:2px dashed #fff8}
+.linebar{display:flex;justify-content:center;align-items:center;gap:14px;margin:12px;text-transform:capitalize}.linebar b{font-size:24px}.linebar button{width:44px;font-size:20px}
+.acts16{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:0 10px 12px}.acts16 button{font-size:13px;padding:6px}
+.arrows{display:flex;justify-content:space-between;align-items:center}.arrows button{width:52px;font-size:24px}
+#sliptab{position:fixed;right:0;top:44%;z-index:25;writing-mode:vertical-rl;padding:14px 6px;min-height:0;border-radius:14px 0 0 14px;background:#53d337;color:#07130a;border:0;font-size:13px}
+#slip16{position:fixed;top:0;right:0;bottom:0;width:min(380px,94vw);z-index:80;background:#0d1017;color:#eef2f8;padding:16px;overflow:auto;transform:translateX(105%);visibility:hidden;transition:.25s}#slip16.show{transform:none;visibility:visible;box-shadow:-20px 0 50px #0008}
+#slip16 input,#slip16 textarea,#slip16 button{background:#1a1f2b;color:#eef2f8;border-color:#2a3142}#slip16 input[type=checkbox]{margin-right:8px;accent-color:#53d337}.shead{display:flex;justify-content:space-between}
+.sitem{border:1px solid #2a3142;border-left:4px solid #53d337;border-radius:14px;padding:10px;margin-bottom:10px}.sitem small{display:block;opacity:.65;margin:4px 0}.sitem div{display:flex;gap:6px;margin-top:6px}.sitem div input{flex:1;min-width:0}.big16{width:100%;margin-bottom:8px;font-size:17px}
+.money{background:#11141d;color:#fff}.money b.w{color:#53d337}
 </style>
+
 
 
 
@@ -292,7 +309,7 @@ function breakdown(id, title, key, list) {
 }
 function baseRender() {
   home(); extras();
-  $('#nav').innerHTML = TABS.map((t, i) => `<button data-t="${t}" class="${t === tab ? 'on' : ''}"><b>${['🏠','➕','📈','🏆','📝','🏈','🪜','🎁','⚔️','🎯'][i]}</b>${t}</button>`).join('');
+  $('#nav').innerHTML = TABS.map((t, i) => `<button data-t="${t}" class="${t === tab ? 'on' : ''}"><b>${['🏠','➕','📈','🏆','📝','🏈','🪜','🎁','⚔️','🎯','🔬'][i]}</b>${t}</button>`).join('');
   document.querySelectorAll('[data-tab]').forEach(d => d.hidden = d.dataset.tab !== tab);
   for (const id of ['#periods', '#periods2']) $(id).innerHTML = PERIODS.map(p => `<button class="${p === period ? 'on' : ''}">${p}</button>`).join('');
   const shown = bets.filter(inPeriod), mine = shown.filter(b => b.user_id === me.id), s = stats(mine);
@@ -1628,6 +1645,122 @@ document.addEventListener('click', e => {
 });
 $('#clear').addEventListener('click', () => { sizes.clear(); preview(); });
 preview();
+
+/* Upgrade 16: research wheel and pick slip */
+const CATS = {
+  NFL: [['passing yards', ['passingYards'], 'QB'], ['passing TDs', ['passingTouchdowns'], 'QB'], ['completions', ['completions'], 'QB'], ['pass attempts', ['passingAttempts'], 'QB'], ['interceptions thrown', ['interceptions'], 'QB'], ['rushing yards', ['rushingYards'], 'QB RB WR'], ['rushing attempts', ['rushingAttempts'], 'RB'], ['receiving yards', ['receivingYards'], 'WR TE RB'], ['receptions', ['receptions'], 'WR TE RB'], ['Anytime TD', ['rushingTouchdowns', 'receivingTouchdowns'], 'QB RB WR TE'], ['field goals made', ['fieldGoalsMade'], 'PK K'], ['extra points made', ['extraPointsMade'], 'PK K'], ['total kicking points', ['totalKickingPoints'], 'PK K'], ['tackles + assists', ['totalTackles'], 'LB DE CB S'], ['sacks', ['sacks'], 'LB DE']],
+  NBA: [['points', ['points']], ['rebounds', ['totalRebounds', 'rebounds']], ['assists', ['assists']], ['3-pointers made', ['threePointFieldGoalsMade']], ['points + rebounds + assists', ['points', 'totalRebounds', 'assists']], ['points + rebounds', ['points', 'totalRebounds']], ['points + assists', ['points', 'assists']], ['steals', ['steals']], ['blocks', ['blocks']]]
+};
+const R = { sport: 'NFL', date: '', game: '', cat: '', span: 10, side: 'over', lines: {} };
+let research = null, researchError = '', views = {};
+const localDay = d => new Date(d).toLocaleDateString('en-CA');
+$('#app').insertAdjacentHTML('afterbegin', '<div data-tab="Research" hidden><div id="research"></div></div>');
+$('#nav').after(document.querySelector('[data-tab="Research"]'));
+TABS.push('Research');
+async function openResearch() {
+  await loadSport(R.sport);
+  if (!research) try { research = await getJson('/research.json'); researchError = ''; } catch { researchError = 'No research data yet. In GitHub, run the “Update research” workflow.'; }
+  drawResearch();
+}
+function values(log, keys) {
+  if (!keys.some(k => k in log[2])) return null;
+  return keys.reduce((a, k) => a + (log[2][k] || 0), 0);
+}
+function drawResearch() {
+  const box = $('#research'), games = (rosterFile?.[R.sport]?.games || []).slice().sort((a, b) => a[1].localeCompare(b[1]));
+  const dates = [...new Set(games.map(g => localDay(g[1])))].filter(d => d >= day());
+  if (!dates.includes(R.date)) R.date = dates[0] || '';
+  const todays = games.filter(g => localDay(g[1]) === R.date);
+  if (!todays.some(g => g[0] === R.game)) R.game = todays[0]?.[0] || '';
+  const cats = CATS[R.sport];
+  if (!cats.some(c => c[0] === R.cat)) R.cat = cats[0][0];
+  const game = todays.find(g => g[0] === R.game), [, keys, pos] = cats.find(c => c[0] === R.cat), td = R.cat === 'Anytime TD';
+  views = {};
+  const cards = !game ? [] : rosterFile[R.sport].players.filter(p => (p[1] === game[4] || p[1] === game[5]) && (!pos || pos.split(' ').includes(p[2]))).map(p => {
+    const logs = (research?.[R.sport]?.[p[3]] || []).filter(l => new Date(l[0]) < new Date(game[1]) && values(l, keys) !== null).slice(0, R.span);
+    return { p, logs, v: logs.map(l => values(l, keys)) };
+  }).filter(c => c.v.length).sort((a, b) => (b.p[4] || 0) - (a.p[4] || 0) || b.v.reduce((x, y) => x + y, 0) / b.v.length - a.v.reduce((x, y) => x + y, 0) / a.v.length);
+  const chips = (attr, list, on) => `<div class="rchips">${list.map(([v, label]) => `<button data-r="${attr}" data-v="${esc(v)}" class="${String(v) === String(on) ? 'on' : ''}">${label}</button>`).join('')}</div>`;
+  const wheel = cards.map(({ p, logs, v }) => {
+    const id = p[3] + R.cat, sorted = [...v].sort((a, b) => a - b), line = td ? .5 : R.lines[id] ?? Math.floor(sorted[sorted.length >> 1]) + .5;
+    const hits = v.filter(x => R.side === 'over' || td ? x > line : x < line).length, pct = Math.round(100 * hits / v.length), avg = v.reduce((a, b) => a + b, 0) / v.length, top = Math.max(line, ...v, 1);
+    views[id] = { p, game, line, note: `L${v.length}: ${hits}/${v.length}, avg ${avg.toFixed(1)} (vs ${p[1] === game[4] ? game[5] : game[4]} ${new Date(game[1]).toLocaleDateString([], { month: 'short', day: 'numeric' })})` };
+    return `<article class="pcard" data-id="${id}"><header style="background:linear-gradient(135deg,${color(p[1], R.sport)},#10131c)">${jersey(p[1], R.sport)}<div><b>${esc(p[0])}</b><small>${esc(p[2])}${p[4] ? ' · ★ starter' : ''} · ${p[1] === game[4] ? '@ ' + esc(game[5]) : 'vs ' + esc(game[4])}</small></div><span class="ring ${pct >= 60 ? 'hot' : pct <= 40 ? 'cold' : ''}">${pct}%</span></header>
+    <div class="stats"><span>Average<b>${avg.toFixed(1)}</b></span><span>High<b>${sorted.at(-1)}</b></span><span>Low<b>${sorted[0]}</b></span><span>Hit<b>${hits}/${v.length}</b></span></div>
+    <div class="bars"><u style="bottom:${18 + 100 * line / top}px"></u>${v.map((x, i) => `<div><em>${x}</em><i class="${R.side === 'over' || td ? (x > line ? 'y' : 'n') : (x < line ? 'y' : 'n')}" style="height:${Math.max(3, 100 * x / top)}px"></i><small>${esc(logs[i][1])}</small></div>`).reverse().join('')}</div>
+    ${td ? '<p class="linebar">To score a touchdown</p>' : `<div class="linebar"><button data-step="-1" aria-label="Lower line">−</button><span>${R.side} <b>${line}</b></span><button data-step="1" aria-label="Raise line">＋</button></div>`}
+    <div class="acts16"><button data-act="bet">Add to bet</button><button data-act="slip" class="neon">＋ SGP</button><button data-act="board">📝 Board</button></div></article>`;
+  }).join('');
+  const scroll = $('.wheel')?.scrollLeft || 0;
+  box.innerHTML = `<div class="rpanel"><h2>🔬 Research</h2>${chips('sport', [['NFL', '🏈 NFL'], ['NBA', '🏀 NBA']], R.sport)}${chips('date', dates.map(d => [d, new Date(d + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' })]), R.date)}${chips('game', todays.map(g => [g[0], `${esc(g[4])} @ ${esc(g[5])}<small>${new Date(g[1]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small>`]), R.game)}${chips('cat', cats.map(c => [c[0], c[0]]), R.cat)}${chips('span', [[5, 'Last 5'], [10, 'Last 10']], R.span)}${td ? '' : chips('side', [['over', 'Over'], ['under', 'Under']], R.side)}
+  ${researchError ? `<p>${researchError}</p>` : !game ? '<p>No upcoming games saved. Run “Update rosters” in GitHub.</p>' : !cards.length ? '<p>No game logs for this category in this game.</p>' : `<div class="wheel">${wheel}</div><div class="arrows"><button data-spin="-1" aria-label="Previous player">‹</button><small>${cards.length} players · swipe</small><button data-spin="1" aria-label="Next player">›</button></div>`}</div>`;
+  const w = $('.wheel'); if (w) { w.scrollLeft = scroll; w.onscroll = focusCard; focusCard(); }
+}
+function focusCard() {
+  const w = $('.wheel'), mid = w.getBoundingClientRect().left + w.clientWidth / 2;
+  for (const c of w.children) { const r = c.getBoundingClientRect(); c.classList.toggle('mid', Math.abs(r.left + r.width / 2 - mid) < r.width / 2 + 6); }
+}
+const pickOf = id => {
+  const { p, game, line, note } = views[id], td = R.cat === 'Anytime TD';
+  return { id: `${game[0]}-${id}-${R.side}-${line}`, note: '', stats: note, on: true, odds: '', pick: { text: td ? `${p[0]} Anytime TD` : `${p[0]} ${R.cat} ${R.side} ${line}`, sport: R.sport, game: game[0], start: game[1], subject: p[0], playerId: p[3], team: p[1], isPlayer: true, type: R.cat, side: td ? '' : R.side, line: td ? null : line, odds: null } };
+};
+/* Slip kept on this device */
+const slipKey = () => 'slip16-' + me.id;
+const getSlip = () => { try { return JSON.parse(localStorage.getItem(slipKey())) || []; } catch { return []; } };
+const putSlip = s => { try { localStorage.setItem(slipKey(), JSON.stringify(s)); } catch { say('This browser can’t save the slip.'); } };
+document.body.insertAdjacentHTML('beforeend', '<button id="sliptab" hidden></button><aside id="slip16" aria-label="Pick slip"></aside>');
+function drawSlip() {
+  if (!me) { $('#sliptab').hidden = true; return $('#slip16').classList.remove('show'); }
+  const s = getSlip(), on = s.filter(x => x.on), same = new Set(on.map(x => x.pick.game)).size === 1;
+  $('#sliptab').hidden = false; $('#sliptab').textContent = `🧾 Picks ${s.length}`;
+  $('#slip16').innerHTML = `<div class="shead"><h2>Your picks</h2><button data-slip="close">✕</button></div>${s.map((x, i) => `<div class="sitem"><label><input type="checkbox" data-sel="${i}" ${x.on ? 'checked' : ''}><b>${esc(x.pick.text)}</b></label><small>${esc(x.stats)}</small><textarea rows="2" data-note16="${i}" placeholder="Your notes" aria-label="Notes">${esc(x.note)}</textarea><div><input data-odds="${i}" value="${esc(x.odds)}" placeholder="Odds (opt.)" aria-label="Odds"><button data-slip="remove" data-i="${i}">Remove</button></div></div>`).join('') || '<p>Tap ＋ SGP on a research card to collect picks.</p>'}
+  ${on.length ? `<button class="neon big16" data-slip="build">Build ${on.length === 1 ? 'straight bet' : same ? 'same game parlay' : 'parlay'} (${on.length}) →</button><button data-slip="post">📝 Post to whiteboard</button>` : ''}`;
+}
+function toForm(items) {
+  reset(); f.sport.value = items[0].pick.sport;
+  f.elements.type.value = items.length === 1 ? 'Straight' : new Set(items.map(x => x.pick.game)).size === 1 ? 'Same game parlay' : 'Parlay';
+  setLegs(['']);
+  items.forEach(x => { const o = toAmerican(x.odds || ''); addToSlip({ ...x.pick, odds: o }); });
+  f.notes.value = items.filter(x => x.note).map(x => `${x.pick.subject}: ${x.note}`).join('\n');
+  tab = 'Add bet'; render(); scrollTo(0, 0); say('Added to your bet. Enter the book, odds and stake.');
+}
+async function toBoard(items) {
+  for (const x of items) {
+    const { error } = await sb.from('posts').insert({ body: `${x.pick.text}${x.odds ? ' (' + x.odds + ')' : ''}\n${x.stats}${x.note ? '\n' + x.note : ''}`.slice(0, 2000), board: 'group' });
+    if (error) return say(error.message);
+  }
+  say('Posted to the group whiteboard.'); load();
+}
+const oldRender16 = render;
+let lastTab = '';
+render = () => { oldRender16(); drawSlip(); if (tab === 'Research' && lastTab !== tab) openResearch(); lastTab = tab; };
+$('#out').addEventListener('click', () => { $('#sliptab').hidden = true; $('#slip16').classList.remove('show'); });
+$('#sliptab').onclick = () => { drawSlip(); $('#slip16').classList.add('show'); };
+$('#slip16').addEventListener('input', e => {
+  const s = getSlip(), d = e.target.dataset, i = d.sel ?? d.note16 ?? d.odds; if (i === undefined) return;
+  if (d.sel !== undefined) s[i].on = e.target.checked; else if (d.note16 !== undefined) s[i].note = e.target.value; else s[i].odds = e.target.value;
+  putSlip(s); if (d.sel !== undefined) drawSlip();
+});
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset, id = t.closest('.pcard')?.dataset.id;
+  if (d.r) { R[d.r] = d.r === 'span' ? +d.v : d.v; if (d.r === 'sport') await openResearch(); else drawResearch(); }
+  if (d.step) { R.lines[id] = Math.max(.5, views[id].line + +d.step); drawResearch(); }
+  if (d.spin) { const w = $('.wheel'); w.scrollBy({ left: +d.spin * (w.firstElementChild.offsetWidth + 14), behavior: 'smooth' }); }
+  if (d.act === 'bet') { const x = pickOf(id); if (editing || !legEls().some(el => el.value)) { toForm([x]); } else { f.sport.value = x.pick.sport; addToSlip(x.pick); tab = 'Add bet'; render(); } }
+  if (d.act === 'slip') { const x = pickOf(id), s = getSlip(); if (!s.some(y => y.id === x.id)) { s.push(x); putSlip(s); } drawSlip(); say('Added to your picks.'); }
+  if (d.act === 'board') toBoard([pickOf(id)]);
+  if (d.slip === 'close') $('#slip16').classList.remove('show');
+  if (d.slip === 'remove') { const s = getSlip(); s.splice(+d.i, 1); putSlip(s); drawSlip(); }
+  if (d.slip === 'build') { $('#slip16').classList.remove('show'); toForm(getSlip().filter(x => x.on)); }
+  if (d.slip === 'post') toBoard(getSlip().filter(x => x.on));
+});
+const oldCard16 = card;
+card = b => {
+  let when = '';
+  try { const starts = [...new Set(JSON.parse(b.picks).map(p => p.start).filter(Boolean).map(s => new Date(s).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })))]; when = starts.length ? `<span class="chip">📅 Game ${starts.join(', ')}</span>` : ''; } catch {}
+  return oldCard16(b).replace('<div class="perf"></div>', `${when}<div class="perf"></div>`);
+};
 </script><script>(()=>{const b=document.createElement('button');b.id='theme-toggle';b.type='button';b.textContent='🌙 Dark mode';const h=document.querySelector('header');if(!h)return;h.appendChild(b);if(localStorage.getItem('slip-ledger-theme')==='dark')document.body.classList.add('dark');const sync=()=>b.textContent=document.body.classList.contains('dark')?'☀️ Light mode':'🌙 Dark mode';sync();b.onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('slip-ledger-theme',document.body.classList.contains('dark')?'dark':'light');sync();};})();</script></body></html>
 
 <script>
