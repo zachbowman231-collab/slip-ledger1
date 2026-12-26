@@ -46,6 +46,24 @@ jobs:
                   return i, d.get('athlete', {}).get('position', {}).get('abbreviation', '')
               with ThreadPoolExecutor(8) as pool:
                   position.update(dict(pool.map(lookup, ids - set(position))))
+              # Receiver roles: rank each team's WRs by season targets
+              targets = {}
+              for teams in box.values():
+                  for t in teams:
+                      for g in t.get('statistics', []):
+                          if g.get('name') != 'receiving':
+                              continue
+                          for a in g.get('athletes', []):
+                              who = str(a.get('athlete', {}).get('id'))
+                              line = dict(zip(g.get('keys', []), a.get('stats', [])))
+                              if position.get(who) == 'WR':
+                                  team_targets = targets.setdefault(t['team']['abbreviation'], {})
+                                  try:
+                                      team_targets[who] = team_targets.get(who, 0) + float(line.get('receivingTargets', 0))
+                                  except ValueError:
+                                      pass
+              role = {who: 'WR' + str(n + 1) for who_list in targets.values() for n, who in enumerate(sorted(who_list, key=who_list.get, reverse=True)[:3])}
+              print(sport, len(role), 'receiver roles')
               games = []
               for i, teams in box.items():
                   if len(teams) != 2:
@@ -61,14 +79,17 @@ jobs:
                               pos = {'FB': 'RB', 'PK': 'K', 'PG': 'G', 'SG': 'G', 'SF': 'F', 'PF': 'F'}.get(pos, pos)
                               if pos not in ('QB', 'RB', 'WR', 'TE', 'K', 'G', 'F', 'C'):
                                   continue
+                              tags = [pos] + [r for r in [role.get(str(a.get('athlete', {}).get('id')))] if r]
                               for key, value in zip(g.get('keys', []), a.get('stats', [])):
                                   names = re.split(r'[/-]', key)
                                   values = re.split(r'[/-]', str(value)) if len(names) > 1 else [value]
                                   for name, v in zip(names, values):
                                       try:
-                                          total.setdefault(pos, {})[name] = total.get(pos, {}).get(name, 0) + float(v)
+                                          amount = float(v)
                                       except ValueError:
-                                          pass
+                                          continue
+                                      for tag in tags:
+                                          total.setdefault(tag, {})[name] = total.get(tag, {}).get(name, 0) + amount
                       games.append([e.get('week', {}).get('number'), e['date'], teams[1 - n]['team']['abbreviation'], team['team']['abbreviation'], total])
               out[sport] = sorted(games, key=lambda g: g[1])
               print(sport, len(events), 'finished games,', len(games), 'team rows')
