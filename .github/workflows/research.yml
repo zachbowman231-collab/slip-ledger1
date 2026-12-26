@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: |
           python3 - <<'PY'
-          import json, urllib.request
+          import json, urllib.request, datetime
           from concurrent.futures import ThreadPoolExecutor
           rosters = json.load(open('public/rosters.json'))
           paths = {'NFL': 'football/nfl', 'NBA': 'basketball/nba'}
@@ -21,45 +21,41 @@ jobs:
               req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
               return json.load(urllib.request.urlopen(req, timeout=30))
           def pick(sport):
-              players = rosters[sport]['players']
-              chosen = [p for p in players if len(p) > 4 and p[4] and (sport == 'NBA' or p[2] in ('QB','RB','WR','TE','PK','K','LB','DE','CB','S'))]
-              if chosen:
-                  return chosen
-              limits = {'QB': 1, 'RB': 2, 'WR': 3, 'TE': 1, 'PK': 1}
-              count = {}
-              for p in players:
-                  key = (p[1], p[2] if sport == 'NFL' else 'all')
-                  if count.get(key, 0) < (limits.get(p[2], 0) if sport == 'NFL' else 8):
-                      count[key] = count.get(key, 0) + 1
-                      chosen.append(p)
-              return chosen
+              # Everyone who can have a prop, so backups are included, plus listed starters
+              return [p for p in rosters[sport]['players'] if len(p) > 3 and p[3] and (sport == 'NBA' or p[2] in ('QB','RB','FB','WR','TE','PK','K') or (len(p) > 4 and p[4]))]
+          today = datetime.date.today()
+          season = {'NFL': today.year if today.month >= 8 else today.year - 1, 'NBA': today.year + 1 if today.month >= 10 else today.year}
           def number(text):
               try:
                   return float(str(text).split('-')[0].split('/')[0].replace(',', ''))
               except ValueError:
                   return None
-          def log(sport, p):
+          def log(sport, p, year=None):
               try:
-                  d = get('https://site.web.api.espn.com/apis/common/v3/sports/' + paths[sport] + '/athletes/' + str(p[3]) + '/gamelog')
+                  url = 'https://site.web.api.espn.com/apis/common/v3/sports/' + paths[sport] + '/athletes/' + str(p[3]) + '/gamelog'
+                  d = get(url + ('?season=' + str(year) if year else ''))
                   names = d.get('names', [])
                   games = {}
-                  for season in d.get('seasonTypes', []):
-                      for cat in season.get('categories', []):
+                  for part in d.get('seasonTypes', []):
+                      for cat in part.get('categories', []):
                           for e in cat.get('events', []):
                               info = d.get('events', {}).get(e.get('eventId'), {})
                               stats = {n.split('-')[0]: number(v) for n, v in zip(names, e.get('stats', []))}
                               if info.get('gameDate'):
-                                  games[e['eventId']] = [info['gameDate'], info.get('opponent', {}).get('abbreviation', ''), stats]
-                  return str(p[3]), sorted(games.values(), reverse=True)[:20]
+                                  where = {'@': 'A', 'vs': 'H'}.get(info.get('atVs'), '')
+                                  games[e['eventId']] = [info['gameDate'], info.get('opponent', {}).get('abbreviation', ''), stats, where]
+                  return str(p[3]), sorted(games.values(), key=lambda g: g[0], reverse=True)[:20]
               except Exception as err:
                   errors.append(str(err))
                   return str(p[3]), []
           out = {}
           for sport in paths:
-              with ThreadPoolExecutor(6) as pool:
+              with ThreadPoolExecutor(8) as pool:
                   result = dict(pool.map(lambda p: log(sport, p), pick(sport)))
-              out[sport] = {k: v for k, v in result.items() if v}
-              print(sport, len(out[sport]), 'players with game logs of', len(result))
+                  out[sport] = {k: v for k, v in result.items() if v}
+                  older = dict(pool.map(lambda p: log(sport, p, season[sport] - 1), [p for p in pick(sport) if str(p[3]) in out[sport]]))
+              out[sport + '_prev'] = {k: v for k, v in older.items() if v}
+              print(sport, len(out[sport]), 'players with game logs of', len(result), '-', len(out[sport + '_prev']), 'with last season')
               if out[sport]:
                   print(sport, 'stat names:', sorted(next(iter(out[sport].values()))[0][2]))
           for sport in paths:
