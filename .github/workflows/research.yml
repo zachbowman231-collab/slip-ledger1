@@ -20,9 +20,10 @@ jobs:
           def get(url):
               req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
               return json.load(urllib.request.urlopen(req, timeout=30))
+          DEFENSE = ('LB','ILB','OLB','MLB','DE','DT','NT','EDGE','CB','S','FS','SS','DB')
           def pick(sport):
               # Everyone who can have a prop, so backups are included, plus listed starters
-              return [p for p in rosters[sport]['players'] if len(p) > 3 and p[3] and (sport == 'NBA' or p[2] in ('QB','RB','FB','WR','TE','PK','K') or (len(p) > 4 and p[4]))]
+              return [p for p in rosters[sport]['players'] if len(p) > 3 and p[3] and (sport == 'NBA' or p[2] in ('QB','RB','FB','WR','TE','PK','K') or p[2] in DEFENSE or (len(p) > 4 and p[4]))]
           today = datetime.date.today()
           season = {'NFL': today.year if today.month >= 8 else today.year - 1, 'NBA': today.year + 1 if today.month >= 10 else today.year}
           def number(text):
@@ -53,11 +54,16 @@ jobs:
               with ThreadPoolExecutor(8) as pool:
                   result = dict(pool.map(lambda p: log(sport, p), pick(sport)))
                   out[sport] = {k: v for k, v in result.items() if v}
-                  older = dict(pool.map(lambda p: log(sport, p, season[sport] - 1), [p for p in pick(sport) if str(p[3]) in out[sport]]))
+                  older = dict(pool.map(lambda p: log(sport, p, season[sport] - 1), [p for p in pick(sport) if str(p[3]) in out[sport] and p[2] not in DEFENSE]))
+              # Keep defenders small: recent games and defensive stats only
+              for p in pick(sport):
+                  k = str(p[3])
+                  if sport == 'NFL' and p[2] in DEFENSE and k in out[sport]:
+                      out[sport][k] = [[g[0], g[1], {n: v for n, v in g[2].items() if any(w in n.lower() for w in ('tackle', 'sack', 'interception'))}, g[3]] for g in out[sport][k][:12]]
               out[sport + '_prev'] = {k: v for k, v in older.items() if v}
               print(sport, len(out[sport]), 'players with game logs of', len(result), '-', len(out[sport + '_prev']), 'with last season')
               if out[sport]:
-                  print(sport, 'stat names:', sorted(next(iter(out[sport].values()))[0][2]))
+                  print(sport, 'stat names:', sorted({n for logs in out[sport].values() for g in logs[:1] for n in g[2]}))
           for sport in paths:
               hurt = {}
               try:
