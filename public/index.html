@@ -284,6 +284,13 @@ body.dark #app .pad,body.dark #padtext{background:#2b2716;color:#fbf3d0;border-c
 .jot{padding:12px}.jot textarea{margin:0}.jot .jotbtns{display:none}.jot.open .jotbtns{display:grid}
 .guide button:not(.link){display:flex;justify-content:flex-start;gap:12px;align-items:center;width:100%;text-align:left;margin:0 0 8px;border-radius:14px;box-shadow:none;white-space:normal}.guide i{flex:none;width:26px;height:26px;border:2px solid var(--line);border-radius:50%;font-style:normal;text-align:center;line-height:22px}.guide .done{opacity:.6}.guide .done i{background:#22c55e;color:#fff;border-color:#22c55e}.guide small{display:block;font-weight:400;opacity:.75}
 .login{display:grid!important;grid-template-columns:1fr!important;gap:12px;max-width:420px;margin:0 auto}.login [hidden]{display:none!important}#auth h2{justify-content:center}
+.youbar{display:flex;gap:8px;background:#ffffff14;border-radius:12px;padding:9px 12px;margin:8px 0;font-size:14px}.youbar small{display:block;opacity:.75}
+#oddsbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0;font-size:13px}#oddsbar:empty{display:none}#oddsbar button{min-height:40px;font-size:13px;margin:0}
+.prices{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px}.prices button{flex:none;min-height:42px;padding:4px 10px;border-radius:10px;border-left:4px solid var(--bk);margin:0;line-height:1.25;text-align:left;box-shadow:none}.prices small{display:block;font-size:10px;font-weight:500;opacity:.75}.prices .best{background:#1f7a35;color:#fff;border-color:#54d32f}
+.gprices{width:100%;font-size:12px;margin:6px 0}.gprices td,.gprices th{padding:5px 6px;white-space:nowrap}.gprices .best{color:#54d32f;font-weight:800}
+.spotline{font-size:13px;margin:0 0 8px;opacity:.9}.steps{padding-left:20px}.steps li{margin:8px 0}
+.sharetop{width:100%;margin-bottom:8px}.sharepick{max-height:32vh;overflow:auto;margin-bottom:8px}.sharepick label,.unitbox{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:14px}.sharepick input,.unitbox input{width:20px;min-height:20px;height:20px;flex:none;margin:0}#sharebox{width:100%;font-size:15px}.sharebtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.sharebtns>*{flex:1 1 30%}.sharebtns a.go{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:99px;text-decoration:none;color:#fff;font-weight:700;background:linear-gradient(90deg,#6541f5,#a03bf0);white-space:nowrap;padding:0 14px}
+.filebtn{display:inline-flex;align-items:center;min-height:44px;padding:4px 16px;border:1px solid var(--line);border-radius:99px;font-weight:700;cursor:pointer;position:relative;margin:4px 0}.filebtn input{position:absolute;width:1px;height:1px;min-height:0;padding:0;opacity:0}#backupbox small{display:block;margin-top:8px;opacity:.75}
 </style>
 
 </head><body class="booting">
@@ -710,6 +717,7 @@ function render() {
   if (tab === 'Matchups' && from !== to) openResearch();
   if (tab === 'Add bet') { usualBook(); drawQuick(); }
   if (tab === 'My stats') drawParts();
+  if (tab === 'Account') drawBackup();
   $('#addhint').innerHTML = editing ? '<p class="editbar">✏️ Editing a saved bet <button data-canceledit="1">Cancel</button></p>' : '<p class="hint">✅ For bets you’ve actually placed. Only like it? <button class="link" data-nav="Add note">Save a like instead</button></p>';
   drawByCategory();
   drawTicker();
@@ -1282,7 +1290,7 @@ function picker(box, cfg) {
   box.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return; e.preventDefault();
     const d = t.dataset;
-    if (d.p) { const p = data().players.find(x => x[0] === d.p); sel = { name: p[0], abbr: p[1], player: p }; }
+    if (d.p) { const p = data()?.players?.find(x => x[0] === d.p); if (!p) return search(); sel = { name: p[0], abbr: p[1], player: p }; }
     if (d.team) sel = { name: d.team, abbr: abbrOf(d.team) };
     if (d.p || d.team) { results.innerHTML = ''; type = ''; return show(); }
     if (d.typed) { cfg.add({ text: input.value.trim() }); input.value = ''; results.innerHTML = ''; return; }
@@ -1460,9 +1468,10 @@ function estimate(v) {
   // On thousands of past games the plain blend ran about 4% high, so trim it to sit near the 50/50 point
   return Math.floor((avg + m) / 2 * .96) + .5;
 }
+const signedOdds = o => { const v = toAmerican(String(o || '').replace('+', '')); return v ? signed(v) : ''; };
 const pickOf = id => {
   const { p, game, line, note } = views[id], td = R.cat === 'Anytime TD';
-  return { id: `${game[0]}-${id}-${R.side}-${line}`, note: '', stats: note, on: true, odds: '', pick: { text: td ? `${p[0]} Anytime TD` : `${p[0]} ${R.cat} ${R.side} ${line}`, sport: R.sport, game: game[0], start: game[1], subject: p[0], playerId: p[3], team: p[1], isPlayer: true, type: R.cat, side: td ? '' : R.side, line: td ? null : line, odds: null } };
+  return { id: `${game[0]}-${id}-${R.side}-${line}`, note: '', stats: note, on: true, odds: signedOdds(R.odds[id]), pick: { text: td ? `${p[0]} Anytime TD` : `${p[0]} ${R.cat} ${R.side} ${line}`, sport: R.sport, game: game[0], start: game[1], subject: p[0], playerId: p[3], team: p[1], isPlayer: true, type: R.cat, side: td ? '' : R.side, line: td ? null : line, odds: null } };
 };
 /* Slip kept on this device */
 const slipKey = () => 'slip16-' + me.id;
@@ -1585,12 +1594,13 @@ function drawMatchups() {
 }
 const CATPOS = { 'passing yards': 'QB', 'passing TDs': 'QB', completions: 'QB', 'pass attempts': 'QB', 'interceptions thrown': 'QB' };
 async function openResearch() {
+  startWhereYouBet();
   if (!research) $('#research').innerHTML = '<div class="rpanel loading">🔬 Loading players and matchups…</div>';
   await Promise.all([loadSport(R.sport),
     matchups ? 0 : getJson('/matchups.json').then(d => { matchups = d; }).catch(() => {}),
     research ? 0 : getJson('/research.json').then(d => { research = d; researchError = ''; }).catch(() => { researchError = navigator.onLine === false ? 'You look offline. Research will load when you’re back.' : 'No research data yet. In GitHub, run the “Update research” workflow.'; })]);
   matchupsAsked = true;
-  drawResearch(); freshInjuries(R.sport);
+  drawResearch(); freshInjuries(R.sport); oddsStatus(); setTimeout(checkSpots, 1500);
 }
 $('#matchups').addEventListener('change', e => { const k = e.target.dataset.m; if (k) { M[k] = e.target.value; drawMatchups(); } });
 $('#matchups').addEventListener('click', e => { const t = e.target.closest('[data-mteam]'); if (t) { M.team = t.dataset.mteam; drawMatchups(); } });
@@ -1625,7 +1635,7 @@ async function weather() {
 }
 
 /* App shell: tab bar, Home, Group feed, account, loading screen, undo */
-const VERSION = 'v27';
+const VERSION = 'v28';
 const NAV = [['Home', '🏠', ['Home']], ['Bets', '🎟️', ['Bets', 'Saved', 'Notepad']], ['Add', '＋', ['Add bet', 'Add note', 'The TD Bar', 'Ladders']], ['Research', '🔬', ['Research', 'Matchups']], ['Group', '👥', ['Whiteboard', 'Feed', 'Leaderboard', 'Versus']], ['Me', '👤', ['My stats', 'Promos', 'Goals', 'Account']]];
 const LABEL = { 'Add bet': '✅ Place bet', 'Add note': '♥ Like', 'The TD Bar': 'TD Bar', 'My stats': 'Stats', Bets: '🎟️ Placed', Saved: '♥ Likes', Notepad: '📓 Notepad', Whiteboard: '📝 Whiteboard', Research: 'Players', Matchups: '🛡️ Matchups' }, TITLE = { Home: 'Slip Ledger', Add: 'Add' }, lastSub = {}, openRows = new Set();
 const sectionOf = t => NAV.find(n => n[2].includes(t)) || NAV[0];
@@ -1640,6 +1650,7 @@ async function healthCheck() {
   const files = { 'rosters.json': d => ['NFL', 'NBA'].forEach(s => { count(s + ' players', d[s]?.players?.length || 0); count(s + ' upcoming games', d[s]?.games?.filter(g => new Date(g[1]) > Date.now()).length || 0); }), 'research.json': d => ['NFL', 'NBA'].forEach(s => count(s + ' players with game logs', Object.keys(d[s] || {}).length)), 'matchups.json': d => ['NFL', 'NBA'].forEach(s => count(s + ' matchup rows', d[s]?.length || 0)), 'results.json': d => count('Finished games ready for auto-grading', Object.keys(d).length) };
   try { const d = await getJson('/api/live?check=1'); report.push(d.ok ? '✅ Live feed: ESPN is answering' : '❌ Live feed: ' + d.error); } catch { report.push('❌ Live feed didn’t respond. Upload the new src/worker.js in GitHub.'); }
   try { const d = await getJson('/api/injuries?sport=NFL'); report.push(d.injuries?.length ? '✅ Live injury list: ESPN is answering' : '❌ Live injury list came back empty'); } catch { report.push('❌ Live injury list: upload the new src/worker.js in GitHub. Until then, injuries update once a day.'); }
+  try { await askPrices({ status: 1 }); report.push(oddsInfo.ready ? `✅ Sportsbook prices: working, ${oddsInfo.left ?? '?'} checks left this month` : 'ℹ️ Sportsbook prices: not set up yet. Open Research and tap “Set up real sportsbook prices”.'); } catch (err) { report.push('❌ Sportsbook prices: ' + err.message); }
   for (const [file, read] of Object.entries(files)) try { read(await getJson('/' + file + '?t=' + Date.now())); } catch { report.push(`❌ ${file} didn’t load. Run its workflow in GitHub.`); }
   out.innerHTML = report.map(x => `<p>${esc(x)}</p>`).join('');
 }
@@ -1717,7 +1728,7 @@ $('#app').insertAdjacentHTML('beforeend', '<div data-tab="Bets" hidden><div id="
 const BF = { status: 'All', type: 'All', q: '' };
 const TYPES = { All: () => true, Straights: b => b.type === 'Straight' && !b.ladder, Parlays: b => b.type !== 'Straight' && !b.ladder?.startsWith('rr-'), 'Round robins': b => b.ladder?.startsWith('rr-'), Ladders: b => b.ladder && !b.ladder.startsWith('rr-') };
 const STATUS = { All: () => true, Live: b => b.status === 'Open', Won: b => b.status === 'Won', Lost: b => b.status === 'Lost', Push: b => b.status === 'Push', 'Cashed out': b => b.status === 'Cashed out' };
-$('#bets5').innerHTML = '<input type="search" id="bsearch" placeholder="Search picks or sportsbook" aria-label="Search bets"><div id="bfilters"></div><div id="blist" class="rows"></div>';
+$('#bets5').innerHTML = '<button class="sharetop" data-sharebets="1">💬 Text my bets</button><input type="search" id="bsearch" placeholder="Search picks or sportsbook" aria-label="Search bets"><div id="bfilters"></div><div id="blist" class="rows"></div>';
 $('#bsearch').oninput = e => { BF.q = e.target.value; drawBets(); };
 
 /* Research: categories, smart order, matchup ranks and game lines */
@@ -1773,7 +1784,7 @@ function playerRows(games) {
     const before = list => (list || []).filter(l => new Date(l[0]) < new Date(game[1]) && values(l, keys) !== null);
     const all = before(research?.[R.sport]?.[p[3]]), v = all.map(l => values(l, keys)), opp = p[1] === game[4] ? game[5] : game[4], mp = MPOS[p[2]] || p[2];
     const m = rankOf(ranksBy[mp] ??= allowed(mp, keys), opp);
-    return { p, game, all, v, opp, mp, m, keys, before, avg: mean(v.slice(0, R.span)), est: v.length ? estimate(v.slice(0, 12)) : 0, hurt: research?.[R.sport + '_injuries']?.[p[0]] };
+    return { p, game, all, v, opp, mp, m, keys, before, avg: mean(v.slice(0, R.span)), real: pricesFor(p, game), get est() { return this.real?.line ?? (v.length ? estimate(v.slice(0, 12)) : 0); }, hurt: research?.[R.sport + '_injuries']?.[p[0]] };
   })).filter(x => x.avg > 0);
   const best = Math.max(...players.map(x => x.avg), 1), under = R.side === 'under' && !td;
   players.forEach(x => {
@@ -1786,7 +1797,7 @@ function playerRows(games) {
   const by = { Smart: x => x.score, Projection: x => x.est, 'Hit rate': x => x.hit + x.avg / best / 100, Matchup: x => x.match + x.avg / best / 100 }[R.sort];
   players.sort((a, b) => by(b) - by(a));
   R.fullRows = !!(R.more || R.q);
-  return players.map(({ p, game, all, v, opp, mp, m, est, hurt, before }, n) => {
+  return players.map(({ p, game, all, v, opp, mp, m, est, hurt, before, real }, n) => {
     if (n >= 25 && !R.fullRows && open21 !== p[3] + R.cat) return `<article class="prow" data-name="" data-n="${n}" hidden></article>`;
     const id = p[3] + R.cat, line = td ? .5 : R.lines[id] ?? est, span = v.slice(0, R.span);
     const rate = k => pct(hitRate(v.slice(0, k), line), v.slice(0, k).length);
@@ -1808,8 +1819,8 @@ function playerRows(games) {
     const bubble = m ? `<button class="mbub ${m.tone}" data-mbub="${id}">🛡️ ${esc(opp)}: ${ordinal(m.at + 1)} most to ${mp}s · ${m.avg.toFixed(1)}/g</button>` : '';
     const trend = l3 > whole * 1.1 ? '📈 L3 ' + l3.toFixed(1) : l3 < whole * .9 ? '📉 L3 ' + l3.toFixed(1) : '';
     return `<article class="prow ${isOpen ? 'open' : ''}" data-id="${id}" data-name="${esc(p[0].toLowerCase())}" data-n="${n}"><div class="phead"><button class="pname" data-open="${id}">${jersey(p[1], R.sport)}<span><b>${esc(p[0])}</b><small>${esc(p[2])} · ${p[1] === game[5] ? 'vs' : '@'} ${esc(opp)}${hurt && !/^active$/i.test(hurt) ? ` · <mark>${esc(hurt)}</mark>` : ''}</small></span></button><button class="heart ${isSaved ? 'on' : ''}" data-save="${id}" aria-label="Save as like">${isSaved ? '♥' : '♡'}</button></div>
-    <div class="tags">${bubble}${streak >= 3 ? `<span>🔥 ${streak} straight</span>` : ''}${trend ? `<span>${trend}</span>` : ''}</div>
-    <div class="pline5">${td ? '<span class="stepper">Anytime TD</span>' : `<span class="stepper"><button data-step="-1" aria-label="Lower line">−</button><b>${R.side === 'over' ? 'O' : 'U'} ${line}</b><button data-step="1" aria-label="Raise line">＋</button></span>`}<span class="pill ${tone(rate(5))}">L5<b>${rate(5)}%</b></span><span class="pill ${tone(rate(10))}">L10<b>${rate(10)}%</b></span><span class="pill">Avg<b>${mean(span).toFixed(1)}</b></span></div>${detail}</article>`;
+    <div class="tags">${bubble}${streak >= 3 ? `<span>🔥 ${streak} straight</span>` : ''}${trend ? `<span>${trend}</span>` : ''}${youTag(p)}</div>
+    <div class="pline5">${td ? '<span class="stepper">Anytime TD</span>' : `<span class="stepper"><button data-step="-1" aria-label="Lower line">−</button><b>${R.side === 'over' ? 'O' : 'U'} ${line}</b><button data-step="1" aria-label="Raise line">＋</button></span>`}<span class="pill ${tone(rate(5))}">L5<b>${rate(5)}%</b></span><span class="pill ${tone(rate(10))}">L10<b>${rate(10)}%</b></span><span class="pill">Avg<b>${mean(span).toFixed(1)}</b></span></div>${pricesHtml(id, real)}${detail}</article>`;
   }).join('');
 }
 function edgeText(odds, rate) {
@@ -1823,7 +1834,8 @@ function edgeText(odds, rate) {
 const SPOTLIGHT = { NFL: [['passing yards', 150], ['rushing yards', 30], ['receiving yards', 30], ['receptions', 3], ['rushing attempts', 8]], NBA: [['points', 12], ['rebounds', 5], ['assists', 4], ['3-pointers made', 1.5], ['points + rebounds + assists', 22]] };
 const isOut = name => /^(out|injured reserve|doubtful|suspension)/i.test(research?.[R.sport + '_injuries']?.[name] || '');
 const SOFT_AT = 8, TOUGH_AT = 24;
-function standouts(games, side) {
+const topSpots = list => { const perTeam = {}; return list.sort((a, b) => b.score - a.score).filter(x => (perTeam[x.p[1]] = (perTeam[x.p[1]] || 0) + 1) <= 3).slice(0, 10); };
+function standouts(games, side, raw) {
   const logs = research?.[R.sport]; if (!logs) return [];
   const found = new Map(), roster = rosterFile[R.sport].players, under = side === 'under', past = {};
   for (const game of games) for (const [cat, min] of SPOTLIGHT[R.sport]) {
@@ -1857,8 +1869,7 @@ function standouts(games, side) {
       if (!found.has(p[3]) || found.get(p[3]).score < score) found.set(p[3], item);
     }
   }
-  const perTeam = {};
-  return [...found.values()].sort((a, b) => b.score - a.score).filter(x => (perTeam[x.p[1]] = (perTeam[x.p[1]] || 0) + 1) <= 3).slice(0, 10);
+  return raw ? [...found.values()] : topSpots([...found.values()]);
 }
 const spotScore = {};
 let standoutList = [], spotSide = 'over', standCache = {};
@@ -1874,13 +1885,12 @@ function standoutStrip(games) {
   const key = [R.sport, R.date, R.game, spotSide].join('|');
   standoutList = standCache[key] ??= standouts(games, spotSide);
   const kept = new Set(getSlip().map(x => x.id));
-  return `<div class="stand"><h3>⭐ Standout matchups<span class="spots">${[['over', 'Overs'], ['under', 'Unders']].map(([k, n]) => `<button data-spot="${k}" class="${k === spotSide ? 'on' : ''}">${n}</button>`).join('')}</span></h3>${!standoutList.length ? `<p class="hint">No strong ${spotSide} spots in ${games.length > 1 ? 'these games' : 'this game'}.</p>` : `<div class="strip" data-key="${esc(key)}">${standoutList.map((x, i) => {
+  return `<div class="stand"><h3>⭐ Standout matchups<span class="spots">${[['over', 'Overs'], ['under', 'Unders']].map(([k, n]) => `<button data-spot="${k}" class="${k === spotSide ? 'on' : ''}">${n}</button>`).join('')}</span></h3><div id="spotline">${spotLine()}</div>${!standoutList.length ? `<p class="hint">No strong ${spotSide} spots in ${games.length > 1 ? 'these games' : 'this game'}.</p>` : `<div class="strip" data-key="${esc(key)}">${standoutList.map((x, i) => {
     const top = Math.max(x.line, ...x.last, 1), good = n => x.side === 'under' ? n < x.line : n > x.line;
-    return `<div class="scard" data-standout="${i}" role="button" tabindex="0"><button class="heart ${kept.has(spotId(x)) ? 'on' : ''}" data-spotsave="${i}" aria-label="Save as like">${kept.has(spotId(x)) ? '♥' : '♡'}</button><span class="shead">${jersey(x.p[1], R.sport)}<span><b>${esc(x.p[0])}</b><small>${esc(x.p[2])} · ${x.home ? 'vs' : '@'} ${esc(x.opp)}${x.q ? ` · <mark>${esc(x.q)}</mark>` : ''}</small></span></span><span class="sline">${x.side === 'under' ? 'Under' : 'Over'} ${x.line} ${esc(x.cat)}</span><span class="spark">${x.last.map(n => `<i class="${good(n) ? 'y' : 'n'}" style="height:${Math.max(8, 100 * n / top)}%"><em>${n}</em></i>`).reverse().join('')}</span>${x.why.slice(0, 3).map(w => `<span class="why">${esc(w)}</span>`).join('')}</div>`;
-  }).join('')}</div>`}<details class="howgood" ${spotScore[R.sport] ? 'open' : ''}><summary>How good are these?</summary><p>I tested these reasons on about 10,900 past player games. My estimated line went over 48% of the time overall, 49% (NFL) and 51% (NBA) for picks like these Overs. Picks like these Unders hit 59% (NFL) and 54% (NBA), compared with 52% to 54% for any under. At -110 you need 52.4% to break even, so treat these as a starting point and not a sure thing. Hot streaks alone didn’t reliably help, so they’re only there for context. Your sportsbook’s lines will differ from mine.</p><button data-spotcheck="1">Score the last 7 days</button><div id="spotcheck">${spotScore[R.sport] || ''}</div></details></div>`;
+    return `<div class="scard" data-standout="${i}" role="button" tabindex="0"><button class="heart ${kept.has(spotId(x)) ? 'on' : ''}" data-spotsave="${i}" aria-label="Save as like">${kept.has(spotId(x)) ? '♥' : '♡'}</button><span class="shead">${jersey(x.p[1], R.sport)}<span><b>${esc(x.p[0])}</b><small>${esc(x.p[2])} · ${x.home ? 'vs' : '@'} ${esc(x.opp)}${x.q ? ` · <mark>${esc(x.q)}</mark>` : ''}</small></span></span><span class="sline">${x.side === 'under' ? 'Under' : 'Over'} ${x.line} ${esc(x.cat)}</span><span class="spark">${x.last.map(n => `<i class="${good(n) ? 'y' : 'n'}" style="height:${Math.max(8, 100 * n / top)}%"><em>${n}</em></i>`).reverse().join('')}</span>${x.why.slice(0, 3).map(w => `<span class="why">${esc(w)}</span>`).join('')}${youSpot(x)}</div>`;
+  }).join('')}</div>`}<details class="howgood"><summary>How good are these?</summary><p>I tested these reasons on about 10,900 past player games. My estimated line went over 48% of the time overall, 49% (NFL) and 51% (NBA) for picks like these Overs. Picks like these Unders hit 59% (NFL) and 54% (NBA), compared with 52% to 54% for any under. At -110 you need 52.4% to break even, so treat these as a starting point and not a sure thing. Hot streaks alone didn’t reliably help, so they’re only there for context. Your sportsbook’s lines will differ from mine.</p></details></div>`;
 }
 $('#research').addEventListener('click', e => {
-  if (e.target.closest('[data-spotcheck]')) return checkSpots();
   const s = e.target.closest('[data-spot]'); if (s) { spotSide = s.dataset.spot; return drawResearch(); }
   const keep = e.target.closest('[data-spotsave]'); if (keep) return saveSpot(standoutList[keep.dataset.spotsave]);
   const t = e.target.closest('[data-standout]'); if (!t) return;
@@ -1896,25 +1906,6 @@ function showPlayer(id, cat, game, side = 'over') {
   document.querySelector(`#research .prow[data-id="${CSS.escape(open21)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-// Rebuild each past day's picks from only what was known before those games, then compare with what happened
-async function checkSpots() {
-  const sport = R.sport, box = $('#spotcheck'), played = (matchups?.[sport + '_scores'] || []).filter(g => new Date(g[0]) > Date.now() - 8 * 864e5), days_ = {}, tally = { over: [0, 0], under: [0, 0] };
-  played.forEach(g => (days_[localDay(g[0])] ||= []).push(['', g[0], '', '', g[1], g[2]]));
-  box.textContent = 'Checking…';
-  for (const [d, games] of Object.entries(days_).sort().slice(-7)) for (const side of ['over', 'under']) {
-    await new Promise(r => setTimeout(r)); if (R.sport !== sport || tab !== 'Research') return;
-    asOf = games.map(g => g[1]).sort()[0];
-    try {
-      for (const x of standouts(games, side)) {
-        const keys = CATS[sport].find(c => c[0] === x.cat)[1], l = (research[sport][x.p[3]] || []).find(l => Math.abs(new Date(l[0]) - new Date(x.game[1])) < 6 * 36e5 && l[1] === x.opp), v = l && values(l, keys);
-        if (l && v !== null) tally[side][(side === 'over' ? v > x.line : v < x.line) ? 0 : 1]++;
-      }
-    } finally { asOf = ''; }
-  }
-  const say_ = ([w, l]) => w + l ? `<b>${w}-${l}</b> (${pct(w, w + l)}%)` : 'none';
-  spotScore[sport] = `<p>${sport}, last 7 days against my estimated lines: Overs ${say_(tally.over)}, Unders ${say_(tally.under)}. A week is a small sample.</p>`;
-  if ($('#spotcheck')) $('#spotcheck').innerHTML = spotScore[sport];
-}
 /* Game lines, from final scores */
 const half = x => Math.round(x * 2) / 2;
 const half5 = x => Math.floor(x) + .5;
@@ -1929,10 +1920,10 @@ function lineRows(games) {
   return games.map(g => {
     const before = new Date(g[1]), A = teamGames(g[4], before), H = teamGames(g[5], before);
     if (!A.length || !H.length) return `<h4>${esc(g[4])} @ ${esc(g[5])}</h4><p>Not enough scores yet.</p>`;
-    const book = matchups[R.sport + '_lines']?.[g[0]] || {}, fav = /^(\S+) (-\d+(\.\d+)?)$/.exec(book.details || '');
+    const realOdds = gameOdds(g), book = matchups[R.sport + '_lines']?.[g[0]] || {}, fav = /^(\S+) (-\d+(\.\d+)?)$/.exec(book.details || '');
     const avg = (l, k, n = 10) => mean(l.slice(0, n).map(x => x[k]));
-    const estTotal = book.overUnder ?? half5((avg(A, 'total') + avg(H, 'total')) / 2);
-    const estHome = fav ? (fav[1] === g[5] ? +fav[2] : -fav[2]) : half((avg(A, 'margin') - avg(H, 'margin')) / 2);
+    const estTotal = realOdds?.total ?? book.overUnder ?? half5((avg(A, 'total') + avg(H, 'total')) / 2);
+    const estHome = realOdds?.home != null ? realOdds.home : fav ? (fav[1] === g[5] ? +fav[2] : -fav[2]) : half((avg(A, 'margin') - avg(H, 'margin')) / 2);
     const make = (key, label, type, team, est, hits, sample, value) => {
       const id = `${g[0]}-${key}`, line = type === 'Moneyline' ? null : R.lines[id] ?? est, under = type === 'Total' && R.side === 'under';
       const rate = n => { const l = sample(n); return pct(l.filter(x => hits(x, line, under)).length, l.length); };
@@ -1946,7 +1937,7 @@ function lineRows(games) {
     const sides = [[g[4], A, -estHome], [g[5], H, estHome]].map(([team, L, est]) => make('sp' + team, `${team} spread`, 'Spread', team, est, (x, l) => x.margin + l > 0, n => L.slice(0, n), ['Margin', avg(L, 'margin').toFixed(1)])
       + make('ml' + team, `${team} moneyline`, 'Moneyline', team, null, x => x.margin > 0, n => L.slice(0, n), ['Record', `${L.filter(x => x.margin > 0).length}-${L.filter(x => x.margin < 0).length}`])).join('');
     const form = (team, L) => `<p class="form"><b>${esc(team)}</b>${L.slice(0, 5).map(x => `<span class="${x.margin > 0 ? 'y' : 'n'}">${x.pf}-${x.pa}<small>${x.home ? 'vs' : '@'} ${esc(x.opp)}</small></span>`).join('')}</p>`;
-    return `<div class="gblock"><h4>${esc(g[4])} @ ${esc(g[5])}${book.details || book.overUnder ? `<small>ESPN line: ${esc(book.details || '')}${book.overUnder ? ` · O/U ${book.overUnder}` : ''}</small>` : ''}</h4>${form(g[4], A)}${form(g[5], H)}<div class="plist">${total}${sides}</div></div>`;
+    return `<div class="gblock"><h4>${esc(g[4])} @ ${esc(g[5])}${book.details || book.overUnder ? `<small>ESPN line: ${esc(book.details || '')}${book.overUnder ? ` · O/U ${book.overUnder}` : ''}</small>` : ''}</h4>${gameOddsHtml(g, realOdds)}${form(g[4], A)}${form(g[5], H)}<div class="plist">${total}${sides}</div></div>`;
   }).join('');
 }
 
@@ -1964,7 +1955,7 @@ function drawResearch() {
   const rows = !games.length ? 'No upcoming games saved. Run “Update rosters” in GitHub.' : researchError && !lines_ ? researchError : lines_ ? lineRows(games) : playerRows(games) || 'No player logs for this prop. Run “Update research” in GitHub.';
   const x = $('#groups5')?.scrollLeft || 0, strip = $('#research .strip')?.scrollLeft || 0, stripKey = $('#research .strip')?.dataset.key;
   $('#research').innerHTML = `<div class="rpanel">${gameChips(dates)}${standoutStrip(games)}<div id="groups5">${GROUPS[R.sport].map(g => `<button data-group5="${g[0]}" class="${g[0] === R.group ? 'on' : ''}">${g[0]}</button>`).join('')}</div>
-  ${lines_ ? '' : `<div id="props5">${cats.map(c => `<button data-r="cat" data-v="${c[0]}" class="${c[0] === R.cat ? 'on' : ''}">${c[0]}</button>`).join('')}</div>`}<div id="wx"></div>
+  ${lines_ ? '' : `<div id="props5">${cats.map(c => `<button data-r="cat" data-v="${c[0]}" class="${c[0] === R.cat ? 'on' : ''}">${c[0]}</button>`).join('')}</div>`}<div id="oddsbar">${oddsBar()}</div>${youHtml()}<div id="wx"></div>
   ${lines_ ? (rchips('side', [['over', 'Over'], ['under', 'Under']], R.side)) : `<input type="search" id="pfind" placeholder="🔍 Find a player" aria-label="Find a player" value="${esc(R.q)}">${td ? '' : rchips('side', [['over', 'Over'], ['under', 'Under']], R.side)}<details class="rfilter" ${R.filters ? 'open' : ''}><summary>⚙️ Sorted by ${R.sort.toLowerCase()} · last ${R.span} games</summary><div class="ctrls">${rchips('sort', ['Smart', 'Projection', 'Hit rate', 'Matchup'].map(s => [s, s]), R.sort)}${rchips('span', [[5, 'Last 5'], [10, 'Last 10']], R.span)}</div></details>`}
   <div class="${lines_ ? '' : 'plist'}">${rows}</div><button id="showall" data-showall="1" hidden></button></div>`;
   if (stripKey && $('#research .strip')?.dataset.key === stripKey) $('#research .strip').scrollLeft = strip;
@@ -2089,7 +2080,7 @@ function betSheet(id) {
   const rr = b.ladder?.startsWith('rr-'), open = b.status === 'Open', act = (a, label, cl = '') => `<button class="${cl}" data-act22="${a}" data-bid="${b.id}">${label}</button>`;
   openSheet(`<h3>${bkPill(b.book)} ${esc(rr ? b.subcategory || 'Round robin' : b.legs.split('\n').map(l => split(l)[0]).join(' + '))}</h3>
   ${open && !rr ? `<div class="grade">${['Won', 'Lost', 'Push'].map(s => act(s, s, s)).join('')}</div><div class="cashrow"><input id="cashamt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Cash-out amount $" aria-label="Cash-out amount">${act('cash', '💵 Cash out')}</div>` : ''}
-  <div class="acts22">${rr ? '' : act('edit', '✏️ Edit') + act('copy', '⧉ Place again')}${!open && !rr ? act('Open', '↩ Reopen') : ''}${act('note', '♡ Save as note')}${act('del', rr ? '🗑 Delete round robin' : '🗑 Delete', 'danger')}</div>`);
+  <div class="acts22">${rr ? '' : act('edit', '✏️ Edit') + act('copy', '⧉ Place again')}${!open && !rr ? act('Open', '↩ Reopen') : ''}${act('note', '♡ Save as like')}${rr ? '' : `<button data-sharebet="${b.id}">💬 Text it</button>`}${act('del', rr ? '🗑 Delete round robin' : '🗑 Delete', 'danger')}</div>`);
 }
 
 let trash = null;
@@ -2553,7 +2544,7 @@ function drawSaved() {
   (!s.length ? '<div class="empty">♡<p>Tap a heart in Research, or add one yourself. Likes don’t count in your record.</p><button data-nav="Research">Open Research</button></div>' :
     Object.entries(groups).map(([name, l]) => `<h4 class="zone">${name}</h4>${l.map(noteCard).join('')}`).join('') + (!shown.length ? '<p>No likes match.</p>' : '') +
     (past.length ? `<details id="pastnotes" ${pastOpen ? 'open' : ''}><summary>Past likes (${past.length})</summary>${past.slice(0, 60).map(noteCard).join('')}<button data-clearpast="1">Remove all past likes</button></details>` : '') +
-    (next.length ? `<div class="sbar"><span><b>${on.length}</b> picked</span><button class="go" data-sbuild="1" ${on.length ? '' : 'disabled'}>✅ Place as ${on.length > 1 ? 'parlay' : 'bet'} →</button><button data-spost="1" ${on.length ? '' : 'disabled'}>📝 Share</button></div>` : ''));
+    (next.length ? `<div class="sbar"><span><b>${on.length}</b> picked</span><button class="go" data-sbuild="1" ${on.length ? '' : 'disabled'}>✅ Place as ${on.length > 1 ? 'parlay' : 'bet'} →</button><button data-spost="1" ${on.length ? '' : 'disabled'} aria-label="Post to the group whiteboard">📝 Post</button><button data-sharelikes="1" ${on.length ? '' : 'disabled'} aria-label="Share by text">💬 Text</button></div>` : ''));
   if (at) { const e = $('#nfind'); e?.focus(); e?.setSelectionRange(e.value.length, e.value.length); }
 }
 $('#saved5').addEventListener('input', e => {
@@ -2727,7 +2718,7 @@ function drawPads() {
   const box = $('#pads'); if (!me || document.activeElement?.id === 'padtext' || document.activeElement?.id === 'padfind') return;
   const p = openPad && getPads().find(x => x.id === openPad);
   if (p) {
-    box.innerHTML = `<div class="padbar"><button data-padback="1">‹ All pages</button><button data-padpin="1">${p.pin ? '📌 Unpin' : '📌 Pin'}</button><button data-padpost="1">📝 Post to group</button><button data-paddel="1">🗑 Delete</button></div>
+    box.innerHTML = `<div class="padbar"><button data-padback="1">‹ All pages</button><button data-padpin="1">${p.pin ? '📌 Unpin' : '📌 Pin'}</button><button data-padpost="1">📝 Post to group</button><button data-sharepad="1">💬 Text it</button><button data-paddel="1">🗑 Delete</button></div>
     <textarea id="padtext" maxlength="20000" placeholder="Start typing. It saves by itself." aria-label="Notepad page">${esc(p.text)}</textarea><p class="syncrow"><span data-syncline>${syncLine()}</span></p>`;
     return;
   }
@@ -3112,6 +3103,220 @@ document.addEventListener('focusin', e => { if (e.target.id === 'qnote') { jotOp
 document.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (d && (d.nav || d.jotsave)) jotOpen = false; }, true);
 
 f.addEventListener('reset', () => setTimeout(() => { if (me) { usualBook(); drawQuick(); } }));
+
+/* Research that learns from you: your own record beside the picks */
+let learned = { from: null, legs: [] };
+function myLegs() {
+  if (learned.from === bets) return learned.legs;
+  const seen = new Set(), legs = [];
+  for (const b of bets) {
+    if (b.user_id !== me?.id || !b.picks) continue;
+    const single = !b.legs.includes('\n');
+    for (const p of picksOf(b)) {
+      const res = b.legres?.[p.text] || (b.status === 'Won' ? 'W' : single && b.status === 'Lost' ? 'L' : null), id = [p.game, p.text].join('|');
+      // The same pick on several tickets, like a round robin, counts once
+      if (!['W', 'L'].includes(res) || seen.has(id)) continue;
+      seen.add(id); legs.push({ ...p, res });
+    }
+  }
+  learned = { from: bets, legs }; return legs;
+}
+const tallyOf = list => ({ w: list.filter(x => x.res === 'W').length, l: list.filter(x => x.res === 'L').length, n: list.length });
+const recText = t => `${t.w}-${t.l}`;
+function youHtml() {
+  const cat = R.group === 'Game lines' ? null : R.cat, mine = myLegs().filter(p => p.sport === R.sport && (cat ? p.type === cat : !p.isPlayer)), word = cat === 'Anytime TD' ? '' : R.side === 'under' ? 'unders' : 'overs';
+  const side = tallyOf(word ? mine.filter(p => (p.side || 'over') === R.side) : mine), all_ = tallyOf(mine), t = side.n >= 3 ? side : all_;
+  if (t.n < 3) return '';
+  const rate = pct(t.w, t.n), players = {}; mine.filter(p => p.isPlayer).forEach(p => (players[p.subject] ||= []).push(p));
+  const best = Object.entries(players).map(([n, l]) => [n, tallyOf(l)]).filter(x => x[1].n >= 3).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n)[0];
+  return `<div class="youbar">👤 <span>You on <b>${esc(cat || R.sport + ' game bets')}${t === side && word ? ' ' + word : ''}</b>: <b class="${rate > 52 ? 'w' : 'l'}">${recText(t)}</b> (${rate}%)${t.n < 20 ? ' · small sample' : ''}${best && best[1].w > best[1].l ? `<small>Best with ${esc(best[0])}: ${recText(best[1])}</small>` : ''}</span></div>`;
+}
+const youTag = p => { const t = tallyOf(myLegs().filter(x => x.isPlayer && String(x.playerId) === String(p[3]) && x.sport === R.sport)); return t.n ? `<span>👤 ${recText(t)} for you</span>` : ''; };
+const youSpot = x => { const t = tallyOf(myLegs().filter(p => p.sport === R.sport && p.type === x.cat && (p.side || 'over') === x.side)); return t.n >= 5 ? `<span class="why">👤 You’re ${recText(t)} on ${esc(x.cat)} ${x.side}s</span>` : ''; };
+// Open Research on what you bet most
+let homedIn = false;
+function startWhereYouBet() {
+  if (homedIn || !bets.length) return; homedIn = true;
+  const n = {}; myLegs().concat(bets.filter(b => b.user_id === me.id && b.status === 'Open').flatMap(picksOf)).filter(p => p.isPlayer && CATS[p.sport]?.some(c => c[0] === p.type)).forEach(p => { const k = p.sport + '|' + p.type; n[k] = (n[k] || 0) + 1; });
+  const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; if (!top || top[1] < 5) return;
+  const [sport, cat] = top[0].split('|'), g = GROUPS[sport].find(x => x[1](cat)); if (g) Object.assign(R, { sport, cat, group: g[0] });
+}
+/* Keep score of the Standouts without being asked, once a day, a little at a time */
+let scoring = false;
+const spotLine = () => { const s = spotScore[R.sport]; return s ? `<p class="spotline">Last 7 days: Overs <b>${recText2(s.over)}</b> · Unders <b>${recText2(s.under)}</b></p>` : ''; };
+const recText2 = ([w, l]) => w + l ? `${w}-${l} (${pct(w, w + l)}%)` : 'none';
+async function checkSpots() {
+  const sport = R.sport, saveKey = 'slip-spots-' + sport;
+  if (scoring || !research?.[sport] || !matchups) return;
+  try { const s = JSON.parse(localStorage.getItem(saveKey)); if (s?.day === day()) { if (!spotScore[sport]) { spotScore[sport] = s; showSpots(); } return; } } catch {}
+  scoring = true;
+  const played = (matchups[sport + '_scores'] || []).filter(g => new Date(g[0]) > Date.now() - 8 * 864e5), days_ = {}, tally = { over: [0, 0], under: [0, 0], day: day() };
+  played.forEach((g, i) => (days_[localDay(g[0])] ||= []).push(['past' + i, g[0], '', '', g[1], g[2]]));
+  try {
+    for (const [, games] of Object.entries(days_).sort().slice(-7)) for (const side of ['over', 'under']) {
+      const cut = games.map(g => g[1]).sort()[0], best = new Map();
+      for (const g of games) {
+        await new Promise(r => (window.requestIdleCallback || setTimeout)(r)); if (R.sport !== sport || !me) return;
+        asOf = cut; try { for (const x of standouts([g], side, true)) if (!best.has(x.p[3]) || best.get(x.p[3]).score < x.score) best.set(x.p[3], x); } finally { asOf = ''; }
+      }
+      for (const x of topSpots([...best.values()])) {
+        const keys = CATS[sport].find(c => c[0] === x.cat)[1], l = (research[sport][x.p[3]] || []).find(l => Math.abs(new Date(l[0]) - new Date(x.game[1])) < 6 * 36e5 && l[1] === x.opp), v = l && values(l, keys);
+        if (l && v !== null) tally[side][(side === 'over' ? v > x.line : v < x.line) ? 0 : 1]++;
+      }
+    }
+    spotScore[sport] = tally; try { localStorage.setItem(saveKey, JSON.stringify(tally)); } catch {}
+    showSpots();
+  } finally { scoring = false; if (R.sport !== sport && tab === 'Research') setTimeout(checkSpots, 500); }
+}
+const showSpots = () => { const el = $('#spotline'); if (el) el.innerHTML = spotLine(); };
+
+/* Real sportsbook prices. The key stays on the server; each lookup is one tap so the free monthly allowance lasts */
+let oddsInfo = { ready: null, left: null }, oddsBusy = false, oddsAsked = false;
+const oddsKept = () => { try { return JSON.parse(localStorage.getItem('slip-odds')) || {}; } catch { return {}; } };
+let oddsMem = null;
+const oddsAll = () => oddsMem ??= Object.fromEntries(Object.entries(oddsKept()).filter(([, x]) => Date.now() - x.at < 6 * 36e5));
+const oddsKey = (cat, g) => cat === 'lines' ? R.sport + '|lines' : [R.sport, cat, g[0]].join('|');
+const plain = n => letters(n);
+async function askPrices(q) {
+  const { data } = await sb.auth.getSession(), r = await fetch('/api/odds?' + new URLSearchParams(q), { headers: { authorization: 'Bearer ' + (data?.session?.access_token || '') } });
+  const d = await r.json(); if (d.ready === undefined) throw new Error('Upload the new src/worker.js in GitHub first.');
+  oddsInfo = { ready: d.ready, left: d.left ?? oddsInfo.left }; if (d.error) throw new Error(d.error); return d;
+}
+async function oddsStatus() { if (oddsAsked) return; oddsAsked = true; try { await askPrices({ status: 1 }); } catch {} const el = $('#oddsbar'); if (el) el.innerHTML = oddsBar(); }
+function savePrices(key, d) { const s = oddsAll(); s[key] = d; try { localStorage.setItem('slip-odds', JSON.stringify(s)); } catch {} }
+async function getPrices() {
+  const lines_ = R.group === 'Game lines', g = upcoming(); if (oddsBusy || (!lines_ && !g)) return;
+  oddsBusy = true; $('#oddsbar').innerHTML = oddsBar();
+  try {
+    const d = await askPrices(lines_ ? { sport: R.sport, m: 'lines' } : { sport: R.sport, m: R.cat, away: g[2], home: g[3], start: g[1] });
+    savePrices(oddsKey(lines_ ? 'lines' : R.cat, g), { ...d, at: d.at || Date.now() });
+    if (lines_ ? !d.games.length : !d.lines.length) say('No sportsbook has posted these yet. Check back closer to game time.');
+  } catch (err) { say(err.message); } finally { oddsBusy = false; drawResearch(); }
+}
+function oddsBar() {
+  const lines_ = R.group === 'Game lines', g = upcoming(), have = (lines_ || g) && oddsAll()[oddsKey(lines_ ? 'lines' : R.cat, g)], left = oddsInfo.left === null ? '' : ` · ${oddsInfo.left} left this month`;
+  if (oddsBusy) return '<span>💲 Getting prices…</span>';
+  if (oddsInfo.ready === null) return '';
+  if (!oddsInfo.ready) return '<button data-oddssetup="1">💲 Set up real sportsbook prices</button>';
+  if (!lines_ && !g) return '<span>💲 Pick one game above to see real sportsbook prices</span>';
+  const cost = lines_ ? '3 checks' : '1 check';
+  return have ? `<span>💲 Prices from ${new Date(have.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span><button data-getodds="1">↻ Update (${cost})</button><small>${left.slice(3)}</small>` : `<button class="go" data-getodds="1">💲 Get real ${lines_ ? 'game lines' : esc(R.cat)} (${cost})</button><small>${left.slice(3)}</small>`;
+}
+// One player's prices for the prop on screen, or null
+function pricesFor(p, game) {
+  const d = oddsAll()[oddsKey(R.cat, game)]; if (!d?.lines) return null;
+  const mine = d.lines.filter(x => plain(x[0]) === plain(p[0])).map(([, book, line, over, under]) => ({ book, line, over, under })); if (!mine.length) return null;
+  const n = {}; mine.forEach(x => { n[x.line] = (n[x.line] || 0) + 1; });
+  return { list: mine, line: +Object.keys(n).sort((a, b) => n[b] - n[a] || a - b)[0] };
+}
+// Better number first (lower for overs, higher for unders), then better price
+const byBest = side => (a, b) => (side === 'under' ? b.line - a.line : a.line - b.line) || b[side] - a[side];
+function pricesHtml(id, x) {
+  if (!x) return '';
+  const side = R.side === 'under' && R.cat !== 'Anytime TD' ? 'under' : 'over', list = x.list.filter(o => o[side] != null), same = list.filter(o => o.line === x.line).sort((a, b) => b[side] - a[side]), top = same[0]?.[side];
+  return list.length ? `<div class="prices">${[...same, ...list.filter(o => o.line !== x.line).sort(byBest(side))].map(o => `<button data-useodds="${id}" data-line="${o.line}" data-price="${o[side]}" class="${o.line === x.line && o[side] === top ? 'best' : ''}" style="--bk:${bk(o.book)}"><small>${esc(o.book)}</small><b>${R.cat === 'Anytime TD' ? '' : o.line + ' '}${signed(o[side])}</b></button>`).join('')}</div>` : '';
+}
+function gameOdds(g) {
+  const d = oddsAll()[R.sport + '|lines'], last = n => n.toLowerCase().split(' ').pop(), e = d?.games?.find(x => last(x.home) === last(g[3]) && last(x.away) === last(g[2]) && Math.abs(new Date(x.start) - new Date(g[1])) < 18 * 36e5); if (!e) return null;
+  const books = Object.entries(e.books), common = l => { const n = {}; l.forEach(v => { n[v] = (n[v] || 0) + 1; }); const k = Object.keys(n).sort((a, b) => n[b] - n[a])[0]; return k === undefined ? null : +k; };
+  return { books, total: common(books.map(b => b[1].tot?.[0]).filter(v => v != null)), home: common(books.map(b => b[1].sp[1]?.[0]).filter(v => v != null)) };
+}
+function gameOddsHtml(g, o) {
+  if (!o?.books.length) return '';
+  const top = f => Math.max(...o.books.map(b => f(b[1]) ?? -1e9)), cell = (v, best, pre = '') => v == null ? '<td>–' : `<td class="${v === best ? 'best' : ''}">${pre}${signed(v)}`, ma = top(b => b.ml[0]), mh = top(b => b.ml[1]);
+  return `<div class="scroll"><table class="gprices"><tr><th>Book<th>${esc(g[4])}<th>${esc(g[5])}<th>${esc(g[5])} spread<th>Over<th>Under</tr>${o.books.map(([name, b]) => { const best = i => top(x => x.tot?.[0] === o.total ? x.tot[i] : null), s = b.sp[1]; return `<tr><td>${esc(name)}${cell(b.ml[0], ma)}${cell(b.ml[1], mh)}<td>${s ? `${signed(s[0])} <small>${signed(s[1])}</small>` : '–'}${b.tot ? `<td class="${b.tot[0] === o.total && b.tot[1] === best(1) ? 'best' : ''}">${b.tot[0]} <small>${signed(b.tot[1])}</small><td class="${b.tot[0] === o.total && b.tot[2] === best(2) ? 'best' : ''}">${b.tot[0]} <small>${signed(b.tot[2])}</small>` : '<td>–<td>–'}`; }).join('')}</table></div>`;
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'), d = t?.dataset; if (!d) return;
+  if (d.getodds) getPrices();
+  if (d.useodds) { const id = d.useodds; if (R.cat !== 'Anytime TD') R.lines[id] = +d.line; R.odds[id] = signed(+d.price); open21 = id; drawResearch(); }
+  if (d.oddssetup) openSheet(`<h3>💲 Real sportsbook prices</h3><p>One person does this once, and your whole group gets it. The free plan covers 500 price checks a month.</p><ol class="steps"><li>Sign up for the free plan at <a href="https://the-odds-api.com" target="_blank" rel="noopener">the-odds-api.com</a>. They email you a key.</li><li>Log in to <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Cloudflare</a> and open <b>slip-ledger1 → Settings</b>.</li><li>Under <b>Variables and Secrets</b>, tap <b>Add</b>. Set the type to <b>Secret</b>, the name to <b>ODDS_KEY</b>, and paste your key as the value.</li><li>Tap <b>Deploy</b>, wait a minute, and reload this app.</li></ol><p>Never paste the key into GitHub or a chat. Anyone who has it can use up your checks.</p>`);
+});
+
+/* Share bets, likes and notepad pages as a plain text message */
+let shareList = [], shareUnits = true;
+const shortBook = b => ({ DraftKings: 'DK', FanDuel: 'FD', 'theScore Bet': 'theScore' }[b] || b);
+function betText(b, i) {
+  const legs = b.legs.split('\n').map(l => split(l)), won = { Won: ' ✅', Lost: ' ❌', Push: ' ⚪', 'Cashed out': ' 💵' }[b.status] || '', tail = `(${signed(b.odds)}, ${shortBook(b.book)})${shareUnits ? ` ${+(b.stake / unitOf()).toFixed(2)}u` : ''}${won}`;
+  return legs.length === 1 ? `${i}. ${legs[0][0]} ${tail}` : `${i}. ${legs.length}-leg ${b.type === 'Same game parlay' ? 'SGP' : 'parlay'} ${tail}\n${legs.map(([n]) => `   • ${n}${{ W: ' ✅', L: ' ❌', V: ' ⚪' }[b.legres?.[n]] || ''}`).join('\n')}`;
+}
+const likeText = (x, i) => `${i}. ${x.pick.text}${x.odds ? ` (${x.odds})` : ''}${x.note ? `\n   ${x.note}` : ''}`;
+function shareText() {
+  const on = shareList.filter(x => x.on), name = people.find(p => p.id === me.id)?.name || 'My', today = new Date().toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); if (!on.length) return '';
+  if (on[0].text) return on.map(x => x.text).join('\n\n');
+  const list = on.filter(x => x.bet).map((x, i) => betText(x.bet, i + 1)), likes = on.filter(x => x.like).map((x, i) => likeText(x.like, i + 1));
+  return [list.length && `🎟️ ${name}’s bets · ${today}\n${list.join('\n')}`, likes.length && `♥ ${name} likes · ${today}\n${likes.join('\n')}`].filter(Boolean).join('\n\n');
+}
+function openShare(items) {
+  if (!items.length) return say('Nothing to share yet.');
+  shareList = items.map(x => ({ on: true, ...x }));
+  const pickable = shareList.length > 1, hasBets = shareList.some(x => x.bet);
+  openSheet(`<h3>📤 Share by text</h3>${pickable ? `<div class="sharepick">${shareList.map((x, i) => `<label><input type="checkbox" data-shareon="${i}" ${x.on ? 'checked' : ''}><span>${esc(x.bet ? x.bet.legs.split('\n').map(l => split(l)[0]).join(' + ') : x.like ? x.like.pick.text : x.title)}</span></label>`).join('')}</div>` : ''}${hasBets ? `<label class="unitbox"><input type="checkbox" id="shareunits" ${shareUnits ? 'checked' : ''}> Show how many units (never dollars)</label>` : ''}
+  <textarea id="sharebox" rows="7" aria-label="Message"></textarea><div class="sharebtns"><a class="go" id="sharesms" href="#">💬 Text message</a>${navigator.share ? '<button data-sharego="1">📤 Other apps</button>' : ''}<button data-sharecopy="1">⧉ Copy</button></div>`);
+  fillShare();
+}
+function fillShare() { const box = $('#sharebox'); if (!box) return; box.value = shareText(); linkShare(); }
+const linkShare = () => { $('#sharesms').href = 'sms:?&body=' + encodeURIComponent($('#sharebox').value); };
+$('#sheet').addEventListener('input', e => {
+  if (e.target.id === 'sharebox') return linkShare();
+  if (e.target.id === 'shareunits') { shareUnits = e.target.checked; fillShare(); }
+  if (e.target.dataset.shareon !== undefined) { shareList[e.target.dataset.shareon].on = e.target.checked; fillShare(); }
+});
+document.addEventListener('click', async e => {
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.sharebets) {
+    const mine = recentBets(), open = mine.filter(b => b.status === 'Open'), today = mine.filter(b => b.placed === day() && b.status !== 'Open'), rest = mine.filter(b => !open.includes(b) && !today.includes(b)).slice(0, 10);
+    openShare([...open.map(bet => ({ bet })), ...today.map(bet => ({ bet, on: !open.length })), ...rest.map(bet => ({ bet, on: false }))].slice(0, 40));
+  }
+  if (d.sharebet) openShare([{ bet: bets.find(b => b.id == d.sharebet) }]);
+  if (d.sharelikes) openShare(getSlip().filter(x => !isPast(x)).map(like => ({ like, on: like.on })));
+  if (d.sharepad) { const p = getPads().find(x => x.id === openPad); if (!p?.text.trim()) return say('This page is empty.'); openShare([{ text: p.text.trim(), title: padTitle(p) }]); }
+  if (d.sharecopy) { try { await navigator.clipboard.writeText($('#sharebox').value); say('Copied. Paste it into any message.'); } catch { $('#sharebox').select(); say('Press and hold the message to copy it.'); } }
+  if (d.sharego) try { await navigator.share({ text: $('#sharebox').value }); } catch (err) { if (err.name !== 'AbortError') say('Couldn’t open sharing. Use Copy instead.'); }
+});
+
+/* Backups: a spreadsheet to read, and a full copy that can be put back */
+const cell = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t]/.test(s) && !/^[+-]?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+function betsCsv() {
+  const head = ['Date', 'Sportsbook', 'Sport', 'Type', 'Market', 'Picks', 'Odds', 'Stake $', 'Payout $', 'Result', 'Profit $', 'Units', 'Bonus bet', 'Promo', 'Confidence', 'Notes'];
+  const rows_ = recentBets().sort((a, b) => a.placed.localeCompare(b.placed) || a.id - b.id).map(b => [b.placed, b.book, b.sport, b.type, b.market, b.legs.replace(/\n/g, ' + '), b.odds, b.stake, b.payout, b.status, profit(b).toFixed(2), (profit(b) / unitOf()).toFixed(2), b.bonus ? 'Yes' : '', b.promo || '', b.stars || '', b.notes || '']);
+  return '\ufeff' + [head, ...rows_].map(r => r.map(cell).join(',')).join('\r\n');
+}
+async function saveFile(name, text, type) {
+  const file = new File([text], name, { type });
+  if (/iPhone|iPad|Android/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return true; } catch (err) { if (err.name === 'AbortError') return false; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); return true;
+}
+const backupKey = () => 'slip-backup-' + me.id;
+const BETCOLS = ['placed', 'book', 'sport', 'type', 'legs', 'odds', 'stake', 'payout', 'status', 'bonus', 'market', 'notes', 'stars', 'ladder', 'category', 'subcategory', 'legres', 'promo', 'boost', 'promoval', 'picks'];
+const betSign = b => [b.placed, b.book, b.legs, +b.odds, +b.stake, b.ladder || ''].join('|');
+function drawBackup() {
+  let last = 0; try { last = +localStorage.getItem(backupKey()) || 0; } catch {}
+  const ago = Math.floor((Date.now() - last) / 864e5);
+  $('#backupbox').innerHTML = `<h2>💾 Your data</h2><p class="hint">${last ? `Last full backup from this device: ${ago ? ago + ' day' + (ago > 1 ? 's' : '') + ' ago' : 'today'}.` : 'No full backup from this device yet.'}</p><button class="go" data-backup="1">Save a full backup</button> <button data-csv="1">Download bets as a spreadsheet</button> <label class="filebtn">Restore from a backup<input type="file" id="restorefile" accept=".json,application/json"></label><small>A full backup holds your bets, likes and notepad pages. Restoring only adds what’s missing. It never deletes or changes anything.</small>`;
+}
+$('#installbox').insertAdjacentHTML('beforebegin', '<section id="backupbox"></section>');
+document.addEventListener('click', async e => {
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.csv) { if (!recentBets().length) return say('No bets to download yet.'); saveFile(`slip-ledger-bets-${day()}.csv`, betsCsv(), 'text/csv'); }
+  if (d.backup) {
+    const ok = await saveFile(`slip-ledger-backup-${day()}.json`, JSON.stringify({ app: 'Slip Ledger', version: 1, saved: new Date().toISOString(), bets: recentBets().map(b => Object.fromEntries(BETCOLS.map(k => [k, b[k]]))), likes: getSlip(), pages: getPads() }, null, 1), 'application/json');
+    if (ok) { try { localStorage.setItem(backupKey(), Date.now()); } catch {} drawBackup(); say('Backup saved. Keep it somewhere safe, like your email or cloud drive.'); }
+  }
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'restorefile' || !e.target.files[0]) return;
+  let d; try { d = JSON.parse(await e.target.files[0].text()); } catch {} e.target.value = '';
+  if (d?.app !== 'Slip Ledger' || !Array.isArray(d.bets)) return say('That isn’t a Slip Ledger backup. Choose the .json file, not the spreadsheet.');
+  const have = {}; recentBets().forEach(b => { have[betSign(b)] = (have[betSign(b)] || 0) + 1; });
+  const missing = d.bets.filter(b => b && typeof b.legs === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.placed) && +b.odds && !(have[betSign(b)]-- > 0)).map(b => Object.fromEntries(BETCOLS.filter(k => b[k] !== undefined && b[k] !== null).map(k => [k, b[k]])));
+  const likes = (d.likes || []).filter(x => x?.id && x.pick?.text && !getSlip().some(y => y.id === x.id)), pages = (d.pages || []).filter(x => x?.id && typeof x.text === 'string' && !getPads().some(y => y.id === x.id));
+  if (!missing.length && !likes.length && !pages.length) return say('Everything in that backup is already here.');
+  if (!confirm(`Add ${missing.length} bet${missing.length === 1 ? '' : 's'}, ${likes.length} like${likes.length === 1 ? '' : 's'} and ${pages.length} notepad page${pages.length === 1 ? '' : 's'} that aren’t here now?`)) return;
+  for (let i = 0; i < missing.length; i += 100) { const { error } = await sb.from('bets').insert(missing.slice(i, i + 100)); if (error) { await load(); return say(`Stopped after ${i} bets: ${error.message}`); } }
+  if (likes.length) addNotes(likes); if (pages.length) putPads([...getPads(), ...pages]);
+  await load(); say('Restored.');
+});
 
 /* Top banner: your day and the next games */
 let tickerAsked = false;
