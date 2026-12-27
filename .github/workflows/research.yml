@@ -79,6 +79,11 @@ jobs:
               print(sport, len(hurt), 'injury listings')
           print('errors:', len(errors), errors[:3])
           assert out['NFL'] or out['NBA'], 'No game logs returned'
+          # Keep only the stats the app uses, as whole numbers where possible: about a third of the size, so phones load it faster
+          USED = {'passingYards', 'passingTouchdowns', 'completions', 'passingAttempts', 'interceptions', 'rushingYards', 'rushingAttempts', 'rushingTouchdowns', 'longRushing', 'receivingYards', 'receptions', 'receivingTargets', 'receivingTouchdowns', 'longReception', 'fieldGoalsMade', 'extraPointsMade', 'totalKickingPoints', 'longFieldGoalMade', 'totalTackles', 'sacks', 'points', 'totalRebounds', 'assists', 'steals', 'blocks', 'threePointFieldGoalsMade', 'minutes'}
+          whole = lambda v: int(v) if v is not None and v == int(v) else v
+          for part in ('NFL', 'NBA', 'NFL_prev', 'NBA_prev'):
+              out[part] = {k: [[g[0][:16] + 'Z', g[1], {n: whole(v) for n, v in g[2].items() if n in USED}, g[3]] for g in logs] for k, logs in out[part].items()}
           json.dump(out, open('public/research.json', 'w'), separators=(',', ':'))
           PY
           git config user.name roster-bot
