@@ -1,0 +1,98 @@
+name: Update results
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17,47 * * * *'
+permissions:
+  contents: write
+jobs:
+  results:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          python3 - <<'PY'
+          import json, urllib.request, datetime
+          now = datetime.datetime.now(datetime.timezone.utc)
+          base = 'https://site.api.espn.com/apis/site/v2/sports/'
+          feeds = {'NFL': 'football/nfl', 'NBA': 'basketball/nba', 'NHL': 'hockey/nhl', 'NCAAF': 'football/college-football', 'NCAAB': 'basketball/mens-college-basketball'}
+          def get(url):
+              req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+              return json.load(urllib.request.urlopen(req, timeout=30))
+          try:
+              out = json.load(open('public/results.json'))
+          except (OSError, ValueError):
+              out = {}
+          def number(text):
+              try:
+                  return float(str(text).replace(',', ''))
+              except ValueError:
+                  return None
+          def boxscore(path, event):
+              players, keys = {}, set()
+              for team in get(base + path + '/summary?event=' + event).get('boxscore', {}).get('players', []):
+                  for cat in team.get('statistics', []):
+                      name = cat.get('name') or 'box'
+                      labels = cat.get('keys', [])
+                      # "completions/passingAttempts" holds two stats in one column
+                      split = [k.split('/') if '/' in k else k.split('-') for k in labels]
+                      keys.update(name + '.' + k for parts in split for k in parts)
+                      for a in cat.get('athletes', []):
+                          if a.get('didNotPlay') or not a.get('stats'):
+                              continue
+                          line = players.setdefault(str(a['athlete']['id']), {})
+                          for parts, value in zip(split, a['stats']):
+                              values = [value] if len(parts) == 1 else str(value).split('/' if '/' in str(value) else '-')
+                              for k, v in zip(parts, values):
+                                  n = number(v)
+                                  if n is not None:
+                                      line[name + '.' + k] = int(n) if n == int(n) else n
+              return players, sorted(keys)
+          finals = 0
+          recent = format(now - datetime.timedelta(days=2), '%Y-%m-%d')
+          for sport, path in feeds.items():
+              extra = '&groups=80&limit=300' if sport == 'NCAAF' else '&groups=50&limit=400' if sport == 'NCAAB' else ''
+              for n in range(-5, 1):
+                  url = base + path + '/scoreboard?dates=' + format(now + datetime.timedelta(days=n), '%Y%m%d') + extra
+                  try:
+                      events = get(url).get('events', [])
+                  except Exception as err:
+                      print('Scoreboard failed:', err, url)
+                      continue
+                  for e in events:
+                      try:
+                          # Only games ESPN marks as finished; postponed games are skipped
+                          status = e['status']['type']
+                          if not status.get('completed') or status.get('name') in ('STATUS_POSTPONED', 'STATUS_CANCELED'):
+                              continue
+                          side = {c['homeAway']: c for c in e['competitions'][0]['competitors']}
+                          a, h = side['away'], side['home']
+                          game = {'sport': sport, 'date': e['date'], 'away': a['team'].get('abbreviation', ''), 'home': h['team'].get('abbreviation', ''), 'as': int(a['score']), 'hs': int(h['score'])}
+                      except (KeyError, ValueError):
+                          continue
+                      old = out.get(e['id'])
+                      if sport in ('NFL', 'NBA'):
+                          # Re-read games from the last two days in case ESPN corrects a stat
+                          if old and old.get('players') and e['date'][:10] < recent:
+                              continue
+                          try:
+                              game['players'], game['keys'] = boxscore(path, e['id'])
+                          except Exception as err:
+                              print('Box score failed:', err, e['id'])
+                              if old:
+                                  continue
+                      out[e['id']] = game
+                      finals += 1
+          cutoff = format(now - datetime.timedelta(days=21), '%Y-%m-%d')
+          out = {k: v for k, v in out.items() if v['date'][:10] >= cutoff}
+          print('finished games read:', finals, '- games kept:', len(out))
+          for sport in ('NFL', 'NBA'):
+              seen = [g for g in out.values() if g['sport'] == sport and g.get('keys')]
+              if seen:
+                  print(sport, 'stat names:', seen[-1]['keys'])
+          json.dump(out, open('public/results.json', 'w'), separators=(',', ':'), sort_keys=True)
+          PY
+          git config user.name roster-bot
+          git config user.email roster-bot@users.noreply.github.com
+          git add public/results.json
+          git diff --cached --quiet || (git commit -m "Update results" && git pull --rebase && git push)
