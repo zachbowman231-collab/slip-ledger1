@@ -213,6 +213,7 @@ body.booting header,body.booting main{visibility:hidden}
 .soft22 h2{font-size:16px}.cells{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.cells button{padding:6px 2px;line-height:1.3;box-shadow:none}.cells small,.cells span{display:block;font-size:11px}.cells b{font-size:19px}.cells .soft{background:#d8f5df;color:#0a5c24;border-color:#8fd6a0}.cells .tough{background:#fbdde2;color:#8a1527;border-color:#eea5b0}
 @media(prefers-reduced-motion:reduce){.inR,.inL,.pulse,#sheet,#tabbar button b{animation:none;transition:none}}
 @media(min-width:1000px){#undel{left:226px}}
+.autorow{display:flex;gap:10px;align-items:center;font-weight:700;min-height:44px}#acct .autorow input{width:22px;height:22px;margin:0;flex:none}
 </style>
 
 </head><body class="booting">
@@ -230,7 +231,7 @@ body.booting header,body.booting main{visibility:hidden}
  </form>
 </section>
 <div id="app" hidden>
- <nav id="nav"></nav>
+ <div id="subnav"></div>
  <select id="crew" aria-label="Show group or subgroup" style="width:100%;margin-bottom:10px"></select>
  <div data-tab="Promos"><div id="promobox"></div></div>
  <div data-tab="Versus"><div id="vsbox"></div></div>
@@ -272,9 +273,7 @@ body.booting header,body.booting main{visibility:hidden}
  </div>
  <div data-tab="The TD Bar"><div class="acts"><button class="go" id="addtd">Add TD single</button><button class="go" id="addtdp">Add TD parlay</button></div><div id="td"></div></div>
  <div data-tab="Ladders">
-  <section><h2>Build a prop ladder</h2>
-   <form id="lf" class="grid"><input name="subject" placeholder="Player and stat (receiving yards)" required><select name="book" required></select><select name="sport"></select>
-   <div id="rungs" style="grid-column:1/-1"></div><button type="button" id="addrung">Add rung</button><button class="go">Save ladder</button></form></section>
+  
   <div id="ladders"></div>
  </div>
  <div data-tab="My stats">
@@ -302,22 +301,28 @@ if (URL_.startsWith('YOUR')) say('Setup needed: add your Supabase URL and key ne
 const sb = supabase.createClient(URL_.startsWith('YOUR') ? 'https://example.supabase.co' : URL_, KEY);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const SPORTS = ['NFL','NBA','MLB','NHL','NCAAF','NCAAB','WNBA','Soccer','Tennis','Golf','MMA','Multiple','Other'];
-const PERIODS = ['Today', 'Yesterday','7 days','30 days','365 days','All time'], TABS = ['Home', 'Add bet','My stats','Leaderboard','Whiteboard','The TD Bar','Ladders'];
-let me, people = [], bets = [], posts = [], period = 'All time', tab = TABS[0], editing = null;
+const PERIODS = ['Today', 'Yesterday','7 days','30 days','365 days','All time'];
+let me, people = [], bets = [], posts = [], period = 'All time', tab = 'Home', editing = null;
 const f = $('#bf');
 f.sport.innerHTML = SPORTS.map(s => `<option>${s}`).join('');
 const day = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return d.toLocaleDateString('en-CA'); };
 const inPeriod = b => period === 'All time' || (period === 'Today' ? b.placed === day() : period === 'Yesterday' ? b.placed === day(1) : b.placed >= day(parseInt(period) - 1));
 const parlay = () => f.elements.type.value !== 'Straight';
 let payoutManuallyEdited = false;
+const dec = o => o > 0 ? 1 + o / 100 : 1 + 100 / -o;
+const amer = d => Math.round(d >= 2 ? (d - 1) * 100 : -100 / (d - 1));
+const split = l => { const m = l.match(/^(.*?) @ ([+-]?\d+)$/); return m ? [m[1], m[2]] : [l, '']; };
+const legEls = () => [...$('#legs').children].filter(x => !x.hidden);
+// Keep saved pick details only for legs that are still on the slip
+function cleanPicks() {
+  const legs = legEls().map(el => split(el.value)[0]);
+  let picks = []; try { picks = JSON.parse(f.picks.value || '[]'); } catch {}
+  const keep = [...new Map(picks.filter(p => legs.includes(p.text)).map(p => [p.text, p])).values()];
+  f.picks.value = keep.length ? JSON.stringify(keep) : '';
+}
 function showLegs() {
   [...$('#legs').children].forEach((el, i) => el.hidden = i > 0 && !parlay());
   $('#addleg').hidden = !parlay(); calc();
-}
-function addLeg(v = '') {
-  const el = document.createElement('input'); el.value = v;
-  el.placeholder = `Leg ${$('#legs').children.length + 1}: pick, market, game`;
-  $('#legs').append(el); showLegs();
 }
 function setLegs(list) {
   $('#legs').innerHTML = ''; list.forEach(addLeg);
@@ -335,27 +340,12 @@ function fill(data) {
     else el.value = v;
   }
   setLegs(legs);
+  sync();
+  if (data.status && data.status !== 'Open' || data.notes || data.promo) f.querySelector('details.card13').open = true;
 }
 const MARKETS = ['Moneyline', 'Spread / line', 'Total (over/under)', 'Player prop', 'Game prop', 'Anytime TD', 'First TD', '2+ TDs', 'Future', 'Other'];
 const lines = v => esc(v).replace(/\n/g, '<br>');
 const who = id => esc(people.find(p => p.id === id)?.name || 'Someone');
-function extras() {
-  const td = bets.filter(b => b.market.includes('TD')), mine = td.filter(b => b.user_id === me.id), s = stats(mine);
-  $('#td').innerHTML = `<section><h2>My TD record</h2><div class="big ${cls(s.net)}">${money(s.net)}</div>${s.rec}, ROI ${s.roi}</section>
-  <section><h2>Open TD picks in your group</h2>${td.filter(b => b.status === 'Open').map(card).join('') || '<p>No open TD bets.</p>'}</section>
-  <section><h2>My settled TD bets</h2>${mine.filter(b => b.status !== 'Open').slice(0, 30).map(card).join('') || '<p>None yet.</p>'}</section>`;
-  const g = {}; bets.filter(b => b.ladder && b.user_id === me.id).forEach(b => (g[b.ladder] ||= []).push(b));
-  $('#ladders').innerHTML = Object.values(g).map(r => {
-    r.sort((a, b) => a.odds - b.odds); let back = 0;
-    return `<section><h2>Ladder, ${r[0].placed}</h2>$${r.reduce((a, b) => a + +b.stake, 0).toFixed(2)} staked, profit so far ${money(stats(r).net)}${r.map((b, i) => { back += +b.payout; return card(b) + `<small>If it reaches rung ${i + 1}, you get back $${back.toFixed(2)}</small>`; }).join('')}</section>`;
-  }).join('');
-  $('#posts').innerHTML = posts.map(p => `<div class="bet"><strong>${who(p.user_id)}</strong> <small>${new Date(p.created_at).toLocaleString()}</small><br>${lines(p.body)}${p.user_id === me.id ? `<br><button data-unpost="${p.id}">Delete</button>` : ''}</div>`).join('') || '<p>Nothing posted yet.</p>';
-}
-function addRung() {
-  const d = document.createElement('div'); d.className = 'rung';
-  d.innerHTML = '<input placeholder="Line (50+)" required><input type="number" placeholder="Odds" required><input type="number" step="0.01" min="0.01" placeholder="Stake $" required>';
-  $('#rungs').append(d);
-}
 async function post(body) {
   const { error } = await sb.from('posts').insert({ body });
   if (error) say(error.message);
@@ -365,11 +355,12 @@ const profit = b => b.status === 'Open' || b.status === 'Push' ? 0 : b.status ==
 const unitOf = id => +people.find(p => p.id === (id || me?.id))?.unit || 10;
 const money = (n, u = unitOf()) => `${n < 0 ? '-' : '+'}${Math.abs(n / u).toFixed(2)}u ($${Math.abs(n).toFixed(2)})`;
 const cls = n => n > 0 ? 'w' : n < 0 ? 'l' : '';
+// Records and units leave out bonus bets and promos
 function stats(list) {
-  const s = list.filter(b => b.status !== 'Open');
+  const s = list.filter(b => std(b) && b.status !== 'Open');
   const net = s.reduce((a, b) => a + profit(b), 0), risk = s.reduce((a, b) => a + (b.bonus ? 0 : +b.stake), 0);
   const n = k => s.filter(b => b.status === k).length;
-  return { net, risk, rec: `${n('Won')}-${n('Lost')}-${n('Push')}`, roi: risk ? (100 * net / risk).toFixed(1) + '%' : 'n/a', open: list.length - s.length };
+  return { net, risk, rec: `${n('Won')}-${n('Lost')}-${n('Push')}`, roi: risk ? (100 * net / risk).toFixed(1) + '%' : 'n/a', open: list.filter(b => b.status === 'Open').length };
 }
 const table = (head, rows) => rows.length ? `<table><tr>${head.map(h => `<th>${h}`).join('')}</tr>${rows.join('')}</table>` : '<p>No bets in this period yet.</p>';
 const row = (label, s, u = unitOf()) => `<tr><td>${esc(label)}<td>${s.rec}<td>${(s.risk / u).toFixed(2)}u<td class="${cls(s.net)}">${money(s.net, u)}<td>${s.roi}`;
@@ -378,18 +369,13 @@ function breakdown(id, title, key, list) {
   const g = {}; list.forEach(b => (g[b[key]] ||= []).push(b));
   $(id).innerHTML = `<h2>${title}</h2>` + table(HEAD, Object.keys(g).map(k => row(k, stats(g[k]))));
 }
-function baseRender() {
-  home(); extras();
-  $('#nav').innerHTML = TABS.map((t, i) => `<button data-t="${t}" class="${t === tab ? 'on' : ''}"><b>${['🏠','➕','📈','🏆','📝','🏈','🪜','🎁','⚔️','🎯','🔬'][i]}</b>${t}</button>`).join('');
-  document.querySelectorAll('[data-tab]').forEach(d => d.hidden = d.dataset.tab !== tab);
+function drawStats() {
   for (const id of ['#periods', '#periods2']) $(id).innerHTML = PERIODS.map(p => `<button class="${p === period ? 'on' : ''}">${p}</button>`).join('');
   const shown = bets.filter(inPeriod), mine = shown.filter(b => b.user_id === me.id), s = stats(mine);
   $('#summary').innerHTML = `<div class="big ${cls(s.net)}">${money(s.net)}</div>Record ${s.rec}, ROI ${s.roi}, $${s.risk.toFixed(2)} staked, ${s.open} open`;
-  breakdown('#bybook', 'By sportsbook', 'book', mine); breakdown('#bysport', 'By sport', 'sport', mine); breakdown('#bytype', 'By bet type', 'type', mine); breakdown('#bymarket', 'By category', 'market', mine);
+  breakdown('#bysport', 'By sport', 'sport', mine); breakdown('#bytype', 'By bet type', 'type', mine); breakdown('#bymarket', 'By category', 'market', mine);
   $('#hist').innerHTML = '<h2>History</h2>' + table(['Date', 'Bet', 'Stake / odds', 'Result', ''], mine.map(b =>
     `<tr><td>${b.placed}<td>${esc(b.book)}, ${esc(b.sport)}, ${esc(b.market)} ${'★'.repeat(b.stars || 0)}<br>${b.notes ? '<em>' + lines(b.notes) + '</em><br>' : ''}${esc(b.legs).replace(/\n/g, '<br>')}<td>$${b.stake}<br>${b.odds > 0 ? '+' : ''}${b.odds}<td class="${cls(profit(b))}">${b.status}<br>${money(profit(b))}<td><button data-edit="${b.id}">Edit</button> <button data-del="${b.id}">Delete</button>`));
-  const ranked = people.map(p => ({ p, s: stats(shown.filter(b => b.user_id === p.id)) })).sort((a, b) => b.s.net - a.s.net);
-  $('#board').innerHTML = '<h2>Leaderboard by profit</h2>' + table(HEAD, ranked.map((r, i) => row(`${i + 1}. ${r.p.name}`, r.s)));
   const rival = $('#rival').value;
   $('#rival').innerHTML = people.filter(p => p.id !== me.id).map(p => `<option value="${p.id}">${esc(p.name)}`).join('');
   if (rival && people.some(p => p.id === rival)) $('#rival').value = rival;
@@ -404,7 +390,9 @@ async function all(table_) {
     out = out.concat(data); if (data.length < 1000) return out;
   }
 }
-async function load() {
+async function fetchAll() {
+  await loadRatingsAndGoals();
+  [reacts, comms] = await Promise.all(['reactions', 'comments'].map(async n => (await sb.from(n).select('*')).data || []));
   [people, bets] = await Promise.all([all('profiles'), all('bets')]);
   posts = (await sb.from('posts').select('*').order('id', { ascending: false }).limit(100)).data || [];
   crews = (await sb.from('crews').select('*')).data || [];
@@ -413,8 +401,28 @@ async function load() {
   $('#code').textContent = people.find(p => p.id === me.id)?.grp || '';
   render(); refreshSaved();
 }
+async function load() {
+  try {
+    await fetchAll();
+    // Confetti when a bet of yours has just been marked won
+    if (me) {
+      const won = bets.filter(b => b.user_id === me.id && b.status === 'Won').map(b => b.id);
+      if (wins && won.some(id => !wins.has(id))) confetti();
+      wins = new Set(won);
+    }
+  } finally { boot(); }
+  if (me) {
+    // Remember how your bets stood, so a fresh grading can be undone
+    const mine = bets.filter(b => b.user_id === me.id), changed = snap ? mine.filter(b => snap.has(b.id) && snap.get(b.id).status !== b.status).map(b => ({ id: b.id, ...snap.get(b.id) })) : [];
+    snap = new Map(mine.map(b => [b.id, { status: b.status, payout: b.payout, legres: b.legres || {} }]));
+    if (changed.length && !undoing) { const auto = changed.every(x => autoIds.has(x.id)); undoRows = changed; $('#undo span').textContent = (changed.length > 1 ? `${changed.length} bets graded` : 'Bet graded') + (auto ? ' from final scores' : ''); $('#undo').hidden = false; clearTimeout(undoTimer); undoTimer = setTimeout(() => $('#undo').hidden = true, auto ? 20000 : 9000); }
+    undoing = false;
+  } else snap = null;
+  // Bets waiting on their delete timer stay hidden
+  if (trash) { bets = bets.filter(b => !trash.ids.includes(b.id)); render(); }
+  syncNotes(); autoGrade();
+}
 function reset() { editing = null; f.reset(); f.placed.value = day(); setLegs(['']); }
-reset();
 $('#addleg').onclick = () => addLeg();
 f.addEventListener('change', e => { if (e.target.name === 'type') { while (parlay() && $('#legs').children.length < 2) addLeg(); showLegs(); } });
 $('#clear').onclick = reset;
@@ -465,7 +473,10 @@ $('#af').onsubmit = async e => {
 };
 $('#out').onclick = () => sb.auth.signOut();
 f.onsubmit = async e => {
-  e.preventDefault(); const b = Object.fromEntries(new FormData(f));
+  e.preventDefault();
+  if (sizes.size && f.elements.type.value === 'Parlay') return saveRoundRobin();
+  cleanPicks(); applyPromo();
+  const b = Object.fromEntries(new FormData(f));
   const legs = [...$('#legs').children].filter(el => !el.hidden).map(el => el.value.trim()).filter(Boolean);
   if (legs.length < (parlay() ? 2 : 1)) return say(parlay() ? 'A parlay needs at least two legs.' : 'Enter your pick.');
   b.legs = legs.join('\n'); b.bonus = f.bonus.checked; b.stars = b.stars ? +b.stars : null;
@@ -480,9 +491,8 @@ f.onsubmit = async e => {
   say('Bet saved.'); reset(); tab = 'Home'; load(); scrollTo(0, 0);
 };
 document.addEventListener('click', async e => {
-  const t = e.target.closest('button') || e.target; if (t.tagName !== 'BUTTON' && !t.closest('#nav button')) return;
-  const where = t.closest('#nav') ? 'nav' : t.parentElement?.id || '';
-  if (where === 'nav') { tab = t.dataset.t; say(''); render(); scrollTo(0, 0); }
+  const t = e.target.closest('button'); if (!t) return;
+  const where = t.parentElement?.id || '';
   if (t.dataset.go) { tab = t.dataset.go; render(); scrollTo(0, 0); }
   if (t.dataset.set) {
     const { error } = await sb.from('bets').update({ status: t.dataset.set }).eq('id', t.dataset.id);
@@ -498,30 +508,11 @@ document.addEventListener('click', async e => {
 });
 $('#rival').onchange = render;
 f.market.innerHTML = MARKETS.map(m => `<option${m === 'Other' ? ' selected' : ''}>${m}`).join('');
-const lf = $('#lf'); lf.sport.innerHTML = f.sport.innerHTML; addRung(); addRung();
-$('#addrung').onclick = addRung;
 $('#addtd').onclick = () => { reset(); f.market.value = 'Anytime TD'; f.sport.value = 'NFL'; tab = 'Add bet'; render(); };
-$('#postb').onclick = async () => {
-  const body = $('#note').value.trim();
-  if (body && await post(body)) { $('#note').value = ''; load(); }
-};
 document.addEventListener('click', async e => {
   const id = e.target.dataset.unpost;
   if (id && confirm('Delete this note?')) { await sb.from('posts').delete().eq('id', id); load(); }
 });
-lf.onsubmit = async e => {
-  e.preventDefault();
-  const rungs = [...$('#rungs').children].map(d => [...d.children].map(i => i.value));
-  if (rungs.some(r => Math.abs(+r[1]) < 100)) return say('American odds are +100 or higher, or -100 or lower.');
-  const ladder = crypto.randomUUID();
-  const { error } = await sb.from('bets').insert(rungs.map(([line, o, st]) => ({
-    placed: day(), book: lf.book.value, sport: lf.sport.value, type: 'Straight', market: 'Player prop',
-    legs: `${lf.subject.value} ${line}`, odds: +o, stake: +st, status: 'Open', ladder,
-    payout: +(+st * (1 + (+o > 0 ? o / 100 : 100 / -o))).toFixed(2)
-  })));
-  if (error) return say(error.message);
-  say('Ladder saved.'); lf.reset(); $('#rungs').innerHTML = ''; addRung(); addRung(); load();
-};
 $('#joinb').onclick = async () => {
   const grp = $('#join').value.trim().toLowerCase(); if (!grp) return;
   const { error } = await sb.from('profiles').update({ grp }).eq('id', me.id);
@@ -598,11 +589,11 @@ $('#shot').onchange = async e => {
  }catch(err){$('#reader-status').textContent='Could not read screenshot reliably. Enter details manually.';say('Reader: '+err.message);}
  e.target.value='';
 };
-let crews = [], tails = [], crew = '', view = 'mine';
+let crews = [], tails = [], crew = '';
 const BOOKS = ['FanDuel','DraftKings','BetMGM','Caesars','theScore Bet','Fanatics','bet365','BetRivers','Bally Bet','Hard Rock Bet','Fliff','Underdog','PrizePicks','Novig','ProphetX','Sleeper','Rebet','Kalshi','Polymarket'];
 const inCrew = id => !crew || id === me.id || !!crews.find(c => c.id == crew)?.members.includes(id);
 function addBook(n) {
-  if (n) for (const s of [f.book, $('#lf').book]) if (![...s.options].some(o => o.value === n)) s.add(new Option(n, n), s.options.length - 1);
+  if (n) for (const s of [f.book]) if (![...s.options].some(o => o.value === n)) s.add(new Option(n, n), s.options.length - 1);
 }
 function calc() {
   const o=Number(f.odds.value), stake=Number(f.stake.value);
@@ -617,26 +608,14 @@ f.stake.addEventListener('input',()=>{payoutManuallyEdited=false;calc()});
 f.payout.addEventListener('input',()=>{payoutManuallyEdited=true});
 function chart(list) {
   let t = 0;
-  const v = [0, ...list.filter(b => b.status !== 'Open').sort((a, b) => a.placed.localeCompare(b.placed) || a.id - b.id).map(b => t += profit(b))];
+  const v = [0, ...list.filter(b => std(b) && b.status !== 'Open').sort((a, b) => a.placed.localeCompare(b.placed) || a.id - b.id).map(b => t += profit(b))];
   if (v.length < 2) return '<p>Settle a bet to start your chart.</p>';
   const lo = Math.min(...v), range = Math.max(...v) - lo || 1, y = n => 76 - 72 * (n - lo) / range;
   return `<svg viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Profit over time"><path d="M0 ${y(0)}H300" stroke="#555d85" stroke-dasharray="4"/><polyline fill="none" stroke="${t < 0 ? '#ff5d7a' : '#2ee59d'}" stroke-width="3" vector-effect="non-scaling-stroke" points="${v.map((n, i) => `${i * 300 / (v.length - 1)},${y(n)}`).join(' ')}"/></svg>`;
 }
 const level = p => Math.floor(Math.sqrt(p / 100)) + 1;
 const rank = p => `Lv ${level(p)} ${['🌱 Rookie', '🔥 Sharp', '💎 All-Pro', '👑 Legend'][Math.min(Math.floor((level(p) - 1) / 3), 3)]}`;
-function home() {
-  const mine = bets.filter(b => b.user_id === me.id), open = mine.filter(b => b.status === 'Open');
-  const sum = fn => open.reduce((a, b) => a + fn(b), 0), risk = b => b.bonus ? 0 : +b.stake;
-  const tile = (label, value, c = '') => `<section>${label}<div class="big ${c}">${value}</div></section>`;
-  const today = stats(mine.filter(b => b.placed === day())).net, yest = stats(mine.filter(b => b.placed === day(1))).net;
-  const list = view === 'mine' ? [...open, ...mine.filter(b => b.status !== 'Open').slice(0, 10)] : bets.filter(b => b.user_id !== me.id && inCrew(b.user_id)).slice(0, 30);
-  $('#home').innerHTML = `<div class="acts"><button class="go" data-go="Add bet">＋ Add a bet</button><button data-go="Leaderboard">🏆 Leaderboard</button></div>
-  <div class="tiles">${tile('Today', money(today), cls(today))}${tile('Yesterday', money(yest), cls(yest))}${tile('At stake', (sum(risk) / unitOf()).toFixed(2) + 'u')}${tile('Possible winnings', (sum(b => b.payout - risk(b)) / unitOf()).toFixed(2) + 'u', 'w')}</div>
-  <section>${rank(points(mine))} · ${points(mine)} points${chart(mine)}</section>
-  <nav><button data-view="mine" class="${view === 'mine' ? 'on' : ''}">My bets</button><button data-view="group" class="${view === 'group' ? 'on' : ''}">My group’s bets</button></nav>
-  ${list.map(card).join('') || '<p>No bets here yet.</p>'}`;
-}
-function social() {
+function drawRankings() {
   const shown = bets.filter(inPeriod), mine = shown.filter(b => b.user_id === me.id), my = people.find(p => p.id === me.id) || { unit: 10, roi_goal: 5 };
   const crewList = people.filter(p => inCrew(p.id));
   $('#crew').innerHTML = '<option value="">Whole group</option>' + crews.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
@@ -656,10 +635,55 @@ function social() {
   $('#board').innerHTML = `<h2>Rankings</h2>` + rows.map((r, i) => `<div class="bet">${['🥇', '🥈', '🥉'][i] || i + 1} <strong>${esc(r.p.name)}</strong> · ${by === 'Profit' ? money(r.val, r.p.unit) : by === 'ROI' ? r.val.toFixed(1) + '%' : +r.val.toFixed(2) + (by === 'Units' ? 'u' : ' pts')}<br><small>${rank(points(bets.filter(b => b.user_id === r.p.id)))} · ${r.x.rec}</small></div>`).join('');
   $('#members').innerHTML = people.filter(p => p.id !== me.id).map(p => `<label><input type="checkbox" value="${p.id}"> ${esc(p.name)} </label>`).join('') || 'Invite friends first.';
   $('#delcrew').hidden = !crews.some(c => c.id == crew && c.owner === me.id);
-  $('#posts').innerHTML = crewList.map((p, i) => `<div class="wb" style="color:${['#1b2a8a', '#c0182b', '#0a7a3d', '#111'][i % 4]}"><h2>${esc(p.name)}’s board</h2>${posts.filter(x => x.user_id === p.id).map(x => `<p>• ${lines(x.body)} <button data-unpost="${x.id}" ${p.id === me.id ? '' : 'hidden'}>erase</button></p>`).join('') || '<p>Blank for now…</p>'}</div>`).join('');
 }
-function render() { baseRender(); social(); }
-f.book.innerHTML = $('#lf').book.innerHTML = '<option value="">Sportsbook</option>' + BOOKS.map(b => `<option>${b}</option>`).join('') + '<option value="Other">Other…</option>';
+// Everything on screen is redrawn from here
+let shownTab = '';
+function render() {
+  const from = shownTab, to = tab;
+  if (from && from !== to) scrolls[from] = scrollY;
+  mode = sectionOf(tab)[0] === 'Group' ? 'group' : 'me';
+  home(); extras();
+  document.querySelectorAll('[data-tab]').forEach(d => d.hidden = d.dataset.tab !== tab);
+  drawStats();
+  drawRankings(); drawBoardsAndCategories(); drawCalendar(); drawPromosVsGoals(); drawViz(); drawBoards(); ladderCards(); tdSlip(); drawDayBox();
+  $('#crew').hidden = mode === 'me';
+  sync();
+  if (tab === 'Research' && from !== to) openResearch();
+  if (!me) { $('#ticker')?.remove(); shownTab = ''; return; }
+  drawShell();
+  if (tab === 'Bets') drawBets();
+  if (tab === 'Saved') { drawSaved(); if (!rosterFile) loadSport('NFL').then(drawSaved); }
+  if (tab === 'Add note') drawNote();
+  if (tab === 'Matchups' && from !== to) openResearch();
+  $('#addhint').innerHTML = editing ? '<p class="editbar">✏️ Editing a saved bet <button data-canceledit="1">Cancel</button></p>' : '<p class="hint">✅ For bets you’ve actually placed. Only like it? <button class="link" data-nav="Add note">Save a note instead</button></p>';
+  drawByCategory();
+  drawTicker();
+  if (from !== to) {
+    const el = [...document.querySelectorAll('[data-tab]')].find(x => x.dataset.tab === to);
+    if (el && from) { el.classList.remove('inL', 'inR'); void el.offsetWidth; el.classList.add(order().indexOf(to) > order().indexOf(from) ? 'inR' : 'inL'); }
+    shownTab = to;
+  }
+  $('#subnav .on')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+}
+function drawShell() {
+  const [name, , subs] = sectionOf(tab); lastSub[name] = tab;
+  $('#tabbar').hidden = false;
+  $('#tabbar').innerHTML = NAV.filter(n => n[0] !== 'Me').map(n => `<button data-nav="${lastSub[n[0]] || n[2][0]}" class="${n[0] === name ? 'on' : ''} ${n[0] === 'Add' ? 'plus' : ''}"><b>${n[1]}</b><span>${n[0]}</span></button>`).join('');
+  $('#subnav').innerHTML = subs.length > 1 ? subs.map(x => `<button data-nav="${x}" class="${x === tab ? 'on' : ''}">${LABEL[x] || x}</button>`).join('') : '';
+  $('header h1').textContent = TITLE[name] || name;
+  for (const id of ['theme-toggle', 'out']) { const el = document.getElementById(id); if (el && el.parentElement.id !== 'acct') $('#acct').append(el); }
+  $('#feed5').innerHTML = `<div class="rows">${bets.filter(b => b.user_id !== me.id && inCrew(b.user_id)).sort((a, b) => b.id - a.id).slice(0, 30).map(b => betRow(b, 'f')).join('') || '<div class="empty">👥<p>No friends’ bets yet. Share your group code from Leaderboard.</p></div>'}</div>`;
+  document.body.dataset.screen = name;
+  if (!$('#mebtn')) $('header').insertAdjacentHTML('beforeend', '<button id="mebtn" data-nav="My stats" aria-label="My account and stats"></button>');
+  $('#mebtn').innerHTML = ava(me.id);
+  $('#autograde').checked = autoOn();
+}
+function drawByCategory() {
+  const g = {}; bets.filter(b => b.user_id === me.id).forEach(b => betCats(b).forEach(k => (g[k] ||= []).push(b)));
+  if (!$('#bycat')) $('#bybook').insertAdjacentHTML('beforebegin', '<section id="bycat"></section>');
+  $('#bycat').innerHTML = `<h2>By prop category</h2>${table(HEAD, Object.entries(g).map(([k, l]) => row(k, stats(l.filter(inPeriod)))))}`;
+}
+f.book.innerHTML = '<option value="">Sportsbook</option>' + BOOKS.map(b => `<option>${b}</option>`).join('') + '<option value="Other">Other…</option>';
 document.addEventListener('change', e => {
   if (e.target.name === 'book' && e.target.value === 'Other') { const n = (prompt('Name of the book or site') || '').trim(); addBook(n); e.target.value = n; }
 });
@@ -679,7 +703,6 @@ $('#addcrew').onclick = async () => {
 $('#delcrew').onclick = async () => { if (confirm('Delete this subgroup?')) { await sb.from('crews').delete().eq('id', crew); crew = ''; load(); } };
 document.addEventListener('click', async e => {
   const d = e.target.dataset;
-  if (d.view) { view = d.view; render(); }
   if (d.tail) {
     const on = tails.some(t => t.bet_id == d.tail && t.user_id === me.id);
     const { error } = on ? await sb.from('tails').delete().eq('bet_id', d.tail).eq('user_id', me.id) : await sb.from('tails').insert({ bet_id: +d.tail });
@@ -695,89 +718,64 @@ document.addEventListener('click', async e => {
 
 /* Upgrade: tickets, boards, TD singles/parlays, leg odds, round robins */
 let reacts = [], comms = [], tdType = 'all';
-const dec = o => o > 0 ? 1 + o / 100 : 1 + 100 / -o;
-const amer = d => Math.round(d >= 2 ? (d - 1) * 100 : -100 / (d - 1));
-const split = l => { const m = l.match(/^(.*?) @ ([+-]?\d+)$/); return m ? [m[1], m[2]] : [l, '']; };
-const legEls = () => [...$('#legs').children].filter(x => !x.hidden);
-addLeg = (v = '') => {
+function addLeg(v = '') {
   const el = document.createElement('div'); el.className = 'leg';
   el.innerHTML = `<input placeholder="Leg ${$('#legs').children.length + 1}: pick, market, game" aria-label="Pick"><input inputmode="numeric" placeholder="Odds (opt.)" aria-label="Leg odds">`;
   const [a, b] = el.children;
   Object.defineProperty(el, 'value', { get: () => a.value.trim() ? a.value.trim() + (+b.value && Math.abs(+b.value) >= 100 ? ` @ ${+b.value > 0 ? '+' : ''}${+b.value}` : '') : '', set: x => { [a.value, b.value] = split(String(x)); } });
   el.value = v; $('#legs').append(el); showLegs();
-};
-reset();
+}
 $('#legs').addEventListener('input', () => {
   const o = legEls().map(el => +split(el.value)[1]);
   if (f.elements.type.value === 'Parlay' && o.length > 1 && o.every(Boolean)) { f.odds.value = amer(o.reduce((a, x) => a * dec(x), 1)); payoutManuallyEdited = false; calc(); }
 });
-$('#addleg').insertAdjacentHTML('afterend', '<select id="rr" aria-label="Round robin" hidden><option value="">No round robin</option><option value="2">Round robin by 2s</option><option value="3">Round robin by 3s</option><option value="4">Round robin by 4s</option><option value="5">Round robin by 5s</option></select>');
-const oldShow = showLegs;
-showLegs = () => { oldShow(); const r = $('#rr'); if (r) { r.hidden = f.elements.type.value !== 'Parlay' || !!editing; if (r.hidden) r.value = ''; } };
 const combos = (a, k) => k === 0 ? [[]] : a.flatMap((x, i) => combos(a.slice(i + 1), k - 1).map(c => [x, ...c]));
-const oldSubmit = f.onsubmit;
-f.onsubmit = async e => {
-  const k = +$('#rr').value;
-  if (!k) return oldSubmit(e);
-  e.preventDefault();
-  const legs = legEls().map(el => el.value).filter(Boolean), stake = +f.stake.value;
-  if (legs.length <= k || legs.length > 8 || !legs.every(l => +split(l)[1]) || !(stake > 0)) return say(`Round robin by ${k}s needs ${k + 1} to 8 legs, odds on every leg, and a stake per parlay.`);
-  const list = combos(legs, k);
-  if (!confirm(`Save ${list.length} parlays at $${stake} each ($${(list.length * stake).toFixed(2)} total)?`)) return;
-  const b = Object.fromEntries(['placed', 'book', 'sport', 'market', 'category', 'subcategory', 'notes'].map(n => [n, f[n].value]));
-  b.subcategory ||= `Round robin by ${k}`;
-  const bonus = f.bonus.checked, stars = +f.elements.stars.value || null;
-  const { error } = await sb.from('bets').insert(list.map(c => { const d = c.reduce((a, l) => a * dec(+split(l)[1]), 1); return { ...b, bonus, stars, type: 'Parlay', status: 'Open', stake, odds: amer(d), payout: +(stake * (bonus ? d - 1 : d)).toFixed(2), legs: c.join('\n') }; }));
-  if (error) return say(error.message);
-  reset(); tab = 'Home'; say(`${list.length} parlays saved.`); load();
-};
-card = b => {
+function ticket(b) {
   const own = b.user_id === me.id, t = tails.filter(x => x.bet_id === b.id), r = reacts.filter(x => x.bet_id === b.id), c = comms.filter(x => x.bet_id === b.id);
+  const rated = ratings.filter(x => x.bet_id === b.id), mine = rated.find(x => x.user_id === me.id)?.stars;
+  let when = '';
+  try { const starts = [...new Set(JSON.parse(b.picks).map(p => p.start).filter(Boolean).map(s => new Date(s).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })))]; when = starts.length ? `<span class="chip">📅 Game ${starts.join(', ')}</span>` : ''; } catch {}
   const share = `${b.status === 'Won' ? 'Cashed ✅' : 'My pick'}: ${b.legs.split('\n').join(' + ')} (${b.odds > 0 ? '+' : ''}${b.odds}, ${b.book})`.slice(0, 250);
-  return `<article class="bet ${esc(b.status.split(' ')[0])}"><div class="top"><span>${own ? 'You' : who(b.user_id)} · ${esc(b.book)}</span><span class="stamp">${esc(b.status)}</span></div>
+  return `<article class="bet ${esc(b.status.split(' ')[0])}"><div class="art">${art(b.sport)}<span>${ICON[b.sport] || '🎲'} ${esc(b.sport)}</span></div><div class="top"><span>${ava(b.user_id)}${own ? 'You' : who(b.user_id)} · ${esc(b.book)}</span><span class="stamp">${esc(b.status)}</span></div>
   <small>${esc(b.type)} · ${esc(b.market)} · ${b.placed} ${'★'.repeat(b.stars || 0)}</small>
   ${legRows(b, own)}
   ${b.category ? `<span class="chip">${esc(b.category)}${b.subcategory ? ' › ' + esc(b.subcategory) : ''}</span>` : ''}${b.notes ? `<p><em>${lines(b.notes)}</em></p>` : ''}
-  <div class="perf"></div><div class="money"><span>Stake<b>${ustr(b.stake, b.user_id)}</b><small>$${b.stake}</small></span><span>Odds<b>${b.odds > 0 ? '+' : ''}${b.odds}</b></span><span>Payout<b class="${cls(profit(b))}">$${b.payout}</b></span></div>
+  ${when}${own && b.status === 'Open' && autoOn() && autoReady(b) ? '<span class="chip">⚡ Grades itself</span>' : ''}<div class="perf"></div><div class="money"><span>Stake<b>${ustr(b.stake, b.user_id)}</b><small>$${b.stake}</small></span><span>Odds<b>${b.odds > 0 ? '+' : ''}${b.odds}</b>${/^-?\d+$/.test(String(b.odds)) ? `<small>${dec(+b.odds).toFixed(2)} dec · ${Math.round(100 / dec(+b.odds))}%</small>` : ''}</span><span>Payout<b class="${cls(profit(b))}">$${b.payout}</b></span></div>
   ${t.length ? `<small>🤝 Tailing: ${t.map(x => who(x.user_id)).join(', ')}</small>` : ''}
-  <div>${own ? (b.status === 'Open' ? ['Won', 'Lost', 'Push'].map(s => `<button data-id="${b.id}" data-set="${s}">${s}</button>`).join('') : '') + `<button data-edit="${b.id}">Edit</button>` : `<button data-tailu="${b.id}">${t.some(x => x.user_id === me.id) ? '✓ Tailing' : '🤝 Tail'}</button><button data-match="${b.id}">Copy bet</button>`}<a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(share)}">Share on X</a></div>
+  <div>${own ? (b.status === 'Open' ? ['Won', 'Lost', 'Push'].map(s => `<button data-id="${b.id}" data-set="${s}">${s}</button>`).join('') : '') : `<button data-tailu="${b.id}">${t.some(x => x.user_id === me.id) ? '✓ Tailing' : '🤝 Tail'}</button><button data-match="${b.id}">Copy bet</button>`}<a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(share)}">Share on X</a></div>
   <div>${['🔥', '💰', '😂', '💀'].map(x => { const l = r.filter(y => y.emoji === x); return `<button class="${l.some(y => y.user_id === me.id) ? 'on' : ''}" data-react="${x}" data-bet="${b.id}">${x} ${l.length || ''}</button>`; }).join('')}</div>
-  <details ${c.length ? 'open' : ''}><summary>💬 ${c.length} comments</summary>${c.map(x => `<p><b>${who(x.user_id)}</b> ${lines(x.body)} ${x.user_id === me.id ? `<button data-uncomment="${x.id}">✕</button>` : ''}</p>`).join('')}<input maxlength="500" placeholder="Comment" aria-label="Comment"><button data-comment="${b.id}">Send</button></details></article>`;
-};
-const oldExtras = extras;
-extras = () => {
-  oldExtras();
+  <details ${c.length ? 'open' : ''}><summary>💬 ${c.length} comments</summary>${c.map(x => `<p><b>${who(x.user_id)}</b> ${lines(x.body)} ${x.user_id === me.id ? `<button data-uncomment="${x.id}">✕</button>` : ''}</p>`).join('')}<input maxlength="500" placeholder="Comment" aria-label="Comment"><button data-comment="${b.id}">Send</button></details><div>${b.promo ? `<span class="chip">🎁 ${esc(b.promo)}${+b.boost ? ' ' + b.boost + '%' : ''}</span> ` : ''}${rated.length ? `<small>Friends rate it ${(rated.reduce((a, x) => a + x.stars, 0) / rated.length).toFixed(1)}★ (${rated.length})</small>` : ''}</div>${own ? '' : `<div>${[1, 2, 3, 4, 5].map(n => `<button aria-label="Rate ${n} stars" data-rate="${n}" data-bet="${b.id}">${n <= (mine || 0) ? '★' : '☆'}</button>`).join('')}${b.status === 'Open' ? `<button data-fade="${b.id}">⚔️ Take other side</button>` : ''}</div>`}</article>`;
+}
+// The one ticket used on every screen; your own get the edit / cash out / delete button
+function card(b) {
+  let html = b.ladder?.startsWith('rr-') ? rrTicket(b) : ticket(b);
+  if (!html) return '';
+  if (b.user_id === me.id) html = html.replace(/<\/article>$/, `<div class="manage"><button data-sheet="${b.id}">⋯ Edit, cash out, delete</button></div></article>`);
+  return html.replace('<article ', `<article style="--bk:${bk(b.book)}" `);
+}
+function extras() {
   const list = bets.filter(b => b.market.includes('TD') && inCrew(b.user_id) && (tdType === 'all' || (tdType === 'singles') === (b.type === 'Straight')));
   const s = stats(list.filter(b => b.user_id === me.id));
   $('#td').innerHTML = `<nav>${[['all', 'All'], ['singles', 'Singles'], ['parlays', 'Parlays']].map(([k, n]) => `<button data-td="${k}" class="${tdType === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
   <section><h2>My TD record</h2><div class="big ${cls(s.net)}">${money(s.net)}</div>${s.rec}, ROI ${s.roi}</section>
   <h2>Open TD tickets</h2>${list.filter(b => b.status === 'Open').map(card).join('') || '<p>None open.</p>'}<h2>Settled</h2>${list.filter(b => b.status !== 'Open').slice(0, 30).map(card).join('') || '<p>None yet.</p>'}`;
-};
+}
 $('#addtdp').onclick = () => { $('#addtd').onclick(); f.elements.type.value = 'Parlay'; setLegs(['']); };
 $('#note').insertAdjacentHTML('beforebegin', '<select id="boardsel" aria-label="Which board"></select>');
-const oldSocial = social;
-social = () => {
-  oldSocial();
+function drawBoardsAndCategories() {
   const boards = [['group', 'Whole group board'], ...crews.map(c => [String(c.id), c.name + ' board'])];
   const sel = $('#boardsel').value;
   $('#boardsel').innerHTML = '<option value="">My board</option>' + boards.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
   $('#boardsel').value = boards.some(x => x[0] === sel) ? sel : '';
-  const all = [...boards.map(([k, n]) => [n, posts.filter(p => p.board === k)]), ...people.filter(p => inCrew(p.id)).map(p => [p.name + '’s board', posts.filter(x => !x.board && x.user_id === p.id)])];
-  $('#posts').innerHTML = all.map(([n, l], i) => `<div class="wb" style="color:${['#1b2a8a', '#c0182b', '#0a7a3d', '#111'][i % 4]}"><h2>${esc(n)}</h2>${l.map(x => `<p>• ${lines(x.body)} <small>${who(x.user_id)}</small> ${x.user_id === me.id ? `<button data-unpost="${x.id}">erase</button>` : ''}</p>`).join('') || '<p>Blank for now…</p>'}<button data-shareboard="1">📤 Share board</button></div>`).join('');
   const mine = bets.filter(b => b.user_id === me.id && inPeriod(b));
   const group = (keys) => { const g = {}; mine.forEach(b => keys(b).forEach(k => (g[k] ||= []).push(b))); return table(HEAD, Object.entries(g).map(([k, l]) => row(k, stats(l)))); };
   $('#catbox').innerHTML = `<h2>Categories</h2>${group(b => [(b.category || 'Uncategorized') + (b.subcategory ? ' › ' + b.subcategory : '')])}<h2>Selections</h2><small>Results of bets containing each pick</small>${group(b => b.legs.split('\n').map(l => split(l)[0]))}`;
-};
+}
 $('#postb').onclick = async () => {
   const body = $('#note').value.trim(); if (!body) return;
   const { error } = await sb.from('posts').insert({ body, board: $('#boardsel').value });
   if (error) return say(error.message);
   $('#note').value = ''; load();
-};
-const oldLoad = load;
-load = async () => {
-  [reacts, comms] = await Promise.all(['reactions', 'comments'].map(async n => (await sb.from(n).select('*')).data || []));
-  await oldLoad();
 };
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
@@ -791,7 +789,7 @@ document.addEventListener('click', async e => {
 let hold;
 const stop = () => clearTimeout(hold);
 document.addEventListener('pointerup', stop); document.addEventListener('pointercancel', stop);
-document.addEventListener('contextmenu', e => { if (e.target.closest('[data-t="Home"]')) e.preventDefault(); });
+document.addEventListener('contextmenu', e => { if (e.target.closest('[data-nav="Home"]')) e.preventDefault(); });
 
 /* Upgrade 5: legs, unit tails, calendar, levels, home feed, field goal */
 const ustr = (n, id) => `${(n / unitOf(id)).toFixed(2)}u`;
@@ -799,8 +797,8 @@ const legKey = l => split(l)[0];
 function legRows(b, own) {
   const legs = b.legs.split('\n'), res = b.legres || {}, multi = legs.length > 1;
   const count = v => legs.filter(l => res[legKey(l)] === v).length;
-  return legs.map((l, i) => { const [n, o] = split(l), v = res[n];
-    return `<div class="pick"><span>${{ W: '✅ ', L: '❌ ', V: '⚪ ' }[v] || ''}${esc(n)}</span><span>${esc(o)}</span></div>${multi && own && b.status === 'Open' ? `<div>${[['W', 'Won'], ['L', 'Lost'], ['V', 'Void']].map(([k, t]) => `<button class="${v === k ? 'on' : ''}" data-mark="${k}" data-bet="${b.id}" data-i="${i}">${t}</button>`).join('')}</div>` : ''}`; }).join('') +
+  return legs.map((l, i) => { const [n, o] = split(l), v = res[n], label = ({ W: '✅ ', L: '❌ ', V: '⚪ ' }[v] || '') + esc(n);
+    return `<div class="pick"><span>${badge(label, b.sport)}${label}</span><span>${esc(o)}</span></div>${multi && own && b.status === 'Open' ? `<div>${[['W', 'Won'], ['L', 'Lost'], ['V', 'Void']].map(([k, t]) => `<button class="${v === k ? 'on' : ''}" data-mark="${k}" data-bet="${b.id}" data-i="${i}">${t}</button>`).join('')}</div>` : ''}`; }).join('') +
     (multi ? `<meter min="0" max="${legs.length - count('V') || 1}" value="${count('W')}"></meter><small>${count('W')} won · ${count('L')} lost · ${count('V')} void · ${legs.length - count('W') - count('L') - count('V')} live</small>` : '');
 }
 async function markLeg(id, i, k) {
@@ -835,14 +833,14 @@ async function tailBet(id) {
   await sb.from('tails').insert({ bet_id: b.id }); say(`Tailed for ${ustr(stake)}.`); load();
 }
 const winPts = o => o >= 2000 ? Math.min(150 + Math.floor((o - 2000) / 1000) * 25, 300) : o >= 1000 ? 100 : o >= 600 ? 75 : o >= 300 ? 50 : o >= 100 ? 20 : 15;
-points = list => {
+function points(list) {
   const perDay = {};
   return Math.round(list.reduce((a, b) => {
     const key = b.user_id + b.placed; perDay[key] = (perDay[key] || 0) + 1;
     const mult = { Parlay: 1.2, 'Same game parlay': 1.1 }[b.type] || 1;
     return a + (perDay[key] <= 5 ? 10 : 0) + (b.status === 'Won' ? winPts(b.odds) * mult : 0) + tails.filter(t => t.bet_id === b.id).length * 3;
   }, 0));
-};
+}
 function progress(mine) {
   const p = points(mine), lv = level(p), base = 100 * (lv - 1) ** 2, next = 100 * lv ** 2, won = mine.filter(b => b.status === 'Won');
   const badges = [['🎟️ First ticket', mine.length], ['✅ First win', won.length], ['🔟 Ten wins', won.length >= 10], ['🧩 Parlay hit', won.some(b => b.type !== 'Straight')], ['🚀 +600 hit', won.some(b => b.odds >= 600)], ['🌕 +2000 hit', won.some(b => b.odds >= 2000)]];
@@ -868,17 +866,6 @@ function calendar(mine) {
   <h2>Breakdown</h2>${pick('span', ['Daily', 'Weekly', 'Monthly', 'Yearly'], span)}${table(HEAD, Object.keys(g).sort().reverse().slice(0, 31).map(k => row(k, stats(g[k]))))}`;
 }
 $('#summary').insertAdjacentHTML('afterend', '<section id="cal"></section><div id="levels"></div>');
-const social4 = social;
-social = () => { social4(); const mine = bets.filter(b => b.user_id === me.id); $('#cal').innerHTML = calendar(mine); $('#levels').innerHTML = progress(mine); };
-const home4 = home;
-home = () => {
-  home4();
-  const mine = bets.filter(b => b.user_id === me.id), s = stats(mine.filter(inPeriod)), today = mine.filter(b => b.placed === day());
-  const live = bets.filter(b => b.user_id !== me.id && b.status === 'Open' && inCrew(b.user_id)).slice(0, 15);
-  $('#home .acts').insertAdjacentHTML('afterend', `<section><h2>Performance</h2><nav id="periods3">${PERIODS.map(p => `<button class="${p === period ? 'on' : ''}">${p}</button>`).join('')}</nav><div class="big ${cls(s.net)}">${money(s.net)}</div>${s.rec} · ROI ${s.roi}</section>
-  <section><h2>Live in your group</h2>${live.map(b => `<details class="feed"><summary>${who(b.user_id)} · ${esc(legKey(b.legs.split('\n')[0]))}${b.legs.includes('\n') ? ` +${b.legs.split('\n').length - 1}` : ''} · ${b.odds > 0 ? '+' : ''}${b.odds} · ${ustr(b.stake, b.user_id)}</summary>${card(b)}</details>`).join('') || '<p>No live wagers right now.</p>'}</section>
-  <h2>Today’s wagers</h2>${today.map(card).join('') || '<p>Nothing yet today.</p>'}`);
-};
 document.addEventListener('change', e => {
   if (e.target.id === 'metric2') { metric = e.target.value; render(); }
   if (e.target.id === 'span') { span = e.target.value; render(); }
@@ -889,6 +876,10 @@ document.addEventListener('click', e => {
   if (d.tailu) tailBet(+d.tailu);
   if (d.month) { const [y, m] = month.split('-').map(Number); month = new Date(y, m - 1 + +d.month, 15).toLocaleDateString('en-CA').slice(0, 7); render(); }
 });
+function drawCalendar() {
+  const mine = bets.filter(b => b.user_id === me.id);
+  $('#cal').innerHTML = calendar(mine); $('#levels').innerHTML = progress(mine);
+}
 function fieldGoal() {
   if ($('.egg')) return;
   const o = document.createElement('div'); o.className = 'egg';
@@ -928,28 +919,18 @@ function fieldGoal() {
   o.querySelector('button').onclick = () => o.remove();
   next(); draw();
 }
-document.addEventListener('pointerdown', e => { if (e.target.closest('[data-t="Home"]')) hold = setTimeout(fieldGoal, 900); });
+document.addEventListener('pointerdown', e => { if (e.target.closest('[data-nav="Home"]')) hold = setTimeout(fieldGoal, 900); });
 
 /* Upgrade 6: promos, fades, private goals, friend ratings */
 let ratings = [], gd = { start: 0, withdrawn: 0, list: [] }, hasGoals = false;
 const std = b => !b.bonus && !b.promo;
-const oldStats = stats; stats = l => ({ ...oldStats(l.filter(std)), open: l.filter(b => b.status === 'Open').length });
-const oldChart = chart; chart = l => oldChart(l.filter(std));
 const promoNet = b => (b.status === 'Open' ? 0 : profit(b) + +(b.promoval || 0));
-const oldSubmit6 = f.onsubmit;
-f.onsubmit = async e => {
-  e.preventDefault();
+function applyPromo() {
   f.boost.value ||= 0; f.promoval.value ||= 0;
   const pct = +f.boost.value, o = +f.odds.value, s = +f.stake.value;
   if (/^(Profit|Percentage)/.test(f.promo.value) && pct > 0 && (!f.payout.value || !payoutManuallyEdited) && Math.abs(o) >= 100 && s > 0) f.payout.value = (s * ((dec(o) - 1) * (1 + pct / 100) + (f.bonus.checked || f.promo.value === 'Bonus bet' ? 0 : 1))).toFixed(2);
   if (f.promo.value === 'Bonus bet') f.bonus.checked = true;
-  return oldSubmit6(e);
-};
-const oldCard6 = card;
-card = b => {
-  const r = ratings.filter(x => x.bet_id === b.id), mine = r.find(x => x.user_id === me.id)?.stars, own = b.user_id === me.id;
-  return oldCard6(b).replace(/<\/article>$/, `<div>${b.promo ? `<span class="chip">🎁 ${esc(b.promo)}${+b.boost ? ' ' + b.boost + '%' : ''}</span> ` : ''}${r.length ? `<small>Friends rate it ${(r.reduce((a, x) => a + x.stars, 0) / r.length).toFixed(1)}★ (${r.length})</small>` : ''}</div>${own ? '' : `<div>${[1, 2, 3, 4, 5].map(n => `<button aria-label="Rate ${n} stars" data-rate="${n}" data-bet="${b.id}">${n <= (mine || 0) ? '★' : '☆'}</button>`).join('')}${b.status === 'Open' ? `<button data-fade="${b.id}">⚔️ Take other side</button>` : ''}</div>`}</article>`);
-};
+}
 async function fade(id) {
   const b = bets.find(x => x.id == id);
   const pick = (prompt(`Your pick against: ${b.legs.split('\n').join(' + ')}`) || '').trim(); if (!pick) return;
@@ -969,9 +950,7 @@ async function saveGoals() {
   const { error } = hasGoals ? await q.update({ data: gd }).eq('user_id', me.id) : await q.insert({ data: gd });
   if (error) say(error.message); load();
 }
-const social6 = social;
-social = () => {
-  social6();
+function drawPromosVsGoals() {
   const promos = bets.filter(b => b.user_id === me.id && (b.promo || b.bonus) && inPeriod(b)), g = {};
   promos.forEach(b => (g[b.promo || 'Bonus bet'] ||= []).push(b));
   const sum = (l, fn) => l.reduce((a, b) => a + fn(b), 0);
@@ -984,14 +963,12 @@ social = () => {
   const rows = gd.list.map((x, i) => ({ ...x, i, now: goalValue(x.metric) })), hit = rows.filter(x => x.now >= x.target);
   $('#goalbox').innerHTML = `<section><h2>Bankroll</h2><div class="big">$${goalValue('Bankroll').toFixed(2)}</div>Withdrawn to savings: $${(+gd.withdrawn).toFixed(2)}</section>` + rows.map(x => `<section><b>${x.metric} goal: ${fmt(x.metric, x.target)}</b><meter min="0" max="${x.target}" value="${Math.max(x.now, 0)}"></meter>${fmt(x.metric, x.now)} now ${x.now >= x.target ? '🎉 Reached!' : ''} <button data-delgoal="${x.i}">Remove</button></section>`).join('');
   $('#alerts').innerHTML = hit.map(x => `<section>🎯 <b>${x.metric} goal of ${fmt(x.metric, x.target)} reached!</b>${x.withdraw ? '<br>💸 Reminder: consider withdrawing some of it, then log it under Goals.' : ''}</section>`).join('');
-};
-const oldLoad6 = load;
-load = async () => {
+}
+async function loadRatingsAndGoals() {
   const [r, g] = await Promise.all([sb.from('ratings').select('*'), sb.from('goals').select('*')]);
   if (r.error || g.error) say('Run update6.sql in Supabase.');
   ratings = r.data || []; const row6 = (g.data || []).find(x => x.user_id === me.id); hasGoals = !!row6; gd = row6?.data || { start: 0, withdrawn: 0, list: [] };
-  await oldLoad6();
-};
+}
 $('#addgoal').onclick = () => { const target = +$('#gtarget').value; if (!(target > 0)) return say('Enter a target above zero.'); gd.list.push({ metric: $('#gmetric').value, target, withdraw: $('#gwd').checked }); saveGoals(); };
 $('#setstart').onclick = () => { gd.start = +$('#gstart').value || 0; saveGoals(); };
 $('#logwd').onclick = () => { const v = +$('#gamt').value; if (!(v > 0)) return say('Enter the amount you withdrew.'); gd.withdrawn = +gd.withdrawn + v; $('#gamt').value = ''; saveGoals(); };
@@ -1005,7 +982,6 @@ document.addEventListener('click', async e => {
     if (error) say(error.message); load();
   }
 });
-TABS.push('Promos', 'Versus', 'Goals');
 
 /* Upgrade 7: Me/Group slider, tap chips, team helper, sport icons */
 let mode = 'me';
@@ -1022,41 +998,13 @@ for (const name of ['sport', 'status']) {
 }
 f.odds.insertAdjacentHTML('beforebegin', '<div class="chips"><button type="button" id="flip">± Flip odds sign</button></div>');
 f.stake.insertAdjacentHTML('beforebegin', `<div class="chips">${[.5, 1, 2, 5].map(u => `<button type="button" data-u="${u}">${u}u</button>`).join('')}</div>`);
-$('#legs').insertAdjacentHTML('afterend', '<div class="chips" id="helper"></div>');
-let leg;
 function sync() { for (const n of ['sport', 'status']) document.querySelectorAll(`#c-${n} button`).forEach(x => x.classList.toggle('on', x.dataset.v === f[n].value)); }
-f.addEventListener('focusin', e => { if (e.target.closest('#legs')) { const [a, o] = e.target.closest('.leg').children; o.inputMode = 'text'; if (e.target === a) { leg = a; helper(); } } });
-f.addEventListener('input', e => { if (e.target === leg) helper(); });
-const oldFill7 = fill; fill = d => { oldFill7(d); sync(); };
-const oldHome7 = home;
-home = () => {
-  view = mode === 'me' ? 'mine' : 'group';
-  oldHome7();
-  document.querySelector('#home [data-view]')?.parentElement.remove();
-  for (const h of document.querySelectorAll('#home h2')) {
-    const groupOnly = h.textContent === 'Live in your group', box = h.closest('section');
-    if (mode === 'me' ? groupOnly : h.textContent === 'Performance') box.remove();
-    if (mode === 'group' && h.textContent === 'Today’s wagers') { while (h.nextElementSibling?.matches('article, p')) { const n = h.nextElementSibling; const next = n.nextElementSibling; if (next?.matches('article, p')) n.remove(); else { n.remove(); break; } } h.textContent = 'Group bets'; }
-  }
-  if (mode === 'group') { $('#home .tiles')?.remove(); $('#home .tiles + section')?.remove(); }
-  $('#alerts').hidden = mode === 'group';
-};
-const oldRender7 = render;
-render = () => {
-  oldRender7();
-  $('#crew').hidden = mode === 'me';
-  sync();
-};
-const oldCard7 = card;
-card = b => oldCard7(b).replace('<div class="top"><span>', `<div class="top"><span><i class="sport">${ICON[b.sport] || '🎲'}</i>`);
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
-  if (d.mode) { mode = d.mode; render(); }
-  if (d.pickchip) { f[d.pickchip].value = d.v; f[d.pickchip].dispatchEvent(new Event('change', { bubbles: true })); helper(); }
+  if (d.pickchip) { f[d.pickchip].value = d.v; f[d.pickchip].dispatchEvent(new Event('change', { bubbles: true })); }
   if (d.u) { f.stake.value = (d.u * unitOf()).toFixed(2); f.stake.dispatchEvent(new Event('input', { bubbles: true })); }
   if (t.id === 'flip' && f.odds.value) { f.odds.value = -f.odds.value; f.odds.dispatchEvent(new Event('input', { bubbles: true })); }
-  if (d.fillleg) { leg.value = d.fillleg; leg.focus(); helper(); }
   setTimeout(sync);
 });
 sync();
@@ -1068,25 +1016,8 @@ const PROPS = { NFL: ['Anytime TD', 'First TD', 'passing yards', 'passing TDs', 
 const PL = {}, state = {};
 const getJson = async url => { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); };
 const norm = v => v.toLowerCase().replace(/[.'’]/g, '');
-helper = () => {
-  if (!leg?.isConnected) { $('#helper').innerHTML = ''; return; }
-  const sport = f.sport.value, q = norm(leg.value.trim()), teams = TEAMS[sport] || [], players = PL[sport] || [];
-  const chip = (label, v, market) => `<button type="button" data-fillleg="${esc(v)}" data-market="${market || ''}">${esc(label)}</button>`;
-  const starts = name => q === norm(name) || q.startsWith(norm(name) + ' ');
-  const player = players.find(p => starts(p[0])), team = !player && teams.find(starts);
-  let out = '';
-  if (player) out = PROPS[sport].flatMap(x => / TD$/.test(x) ? [chip(x, `${player[0]} ${x}`, x)] : ['over', 'under'].map(side => chip(`${side === 'over' ? 'O' : 'U'} ${x}`, `${player[0]} ${x} ${side} `, 'Player prop'))).join('');
-  else if (team) out = [['Moneyline', 'Moneyline'], ['Spread -', 'Spread / line'], ['Spread +', 'Spread / line'], ['Team total over ', 'Total (over/under)'], ['Team total under ', 'Total (over/under)']].map(([x, m]) => chip(x, `${team} ${x}`, m)).join('');
-  else if (q.length > 1) out = players.filter(p => norm(p[0]).includes(q)).slice(0, 8).map(p => chip(`${p[0]} · ${p[1]} ${p[2]}`, p[0])).join('') + teams.filter(t => norm(t).includes(q)).slice(0, 5).map(t => chip(t, t)).join('');
-  const note = { loading: 'Loading names…', failed: 'Name list unavailable. You can still type it.' }[state[sport]];
-  $('#helper').innerHTML = (note ? `<small>${note}</small>` : '') + out;
-};
 f.addEventListener('focusin', e => { if (e.target.closest('#legs')) loadSport(f.sport.value); });
-document.addEventListener('click', e => {
-  const d = e.target.closest('button')?.dataset; if (!d) return;
-  if (d.pickchip === 'sport') loadSport(f.sport.value);
-  if (d.market) f.market.value = d.market;
-});
+document.addEventListener('click', e => { if (e.target.closest('button')?.dataset.pickchip === 'sport') loadSport(f.sport.value); });
 
 /* Upgrade 9: team color badges, stat charts, streaks */
 const CLUBS = {
@@ -1096,20 +1027,6 @@ const CLUBS = {
 };
 const CLUB = {}, BY_ABBR = {};
 for (const [sport, str] of Object.entries(CLUBS)) str.split(' ').forEach((c, i) => { const club = [c.slice(0, -6), '#' + c.slice(-6)]; CLUB[sport + TEAMS[sport][i]] = club; BY_ABBR[sport + club[0]] = club; });
-function badge(text, sport) {
-  const known = Object.keys(CLUB).find(k => k.startsWith(sport) && text.includes(k.slice(sport.length)));
-  const team = known ? known.slice(sport.length) : TEAMS[sport]?.find(t => text.includes(t)), player = PL[sport]?.find(p => text.includes(p[0]));
-  let club = team ? CLUB[sport + team] : player && BY_ABBR[sport + player[1]];
-  if (!club && team) club = [team.split(' ').map(w => w[0]).join('').slice(0, 3), `hsl(${[...team].reduce((a, c) => a + c.charCodeAt(0), 0) % 360} 55% 32%)`];
-  return club ? `<i class="club" style="background:${club[1]}">${club[0]}</i>` : '';
-}
-const oldCard9 = card;
-card = b => oldCard9(b).replace(/<div class="pick"><span>([^<]*)/g, (m, text) => `<div class="pick"><span>${badge(text, b.sport)}${text}`);
-function streak(list) {
-  const done = list.filter(b => b.status === 'Won' || b.status === 'Lost').sort((a, b) => b.placed.localeCompare(a.placed) || b.id - a.id);
-  const n = done.findIndex(b => b.status !== done[0].status);
-  return done.length ? { n: n < 0 ? done.length : n, won: done[0].status === 'Won' } : null;
-}
 function viz(all) {
   const list = all.filter(inPeriod), s = stats(list), [w, l, p] = s.rec.split('-').map(Number), total = w + l + p || 1;
   const bars = key => {
@@ -1123,100 +1040,33 @@ function viz(all) {
   <section><h2>Last 14 days</h2><div class="cols">${days.map(([d, v]) => `<div title="${d}: ${(v / unitOf()).toFixed(2)}u"><i style="height:${v ? Math.max(8, 100 * Math.abs(v) / top) : 3}%;${v ? heat(v, top) : 'background:var(--line)'}"></i><small>${+d.slice(8)}</small></div>`).join('')}</div></section>
   <section><h2>Units by sport</h2>${bars('sport')}</section><section><h2>Units by sportsbook</h2>${bars('book')}</section>`;
 }
+function drawViz() { $('#viz').innerHTML = viz(bets.filter(b => b.user_id === me.id)); }
 const uniqKeys = (list, key) => [...new Set(list.map(b => b[key]))];
 $('#cal').insertAdjacentHTML('beforebegin', '<div id="viz"></div>');
-const social9 = social;
-social = () => { social9(); $('#viz').innerHTML = viz(bets.filter(b => b.user_id === me.id)); };
-const oldHome9 = home;
-home = () => {
-  oldHome9();
-  const tiles = $('#home .tiles'); if (tiles) $('#home .acts').after(tiles);
-  const s = mode === 'me' && streak(bets.filter(b => b.user_id === me.id));
-  if (s) $('#home').insertAdjacentHTML('afterbegin', `<div class="streak ${s.won ? 'hot' : 'cold'}">${s.won ? '🔥' : '🧊'} ${s.n} ${s.won ? (s.n > 1 ? 'wins' : 'win') : (s.n > 1 ? 'losses' : 'loss')} in a row</div>`);
-};
 
-/* Upgrade 10: names come from this site's own rosters.json */
+/* Names come from this site's own rosters.json */
 let rosterFile;
-loadSport = async sport => {
+async function loadSport(sport) {
   if (!FEEDS[sport] || state[sport] === 'loading' || state[sport] === 'ok') return;
-  state[sport] = 'loading'; helper();
+  state[sport] = 'loading';
   try {
     rosterFile ||= await getJson('/rosters.json');
     TEAMS[sport] = rosterFile[sport].teams; PL[sport] = rosterFile[sport].players; state[sport] = 'ok';
   } catch { rosterFile = null; state[sport] = 'failed'; }
-  helper();
-};
+}
 
-/* Upgrade 11: structured pick builder */
 FEEDS.NHL = 'hockey/nhl';
-$('#legs').insertAdjacentHTML('beforebegin', `<details id="builder"><summary>🎯 Build a trackable pick</summary><div class="grid"><select id="pg" aria-label="Game"></select><select id="ps" aria-label="Team or player"></select><select id="pt" aria-label="Bet type"></select><select id="pd" aria-label="Over or under"><option>Over</option><option>Under</option></select><input id="pl" type="number" step="0.5" placeholder="Line" aria-label="Line"><button type="button" class="go" id="padd">Add pick</button></div><small id="pnote"></small></details><textarea name="picks" hidden></textarea>`);
-const opt = (value, label) => `<option value="${esc(value)}">${esc(label)}</option>`;
-const sportData = () => rosterFile?.[f.sport.value];
-const game = () => sportData()?.games?.find(g => g[0] === $('#pg').value);
-function showGames() {
-  const games = (sportData()?.games || []).filter(g => new Date(g[1]) > Date.now() - 5 * 36e5).sort((a, b) => a[1].localeCompare(b[1]));
-  $('#pg').innerHTML = opt('', 'Choose a game') + games.map(g => opt(g[0], `${g[2]} at ${g[3]} · ${new Date(g[1]).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`)).join('');
-  $('#pnote').textContent = games.length ? '' : 'No upcoming games saved for this sport. Run “Update rosters” in GitHub, or type the pick below.';
-  showSubjects();
-}
-function showSubjects() {
-  const g = game();
-  $('#ps').innerHTML = g ? opt('game', 'Game total') + opt('away', g[2]) + opt('home', g[3]) + (sportData().players || []).filter(p => p[1] === g[4] || p[1] === g[5]).sort((a, b) => a[0].localeCompare(b[0])).map(p => opt('p:' + p[0], `${p[0]} · ${p[1]} ${p[2]}`)).join('') : opt('', 'Team or player');
-  showTypes();
-}
-function showTypes() {
-  const v = $('#ps').value;
-  const types = !v ? [] : v === 'game' ? ['Total'] : v.startsWith('p:') ? PROPS[f.sport.value] || [] : ['Moneyline', 'Spread', 'Team total'];
-  $('#pt').innerHTML = types.map(t => opt(t, t)).join(''); showLine();
-}
-function showLine() {
-  const t = $('#pt').value, noLine = !t || t === 'Moneyline' || / TD$/.test(t);
-  $('#pl').hidden = noLine; $('#pd').hidden = noLine || t === 'Spread';
-}
-async function openBuilder() {
-  const sport = f.sport.value;
-  if (!FEEDS[sport]) { $('#pnote').textContent = 'The builder covers NFL, NBA, NHL and college. Type other picks below.'; rosterFile && showGames(); return; }
-  await loadSport(sport); showGames();
-}
-function addPick() {
-  const g = game(), v = $('#ps').value, t = $('#pt').value, line = $('#pl').value;
-  if (!g || !t) return say('Choose a game, a team or player and a bet type.');
-  if (!$('#pl').hidden && line === '') return say('Enter the line.');
-  const player = v.startsWith('p:') ? sportData().players.find(p => p[0] === v.slice(2)) : null;
-  const who2 = player ? player[0] : v === 'away' ? g[2] : v === 'home' ? g[3] : `${g[2]} at ${g[3]}`;
-  const side = $('#pd').hidden ? '' : $('#pd').value.toLowerCase();
-  const text = t === 'Spread' ? `${who2} ${+line > 0 ? '+' : ''}${line}` : side ? `${who2} ${t === 'Total' ? '' : t.toLowerCase() === 'team total' ? 'team total ' : t + ' '}${side} ${line}` : `${who2} ${t}`;
-  let box = [...$('#legs').children].find(el => !el.hidden && !el.value);
-  if (!box) { if (!parlay()) f.elements.type.value = 'Parlay'; addLeg(); box = $('#legs').lastElementChild; }
-  box.value = text; showLegs();
-  const picks = JSON.parse(f.picks.value || '[]');
-  picks.push({ text, sport: f.sport.value, game: g[0], start: g[1], subject: who2, playerId: player?.[3] || null, team: player ? player[1] : v === 'away' ? g[4] : v === 'home' ? g[5] : null, type: t, side, line: line === '' ? null : +line });
-  f.picks.value = JSON.stringify(picks);
-  f.market.value = player ? (/ TD$/.test(t) ? t : 'Player prop') : t === 'Moneyline' ? 'Moneyline' : t === 'Spread' ? 'Spread / line' : 'Total (over/under)';
-  $('#pl').value = ''; say('Pick added. Enter your odds and stake.');
-}
-$('#builder').addEventListener('toggle', () => { if ($('#builder').open) openBuilder(); });
-$('#pg').onchange = showSubjects; $('#ps').onchange = showTypes; $('#pt').onchange = showLine; $('#padd').onclick = addPick;
-document.addEventListener('click', e => { if (e.target.closest('[data-pickchip="sport"]') && $('#builder').open) openBuilder(); });
-const oldSubmit11 = f.onsubmit;
-f.onsubmit = e => {
-  const legs = [...$('#legs').children].filter(el => !el.hidden).map(el => split(el.value)[0]);
-  let picks = []; try { picks = JSON.parse(f.picks.value || '[]'); } catch {}
-  const keep = [...new Map(picks.filter(p => legs.includes(p.text)).map(p => [p.text, p])).values()];
-  f.picks.value = keep.length ? JSON.stringify(keep) : '';
-  return oldSubmit11(e);
-};
 
 /* Upgrade 12: odds in the pick builder, original artwork, avatars, visual pick builder */
 const hue = s => [...String(s)].reduce((a, c) => a + c.charCodeAt(0) * 7, 0) % 360;
 const color = (abbr, sport) => BY_ABBR[sport + abbr]?.[1] || `hsl(${hue(abbr)} 60% 36%)`;
 const jersey = (abbr, sport, c = color(abbr, sport)) => `<svg class="jersey" viewBox="0 0 48 44" aria-hidden="true"><path d="M15 3 3 11l5 11 5-3v22h22V19l5 3 5-11-12-8c-2 7-16 7-18 0z" fill="${c}" stroke="#fff" stroke-width="2"/><text x="24" y="31" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">${esc(abbr)}</text></svg>`;
-badge = (text, sport) => {
+function badge(text, sport) {
   const known = Object.keys(CLUB).find(k => k.startsWith(sport) && text.includes(k.slice(sport.length)));
   const player = PL[sport]?.find(p => text.includes(p[0]));
   const abbr = known ? CLUB[known][0] : player?.[1];
   return abbr ? jersey(abbr, sport) : '';
-};
+}
 function art(sport) {
   const svg = (bg, shapes) => `<svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="320" height="120" fill="${bg}"/><g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2">${shapes}</g></svg>`;
   const x = n => Array.from({ length: n }, (_, i) => `M${(i + 1) * 320 / (n + 1)} 0V120`).join('');
@@ -1231,18 +1081,6 @@ const ava = id => {
   const p = people.find(x => x.id === id), name = p?.name || '?';
   return /^data:image\/jpeg;base64,[\w+/=]+$/.test(p?.avatar || '') ? `<img class="ava" src="${p.avatar}" alt="">` : `<i class="ava" style="background:hsl(${hue(name)} 65% 45%)">${esc(name.slice(0, 2).toUpperCase())}</i>`;
 };
-const oldCard12 = card;
-card = b => oldCard12(b).replace(/<i class="sport">.*?<\/i>/, ava(b.user_id)).replace(/(<article class="bet[^>]*>)/, `$1<div class="art">${art(b.sport)}<span>${ICON[b.sport] || '🎲'} ${esc(b.sport)}</span></div>`);
-
-/* Home banner and avatar upload */
-const oldHome12 = home;
-home = () => {
-  oldHome12();
-  const mine = bets.filter(b => b.user_id === me.id), count = {};
-  mine.forEach(b => count[b.sport] = (count[b.sport] || 0) + 1);
-  const fav = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || 'NFL', open = mine.filter(b => b.status === 'Open').length;
-  $('#home').insertAdjacentHTML('afterbegin', `<div class="hero">${art(fav)}<label title="Change your photo">${ava(me.id)}<input type="file" id="avafile" accept="image/*" hidden><small>📷</small></label><div><b>${mode === 'me' ? `Let’s go, ${who(me.id)}` : 'The group locker room'}</b><span>${open} live ticket${open === 1 ? '' : 's'}</span></div><em>${ICON[fav] || '🎲'}</em></div>`);
-};
 document.addEventListener('change', async e => {
   if (e.target.id !== 'avafile' || !e.target.files[0]) return;
   try {
@@ -1253,58 +1091,6 @@ document.addEventListener('change', async e => {
   } catch { say('Use a JPG or PNG photo.'); }
 });
 
-/* Visual pick builder with odds */
-$('#padd').insertAdjacentHTML('beforebegin', '<div class="oddsrow"><button type="button" id="pflip">±</button><input id="po" inputmode="numeric" placeholder="Odds for this pick (-110)" aria-label="Pick odds"></div><div class="chips">' + [-120, -110, 100, 150, 250].map(o => `<button type="button" data-po="${o}">${o > 0 ? '+' : ''}${o}</button>`).join('') + '</div>');
-$('#pg').insertAdjacentHTML('beforebegin', '<div id="vg" class="games"></div><input id="psearch" type="search" placeholder="Search players" aria-label="Search players" hidden><div id="vs" class="subjects"></div><div id="vt" class="chips"></div><div id="vd" class="chips"></div>');
-for (const id of ['pg', 'ps', 'pt', 'pd']) $('#' + id).classList.add('gone');
-function paint() {
-  const sport = f.sport.value, list = sportData()?.games || [], g = game();
-  $('#vg').innerHTML = [...$('#pg').options].slice(1).map(o => { const x = list.find(y => y[0] === o.value); return `<button type="button" class="${$('#pg').value === o.value ? 'on' : ''}" data-set12="pg" data-v="${o.value}"><span>${jersey(x[4], sport)}<i>@</i>${jersey(x[5], sport)}</span><b>${esc(x[4])} · ${esc(x[5])}</b><small>${new Date(x[1]).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</small></button>`; }).join('');
-  const q = $('#psearch').value.toLowerCase(), options = g ? [...$('#ps').options] : [];
-  $('#psearch').hidden = options.length < 4;
-  $('#vs').innerHTML = options.filter(o => !o.value.startsWith('p:') || o.text.toLowerCase().includes(q)).slice(0, 30).map(o => {
-    const p = o.value.startsWith('p:') && sportData().players.find(x => x[0] === o.value.slice(2));
-    const icon = o.value === 'game' ? '<i>🎯</i>' : jersey(p ? p[1] : o.value === 'away' ? g[4] : g[5], sport);
-    return `<button type="button" class="${$('#ps').value === o.value ? 'on' : ''}" data-set12="ps" data-v="${esc(o.value)}">${icon}<span>${esc(p ? p[0] : o.text)}<small>${p ? esc(p[2]) + (p[4] ? ' · ★ starter' : '') : ''}</small></span></button>`;
-  }).join('') + (g && options.length > 18 && !q ? '<small>Search to find more players.</small>' : '');
-  const chipRow = id => [...$('#' + id).options].map(o => `<button type="button" class="${$('#' + id).value === o.value ? 'on' : ''}" data-set12="${id}" data-v="${esc(o.value)}">${esc(o.text)}</button>`).join('');
-  $('#vt').innerHTML = chipRow('pt'); $('#vd').innerHTML = $('#pd').hidden ? '' : chipRow('pd');
-}
-const oldLine = showLine; showLine = () => { oldLine(); paint(); }; $('#pt').onchange = showLine;
-$('#psearch').oninput = paint;
-const oldAdd = addPick;
-$('#padd').onclick = () => {
-  const raw = $('#po').value.trim(), o = +raw;
-  if (raw && !(Math.abs(o) >= 100)) return say('Odds are +100 or higher, or -100 or lower.');
-  const before = (JSON.parse(f.picks.value || '[]')).length;
-  oldAdd();
-  const picks = JSON.parse(f.picks.value || '[]');
-  if (picks.length === before || !raw) return;
-  const last = picks.at(-1), box = legEls().find(el => el.value === last.text);
-  last.odds = o; f.picks.value = JSON.stringify(picks);
-  box.value = `${last.text} @ ${o > 0 ? '+' : ''}${o}`;
-  const all = legEls().filter(el => el.value).map(el => +split(el.value)[1]);
-  if (all.length === 1) f.odds.value = o;
-  else if (f.elements.type.value === 'Parlay' && all.every(Boolean)) f.odds.value = amer(all.reduce((a, x) => a * dec(x), 1));
-  else say('Added. For this parlay, check the total odds yourself.');
-  payoutManuallyEdited = false; f.odds.dispatchEvent(new Event('input', { bubbles: true })); $('#po').value = '';
-  f.stake.scrollIntoView({ behavior: 'smooth', block: 'center' });
-};
-document.addEventListener('click', e => {
-  const d = e.target.closest('button')?.dataset; if (!d) return;
-  if (d.set12) { const s = $('#' + d.set12); s.value = d.v; if (s.onchange) s.onchange(); else paint(); if (d.set12 === 'pd') paint(); }
-  if (d.po) $('#po').value = d.po;
-  if (e.target.id === 'pflip' && $('#po').value) $('#po').value = -$('#po').value;
-});
-
-document.querySelector('#bf .seg').after($('#builder'));
-
-/* Floating add button, toasts, win confetti */
-document.body.insertAdjacentHTML('beforeend', '<button id="fab" aria-label="Add a bet" hidden>＋</button>');
-$('#fab').onclick = () => { tab = 'Add bet'; render(); scrollTo({ top: 0, behavior: 'smooth' }); };
-const oldRender12 = render;
-render = () => { oldRender12(); $('#fab').hidden = !me || tab === 'Add bet'; };
-$('#out').addEventListener('click', () => $('#fab').hidden = true);
 let toast; new MutationObserver(() => { clearTimeout(toast); toast = setTimeout(() => say(''), 6000); }).observe($('#msg'), { childList: true });
 let wins;
 function confetti() {
@@ -1312,39 +1098,15 @@ function confetti() {
   box.innerHTML = Array.from({ length: 50 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:hsl(${i * 47} 90% 55%);animation-delay:${Math.random() * .6}s"></i>`).join('');
   document.body.append(box); setTimeout(() => box.remove(), 3000);
 }
-const oldLoad12 = load;
-load = async () => {
-  await oldLoad12();
-  if (!me) return;
-  const now = bets.filter(b => b.user_id === me.id && b.status === 'Won').map(b => b.id);
-  if (wins && now.some(id => !wins.has(id))) confetti();
-  wins = new Set(now);
-};
 
-/* Upgrade 13: tidy bet form, odds formats, starters first, whiteboard up front */
-const UNIT = [['QB', 'RB', 'FB', 'WR', 'TE'], ['PK', 'K'], ['DE', 'DT', 'NT', 'DL', 'EDGE', 'LB', 'ILB', 'OLB', 'MLB', 'CB', 'S', 'FS', 'SS', 'DB']];
-function playerKey(name) {
-  const p = sportData()?.players.find(x => x[0] === name);
-  if (!p) return [0];
-  if (f.sport.value !== 'NFL') return [p[4] ? 0 : 1, 0, 0];
-  const unit = UNIT.findIndex(u => u.includes(p[2]));
-  return [p[4] ? 0 : 1, unit < 0 ? 3 : unit, unit < 0 ? 0 : UNIT[unit].indexOf(p[2])];
-}
-const oldPaint = paint;
-paint = () => {
-  const list = [...$('#ps').options], players = list.filter(o => o.value.startsWith('p:')), chosen = $('#ps').value;
-  players.map(o => [o, [...playerKey(o.value.slice(2)), o.value]]).sort((a, b) => { for (let i = 0; i < 4; i++) { if (a[1][i] < b[1][i]) return -1; if (a[1][i] > b[1][i]) return 1; } return 0; }).forEach(([o]) => $('#ps').append(o));
-  $('#ps').value = chosen; oldPaint();
-  if (chosen.startsWith('p:')) f.market.value = / TD$/.test($('#pt').value) ? $('#pt').value : 'Player prop';
-};
+/* Odds formats, bet form grouping */
+const DEFENDERS = ['DE', 'DT', 'NT', 'DL', 'EDGE', 'LB', 'ILB', 'OLB', 'MLB', 'CB', 'S', 'FS', 'SS', 'DB'];
 function toAmerican(raw) {
   const t = String(raw).trim().toLowerCase();
   if (/^\d+\/\d+$/.test(t)) { const [a, b] = t.split('/').map(Number); return a && b ? amer(1 + a / b) : null; }
   if (/^(\d*\.\d+x?|\d+x)$/.test(t)) { const d = parseFloat(t); return d > 1 ? amer(d) : null; }
   const o = Number(t); return Math.abs(o) >= 100 ? Math.round(o) : null;
 }
-const oldCard13 = card;
-card = b => oldCard13(b).replace(/Odds<b>([+-]?\d+)<\/b>/, (m, o) => `${m}<small>${dec(+o).toFixed(2)} dec · ${Math.round(100 / dec(+o))}%</small>`);
 
 /* Form grouped into cards */
 const group = (title, nodes, more) => {
@@ -1357,23 +1119,14 @@ const oddsChips = f.odds.previousElementSibling, stakeChips = f.stake.previousEl
 f.market.options[0] && (f.market.ariaLabel = 'Type of bet');
 const convert = document.createElement('input'); convert.placeholder = 'Decimal 2.50, fraction 5/2, or 3x'; convert.setAttribute('aria-label', 'Convert other odds');
 convert.oninput = () => { const o = toAmerican(convert.value); if (o === null) return; f.odds.value = o; payoutManuallyEdited = false; f.odds.dispatchEvent(new Event('input', { bubbles: true })); };
-$('#po').placeholder = 'Odds: -110, 2.5, 5/2, 3x'; $('#po').inputMode = 'text';
-$('#po').onchange = () => { const o = toAmerican($('#po').value); if (o !== null) $('#po').value = o; };
-const top13 = f.querySelector('.seg'), save = f.querySelector('button.go:not(#padd):not([type=button])');
+const top13 = f.querySelector('.seg');
 top13.after(
-  group('🎯 Your pick', [$('#builder'), $('#legs'), $('#helper'), $('#addleg'), $('#rr')]),
+  group('🎯 Your pick', [$('#legs'), $('#addleg')]),
   group('🏟️ Game and book', [$('#c-sport'), f.sport, field('Sportsbook', f.book), field('Date', f.placed), field('Type of bet', f.market)]),
   group('💵 Odds and stake', [field('Odds (American)', f.odds), field('Other odds format', convert), oddsChips, stakeChips, field('Stake $', f.stake), field('Total payout $', f.payout), $('#calc')]),
   group('⚙️ More: result, promo, notes', [$('#c-status'), f.status, f.promo, f.boost, f.promoval, f.bonus.parentElement, field('Category', f.category), field('Subcategory', f.subcategory), $('#saved-select')?.parentElement, f.querySelector('[aria-label="Confidence"]'), f.notes, f.post.parentElement], true));
-const oldFill13 = fill; fill = d => { oldFill13(d); if (d.status && d.status !== 'Open' || d.notes || d.promo) f.querySelector('details.card13').open = true; };
 
-/* Whiteboard front and center */
-const oldHome13 = home;
-home = () => {
-  oldHome13();
-  const notes = posts.filter(p => p.board === 'group').slice(0, 4);
-  $('#home .hero').insertAdjacentHTML('afterend', `<div class="wb home-wb"><h2>📝 Group whiteboard</h2>${notes.map((p, i) => `<p style="color:${['#1b2a8a', '#c0182b', '#0a7a3d', '#111'][i % 4]}">• ${lines(p.body)} <small>${who(p.user_id)}</small></p>`).join('') || '<p>Blank board. Drop the first take!</p>'}<div class="write"><input id="qnote" maxlength="500" placeholder="Write on the board" aria-label="Write on the group board"><button id="qpost">✏️ Post</button></div><button data-go="Whiteboard">Open all boards →</button></div>`);
-};
+/* Quick post from Home */
 document.addEventListener('click', async e => {
   if (e.target.closest('#qpost')) {
     const body = $('#qnote').value.trim(); if (!body) return;
@@ -1391,19 +1144,7 @@ const NFL_PROPS = {
   D: ['tackles + assists', 'sacks', 'interceptions', 'Anytime TD']
 };
 PROPS.NBA = ['points', 'rebounds', 'assists', '3-pointers made', 'points + rebounds + assists', 'points + rebounds', 'points + assists', 'rebounds + assists', 'steals', 'blocks', 'double-double'];
-const propsFor = p => f.sport.value !== 'NFL' ? PROPS[f.sport.value] || [] : NFL_PROPS[{ FB: 'RB', TE: 'WR', PK: 'K' }[p?.[2]] || p?.[2]] || (UNIT[2].includes(p?.[2]) ? NFL_PROPS.D : PROPS.NFL);
-const oldTypes = showTypes;
-showTypes = () => {
-  const v = $('#ps').value;
-  if (!v.startsWith('p:')) return oldTypes();
-  $('#pt').innerHTML = propsFor(sportData().players.find(p => p[0] === v.slice(2))).map(t => opt(t, t)).join(''); showLine();
-};
-$('#ps').onchange = showTypes;
-const oldLine14 = showLine;
-showLine = () => { oldLine14(); if ($('#pt').value === 'double-double') { $('#pl').hidden = $('#pd').hidden = true; paint(); } };
-$('#pt').onchange = showLine;
-const oldReset14 = reset; reset = () => { oldReset14(); if ($('#builder').open) openBuilder(); }; $('#clear').onclick = reset;
-
+const propsFor = p => f.sport.value !== 'NFL' ? PROPS[f.sport.value] || [] : NFL_PROPS[{ FB: 'RB', TE: 'WR', PK: 'K' }[p?.[2]] || p?.[2]] || (DEFENDERS.includes(p?.[2]) ? NFL_PROPS.D : PROPS.NFL);
 let editNote = null;
 const INK = ['#1b2a8a', '#c0182b', '#0a7a3d', '#111111', '#7b2ccf'];
 function note(p) {
@@ -1411,38 +1152,24 @@ function note(p) {
   if (editNote === p.id && own) return `<div class="note" data-note="${p.id}"><textarea rows="3" maxlength="2000" aria-label="Edit note">${esc(p.body)}</textarea><div class="inks">${INK.map(c => `<button data-ink="${c}" class="${c === ink ? 'on' : ''}" style="background:${c}" aria-label="Marker color"></button>`).join('')}</div><button data-notesave="${p.id}">💾 Save</button><button data-notecancel="1">Cancel</button></div>`;
   return `<div class="note" style="color:${ink}"><p>${lines(p.body)}</p><footer>${ava(p.user_id)}${who(p.user_id)} · ${new Date(p.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}${p.edited ? ' · edited' : ''}${own ? `<button data-noteedit="${p.id}">✏️ Edit</button><button data-unpost="${p.id}">🧽 Erase</button>` : ''}</footer></div>`;
 }
-const oldSocial14 = social;
-social = () => {
-  oldSocial14();
+function drawBoards() {
   const boards = [['group', '📣 Whole group'], ...crews.map(c => [String(c.id), '🤝 ' + c.name])];
   const all = [...boards.map(([k, n]) => [n, posts.filter(p => p.board === k)]), ...people.filter(p => inCrew(p.id)).map(p => [p.name + '’s board', posts.filter(x => !x.board && x.user_id === p.id)])];
   $('#posts').innerHTML = all.map(([n, l]) => `<div class="wb"><h2>${esc(n)} <small>${l.length} note${l.length === 1 ? '' : 's'}</small></h2><div class="notes">${l.map(note).join('') || '<p>Blank for now…</p>'}</div><button data-shareboard="1">📤 Share board</button></div>`).join('');
   side();
-};
+}
 const standings = () => people.filter(p => inCrew(p.id)).map(p => ({ p, s: stats(bets.filter(b => b.user_id === p.id && inPeriod(b))) })).map(r => ({ ...r, u: r.s.net / (+r.p.unit || 10) })).sort((a, b) => b.u - a.u);
 function podium() {
   const rows = standings();
   return `<div class="podium-card"><h2>🏆 Leaderboard <small>${period}</small></h2><div class="podium">${[1, 0, 2].map(i => rows[i] ? `<div class="p${i + 1}">${ava(rows[i].p.id)}<b>${esc(rows[i].p.name)}</b><span>${rows[i].u > 0 ? '+' : ''}${rows[i].u.toFixed(2)}u</span><i>${['🥇', '🥈', '🥉'][i]}<small>${rows[i].s.rec}</small></i></div>` : '<div></div>').join('')}</div>${rows.slice(3, 8).map((r, i) => `<p>${i + 4}. ${esc(r.p.name)} <b>${r.u.toFixed(2)}u</b></p>`).join('')}<button data-go="Leaderboard">Full rankings →</button></div>`;
 }
-document.body.insertAdjacentHTML('beforeend', '<button id="sidetab" hidden>👥 Feed</button>');
 $('#app').insertAdjacentHTML('beforeend', '<aside id="side" aria-label="Group leaderboard and feed"></aside>');
 function side() {
   const open = new Set([...document.querySelectorAll('#side details.feed[open]')].map(d => d.dataset.id));
   const feed = bets.filter(b => b.user_id !== me.id && inCrew(b.user_id)).sort((a, b) => b.id - a.id).slice(0, 12);
   $('#side').innerHTML = `<button id="sideclose">✕ Close</button>${podium()}<div class="feed-card"><h2><span class="dot"></span> Group feed</h2>${feed.map(b => `<details class="feed" data-id="${b.id}" ${open.has(String(b.id)) ? 'open' : ''}><summary>${ava(b.user_id)}<span><b>${who(b.user_id)}</b> ${esc(split(b.legs.split('\n')[0])[0])}${b.legs.includes('\n') ? ` +${b.legs.split('\n').length - 1}` : ''}<small>${b.odds > 0 ? '+' : ''}${b.odds} · ${ustr(b.stake, b.user_id)} · ${esc(b.status)}</small></span></summary>${card(b)}</details>`).join('') || '<p>No friends’ bets yet. Share your group code from the Leaderboard.</p>'}</div>`;
 }
-const oldHome14 = home;
-home = () => {
-  oldHome14();
-  const notes = posts.filter(p => p.board === 'group').slice(0, 4), wb = $('#home .home-wb');
-  wb.querySelectorAll(':scope > p').forEach(p => p.remove());
-  wb.querySelector('h2').insertAdjacentHTML('afterend', `<div class="notes">${notes.map(note).join('') || '<p>Blank board. Drop the first take!</p>'}</div>`);
-  $('#home .hero').insertAdjacentHTML('afterend', `<div class="home-podium">${podium()}</div>`);
-};
-const oldRender14 = render;
-render = () => { oldRender14(); $('#sidetab').hidden = !me; };
-$('#sidetab').onclick = () => $('#side').classList.add('show');
-$('#out').addEventListener('click', () => { $('#sidetab').hidden = true; $('#side').classList.remove('show'); });
+$('#out').addEventListener('click', () => $('#side').classList.remove('show'));
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
@@ -1524,7 +1251,7 @@ function addToSlip(p) {
   if (all.length && all.every(Boolean) && f.elements.type.value !== 'Same game parlay') { f.odds.value = all.length === 1 ? all[0] : amer(all.reduce((a, o) => a * dec(o), 1)); payoutManuallyEdited = false; f.odds.dispatchEvent(new Event('input', { bubbles: true })); }
   preview(); say('Pick added.');
 }
-$('#builder').insertAdjacentHTML('beforebegin', '<div id="mainpick"></div>');
+$('#legs').insertAdjacentHTML('beforebegin', '<div id="mainpick"></div><textarea name="picks" hidden></textarea>');
 picker($('#mainpick'), { sport: () => f.sport.value, types: typesFor, add: addToSlip, hint: 'Search a player or team, or type any pick', button: 'Add pick', typed: true });
 
 $('#mainpick').before($('#c-sport'));
@@ -1536,7 +1263,7 @@ function tdSlip() { const l = tdLegs(); $('#tdslip').innerHTML = l.length ? `${l
 picker($('#tdpick'), { sport: () => 'NFL', types: () => TD_TYPES, playersOnly: true, hint: 'Search an NFL player', button: 'Add to TD slip', add: p => { f.sport.value = 'NFL'; addToSlip(p); tdSlip(); } });
 
 /* Round robin: several sizes, live preview, one graded ticket */
-$('#rr').insertAdjacentHTML('afterend', '<div id="rrbox"><b>Round robin</b><small>Pick one or more sizes. Every leg needs odds.</small><div class="chips" id="rrsizes"></div><p id="rrprev"></p></div>');
+$('#addleg').insertAdjacentHTML('afterend', '<div id="rrbox"><b>Round robin</b><small>Pick one or more sizes. Every leg needs odds.</small><div class="chips" id="rrsizes"></div><p id="rrprev"></p></div>');
 let sizes = new Set();
 const rrLegs = () => legEls().map(el => el.value).filter(Boolean);
 const rrList = () => [...sizes].sort().flatMap(k => combos(rrLegs(), k));
@@ -1550,10 +1277,7 @@ function preview() {
   $('#rrprev').innerHTML = !list.length ? '' : !priced ? 'Add odds to every leg to see returns.' : `<b>${list.length} parlays × $${stake.toFixed(2)} = $${(list.length * stake).toFixed(2)} total risk</b><br>Returns $${list.reduce((a, c) => a + ret(c, stake, f.bonus.checked), 0).toFixed(2)} if every leg hits. Stake is per parlay.`;
 }
 f.addEventListener('input', preview); f.addEventListener('change', preview);
-const oldSubmit15 = f.onsubmit;
-f.onsubmit = async e => {
-  if (!sizes.size || f.elements.type.value !== 'Parlay') return oldSubmit15(e);
-  e.preventDefault();
+async function saveRoundRobin() {
   const list = rrList(), stake = +f.stake.value, bonus = f.bonus.checked;
   if (!rrLegs().every(l => +split(l)[1]) || !(stake > 0) || !f.book.value) return say('A round robin needs a book, a stake and odds on every leg.');
   if (!confirm(`Save round robin: ${list.length} parlays, $${(list.length * stake).toFixed(2)} total?`)) return;
@@ -1562,11 +1286,9 @@ f.onsubmit = async e => {
   const { error } = await sb.from('bets').insert(list.map(c => ({ ...b, subcategory: label, bonus, stars, ladder: id, type: 'Parlay', status: 'Open', stake, odds: amer(c.reduce((a, l) => a * dec(+split(l)[1]), 1)), payout: +ret(c, stake, bonus).toFixed(2), legs: c.join('\n') })));
   if (error) return say(error.message);
   sizes.clear(); reset(); tab = 'Home'; say('Round robin saved.'); load();
-};
+}
 const rrGroup = id => bets.filter(b => b.ladder === id).sort((a, b) => a.id - b.id);
-const oldCard15 = card;
-card = b => {
-  if (!b.ladder?.startsWith('rr-')) return oldCard15(b);
+function rrTicket(b) {
   const g = rrGroup(b.ladder), rep = g.find(x => x.status === 'Open') || g[0];
   if (rep.id !== b.id) return '';
   const own = b.user_id === me.id, legs = [...new Set(g.flatMap(x => x.legs.split('\n')))], res = Object.assign({}, ...g.map(x => x.legres || {}));
@@ -1575,7 +1297,7 @@ card = b => {
   ${legs.map(l => { const [n, o] = split(l), v = res[n]; return `<div class="pick"><span>${{ W: '✅ ', L: '❌ ', V: '⚪ ' }[v] || ''}${esc(n)}</span><span>${esc(o)}</span></div>${own ? `<div>${[['W', 'Won'], ['L', 'Lost'], ['V', 'Void']].map(([k, t]) => `<button class="${v === k ? 'on' : ''}" data-rrmark="${k}" data-group="${b.ladder}" data-leg15="${esc(n)}">${t}</button>`).join('')}</div>` : ''}`; }).join('')}
   <div class="money"><span>Total risk<b>$${stake.toFixed(2)}</b></span><span>Returned<b>$${back.toFixed(2)}</b></span><span>Max now<b>$${(back + live.reduce((a, x) => a + +x.payout, 0)).toFixed(2)}</b></span></div>
   <details><summary>See all ${g.length} parlays</summary>${g.map(x => `<p><b>${esc(x.status)}</b> · ${signed(x.odds)} · $${x.payout}<br><small>${x.legs.split('\n').map(l => esc(split(l)[0])).join(' + ')}</small></p>`).join('')}</details></article>`;
-};
+}
 async function gradeRR(group, leg, mark) {
   for (const b of rrGroup(group).filter(x => x.legs.split('\n').some(l => split(l)[0] === leg))) {
     const res = { ...b.legres }; if (res[leg] === mark) delete res[leg]; else res[leg] = mark;
@@ -1588,7 +1310,6 @@ async function gradeRR(group, leg, mark) {
 }
 
 /* Ladders: player search, N+ rungs, settle from the final stat */
-$('#lf').closest('section').hidden = true;
 $('#ladders').insertAdjacentHTML('beforebegin', `<section><h2>Build a ladder</h2><div class="grid"><select id="lsport" aria-label="Sport"><option>NFL</option><option>NBA</option></select><select id="lbook" aria-label="Sportsbook">${f.book.innerHTML}</select></div><div id="lpick"></div><div id="lrungs"></div></section>`);
 let lad = null;
 function drawRungs() {
@@ -1630,30 +1351,14 @@ async function settleLadder(id, value) {
 
 /* Calendar day details */
 let dayPick = null;
-const oldSocial15 = social;
-social = () => {
-  oldSocial15(); ladderCards(); tdSlip();
+function drawDayBox() {
   $('#daybox')?.remove();
-  if (dayPick) {
-    const list = bets.filter(b => b.user_id === me.id && b.placed === dayPick), s = stats(list);
-    $('#cal .cal').insertAdjacentHTML('afterend', `<div id="daybox"><h3>${new Date(dayPick + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</h3><p>${list.length} bet${list.length === 1 ? '' : 's'} · ${s.rec} · <span class="${cls(s.net)}">${money(s.net)}</span></p>${list.map(card).join('') || '<p>Nothing placed this day.</p>'}<button data-closeday="1">Close day</button></div>`);
-    document.querySelector(`[data-day="${dayPick}"]`)?.classList.add('sel');
-  }
-};
+  if (!dayPick) return;
+  const list = bets.filter(b => b.user_id === me.id && b.placed === dayPick), s = stats(list);
+  $('#cal .cal').insertAdjacentHTML('afterend', `<div id="daybox"><h3>${new Date(dayPick + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</h3><p>${list.length} bet${list.length === 1 ? '' : 's'} · ${s.rec} · <span class="${cls(s.net)}">${money(s.net)}</span></p>${list.map(card).join('') || '<p>Nothing placed this day.</p>'}<button data-closeday="1">Close day</button></div>`);
+  document.querySelector(`[data-day="${dayPick}"]`)?.classList.add('sel');
+}
 
-/* Clear section headings on Home */
-const oldHome15 = home;
-home = () => {
-  oldHome15();
-  const head = (sel, text) => $('#home ' + sel)?.insertAdjacentHTML('beforebegin', `<h4 class="zone">${text}</h4>`);
-  head('.tiles', 'Your numbers'); head('.home-wb', 'Whiteboard'); head('.home-podium', 'Standings');
-  for (const h of document.querySelectorAll('#home > h2')) { h.className = 'zone'; }
-  const rankBox = [...document.querySelectorAll('#home > section')].find(x => x.textContent.includes(' points'));
-  if (rankBox && mode === 'me') {
-    rankBox.insertAdjacentHTML('afterend', '<h4 class="zone">Earlier and still open</h4>');
-    for (let n = rankBox.nextElementSibling.nextElementSibling, next; n; n = next) { next = n.nextElementSibling; if (n.matches('article') && n.textContent.includes(day())) n.remove(); }
-  }
-};
 document.addEventListener('click', e => {
   const day15 = e.target.closest('[data-day]'); if (day15) { dayPick = day15.dataset.day; render(); $('#daybox')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
   const t = e.target.closest('button'); if (!t) return;
@@ -1669,6 +1374,7 @@ document.addEventListener('click', e => {
   if (d.dnp && confirm('Mark every rung as a push?')) settleLadder(d.dnp, null);
 });
 $('#clear').addEventListener('click', () => { sizes.clear(); preview(); });
+reset();
 preview();
 
 /* Upgrade 16: research wheel and pick slip */
@@ -1680,13 +1386,7 @@ const R = { sport: 'NFL', date: '', game: '', cat: '', span: 10, side: 'over', l
 let research = null, researchError = '', views = {};
 const localDay = d => new Date(d).toLocaleDateString('en-CA');
 $('#app').insertAdjacentHTML('afterbegin', '<div data-tab="Research" hidden><div id="research"></div></div>');
-$('#nav').after(document.querySelector('[data-tab="Research"]'));
-TABS.push('Research');
-async function openResearch() {
-  await loadSport(R.sport);
-  if (!research) try { research = await getJson('/research.json'); researchError = ''; } catch { researchError = 'No research data yet. In GitHub, run the “Update research” workflow.'; }
-  drawResearch();
-}
+$('#subnav').after(document.querySelector('[data-tab="Research"]'));
 function values(log, keys) {
   if (!keys.some(k => k in log[2])) return null;
   return keys.reduce((a, k) => a + (log[2][k] || 0), 0);
@@ -1697,40 +1397,6 @@ function estimate(v) {
   const s = [...v].sort((a, b) => a - b), m = (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2;
   return Math.floor((avg + m) / 2) + .5;
 }
-function drawResearch() {
-  const box = $('#research'), games = (rosterFile?.[R.sport]?.games || []).slice().sort((a, b) => a[1].localeCompare(b[1]));
-  const dates = [...new Set(games.map(g => localDay(g[1])))].filter(d => d >= day());
-  if (!dates.includes(R.date)) R.date = dates[0] || '';
-  const todays = games.filter(g => localDay(g[1]) === R.date);
-  if (!todays.some(g => g[0] === R.game)) R.game = todays[0]?.[0] || '';
-  const cats = CATS[R.sport];
-  if (!cats.some(c => c[0] === R.cat)) R.cat = cats[0][0];
-  const game = todays.find(g => g[0] === R.game), [, keys, pos] = cats.find(c => c[0] === R.cat), td = R.cat === 'Anytime TD';
-  views = {};
-  const cards = !game ? [] : rosterFile[R.sport].players.filter(p => (p[1] === game[4] || p[1] === game[5]) && (!pos || pos.split(' ').includes(p[2]))).map(p => {
-    const all = (research?.[R.sport]?.[p[3]] || []).filter(l => new Date(l[0]) < new Date(game[1]) && values(l, keys) !== null), logs = all.slice(0, R.span);
-    return { p, logs, v: logs.map(l => values(l, keys)), est: all.length ? estimate(all.map(l => values(l, keys))) : 0 };
-  }).filter(c => c.v.length).sort((a, b) => (b.p[4] || 0) - (a.p[4] || 0) || b.v.reduce((x, y) => x + y, 0) / b.v.length - a.v.reduce((x, y) => x + y, 0) / a.v.length);
-  const chips = (attr, list, on) => `<div class="rchips">${list.map(([v, label]) => `<button data-r="${attr}" data-v="${esc(v)}" class="${String(v) === String(on) ? 'on' : ''}">${label}</button>`).join('')}</div>`;
-  const wheel = cards.map(({ p, logs, v, est }) => {
-    const id = p[3] + R.cat, sorted = [...v].sort((a, b) => a - b), line = td ? .5 : R.lines[id] ?? est;
-    const hits = v.filter(x => R.side === 'over' || td ? x > line : x < line).length, pct = Math.round(100 * hits / v.length), avg = v.reduce((a, b) => a + b, 0) / v.length, top = Math.max(line, ...v, 1);
-    views[id] = { p, game, line, note: `L${v.length}: ${hits}/${v.length}, avg ${avg.toFixed(1)} (vs ${p[1] === game[4] ? game[5] : game[4]} ${new Date(game[1]).toLocaleDateString([], { month: 'short', day: 'numeric' })})` };
-    return `<article class="pcard" data-id="${id}"><header style="background:linear-gradient(135deg,${color(p[1], R.sport)},#10131c)">${jersey(p[1], R.sport)}<div><b>${esc(p[0])}</b><small>${esc(p[2])}${p[4] ? ' · ★ starter' : ''} · ${p[1] === game[4] ? '@ ' + esc(game[5]) : 'vs ' + esc(game[4])}</small></div><span class="ring ${pct >= 60 ? 'hot' : pct <= 40 ? 'cold' : ''}">${pct}%</span></header>
-    <div class="stats"><span>Average<b>${avg.toFixed(1)}</b></span><span>High<b>${sorted.at(-1)}</b></span><span>Low<b>${sorted[0]}</b></span><span>Hit<b>${hits}/${v.length}</b></span></div>
-    <div class="bars"><u style="bottom:${18 + 100 * line / top}px"></u>${v.map((x, i) => `<div><em>${x}</em><i class="${R.side === 'over' || td ? (x > line ? 'y' : 'n') : (x < line ? 'y' : 'n')}" style="height:${Math.max(3, 100 * x / top)}px"></i><small>${esc(logs[i][1])}</small></div>`).reverse().join('')}</div>
-    ${td ? '<p class="linebar">To score a touchdown</p>' : `<div class="linebar"><button data-step="-1" aria-label="Lower line">−</button><span>${R.side} <b>${line}</b><small style="display:block;font-size:11px;opacity:.6;text-align:center">${R.lines[id] === undefined ? 'estimated line' : 'your line'}</small></span><button data-step="1" aria-label="Raise line">＋</button></div>`}
-    <div class="acts16"><button data-act="bet">Add to bet</button><button data-act="slip" class="neon">＋ SGP</button><button data-act="board">📝 Board</button></div></article>`;
-  }).join('');
-  const scroll = $('.wheel')?.scrollLeft || 0;
-  box.innerHTML = `<div class="rpanel"><h2>🔬 Research</h2>${chips('sport', [['NFL', '🏈 NFL'], ['NBA', '🏀 NBA']], R.sport)}${chips('date', dates.map(d => [d, new Date(d + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' })]), R.date)}${chips('game', todays.map(g => [g[0], `${esc(g[4])} @ ${esc(g[5])}<small>${new Date(g[1]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small>`]), R.game)}${chips('cat', cats.map(c => [c[0], c[0]]), R.cat)}${chips('span', [[5, 'Last 5'], [10, 'Last 10']], R.span)}${td ? '' : chips('side', [['over', 'Over'], ['under', 'Under']], R.side)}
-  ${researchError ? `<p>${researchError}</p>` : !game ? '<p>No upcoming games saved. Run “Update rosters” in GitHub.</p>' : !cards.length ? '<p>No game logs for this category in this game.</p>' : `<div class="wheel">${wheel}</div><div class="arrows"><button data-spin="-1" aria-label="Previous player">‹</button><small>${cards.length} players · swipe</small><button data-spin="1" aria-label="Next player">›</button></div>`}</div>`;
-  const w = $('.wheel'); if (w) { w.scrollLeft = scroll; w.onscroll = focusCard; focusCard(); }
-}
-function focusCard() {
-  const w = $('.wheel'), mid = w.getBoundingClientRect().left + w.clientWidth / 2;
-  for (const c of w.children) { const r = c.getBoundingClientRect(); c.classList.toggle('mid', Math.abs(r.left + r.width / 2 - mid) < r.width / 2 + 6); }
-}
 const pickOf = id => {
   const { p, game, line, note } = views[id], td = R.cat === 'Anytime TD';
   return { id: `${game[0]}-${id}-${R.side}-${line}`, note: '', stats: note, on: true, odds: '', pick: { text: td ? `${p[0]} Anytime TD` : `${p[0]} ${R.cat} ${R.side} ${line}`, sport: R.sport, game: game[0], start: game[1], subject: p[0], playerId: p[3], team: p[1], isPlayer: true, type: R.cat, side: td ? '' : R.side, line: td ? null : line, odds: null } };
@@ -1738,15 +1404,48 @@ const pickOf = id => {
 /* Slip kept on this device */
 const slipKey = () => 'slip16-' + me.id;
 const getSlip = () => { try { return JSON.parse(localStorage.getItem(slipKey())) || []; } catch { return []; } };
-const putSlip = s => { try { localStorage.setItem(slipKey(), JSON.stringify(s)); } catch { say('This browser can’t save the slip.'); } };
-document.body.insertAdjacentHTML('beforeend', '<button id="sliptab" hidden></button><aside id="slip16" aria-label="Pick slip"></aside>');
-function drawSlip() {
-  if (!me) { $('#sliptab').hidden = true; return $('#slip16').classList.remove('show'); }
-  const s = getSlip(), on = s.filter(x => x.on), same = new Set(on.map(x => x.pick.game)).size === 1;
-  $('#sliptab').hidden = false; $('#sliptab').textContent = `🧾 Picks ${s.length}`;
-  $('#slip16').innerHTML = `<div class="shead"><h2>Your picks</h2><button data-slip="close">✕</button></div>${s.map((x, i) => `<div class="sitem"><label><input type="checkbox" data-sel="${i}" ${x.on ? 'checked' : ''}><b>${esc(x.pick.text)}</b></label><small>${esc(x.stats)}</small><textarea rows="2" data-note16="${i}" placeholder="Your notes" aria-label="Notes">${esc(x.note)}</textarea><div><input data-odds="${i}" value="${esc(x.odds)}" placeholder="Odds (opt.)" aria-label="Odds"><button data-slip="remove" data-i="${i}">Remove</button></div></div>`).join('') || '<p>Tap ＋ SGP on a research card to collect picks.</p>'}
-  ${on.length ? `<button class="neon big16" data-slip="build">Build ${on.length === 1 ? 'straight bet' : same ? 'same game parlay' : 'parlay'} (${on.length}) →</button><button data-slip="post">📝 Post to whiteboard</button>` : ''}`;
+const putSlip = s => { try { localStorage.setItem(slipKey(), JSON.stringify(s)); } catch { say('This browser can’t save the slip.'); } clearTimeout(syncTimer); syncTimer = setTimeout(syncNotes, 700); };
+/* Notes follow your account. Each sync compares this device, the database and what both held last time,
+   so an add, edit or removal on either side carries over and nothing is overwritten blind. */
+let syncTimer, syncing = null, syncAgain = false;
+const stable = v => v && typeof v === 'object' ? Array.isArray(v) ? '[' + v.map(stable).join() + ']' : '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join() + '}' : JSON.stringify(v ?? null);
+function syncNotes() {
+  if (syncing) { syncAgain = true; return syncing; }
+  syncing = runSync().catch(() => {}).finally(() => { syncing = null; if (syncAgain) { syncAgain = false; syncNotes(); } });
+  return syncing;
 }
+async function runSync() {
+  if (!me) return;
+  const uid = me.id, baseKey = 'slip-sync-' + uid;
+  const { data, error } = await sb.from('saved').select('*').order('id');
+  if (error || me?.id !== uid) return;   // no table yet: notes stay on this device
+  const remote = new Map(), extra = [];
+  for (const r of data) if (r.data?.kind === 'note' && r.data.item?.id) remote.has(r.data.item.id) ? extra.push(r.id) : remote.set(r.data.item.id, r);
+  let base = {}; try { base = JSON.parse(localStorage.getItem(baseKey)) || {}; } catch {}
+  // Read this device and write the merged list in one step, so typing during a sync isn't lost
+  const local = getSlip(), merged = [], add = [], change = [], remove = [...extra], seen = new Set();
+  for (const item of local) {
+    if (!item?.id || seen.has(item.id)) continue;
+    seen.add(item.id);
+    const r = remote.get(item.id), edited = base[item.id] !== stable(item);
+    if (r) {
+      const keep = edited ? item : r.data.item;
+      merged.push(keep); if (stable(keep) !== stable(r.data.item)) change.push([r.id, keep]);
+    } else if (!(item.id in base) || edited) { merged.push(item); add.push(item); }
+  }
+  for (const [id, r] of remote) if (!seen.has(id)) id in base ? remove.push(r.id) : merged.push(r.data.item);
+  const moved = stable(merged) !== stable(local);
+  if (moved) try { localStorage.setItem(slipKey(), JSON.stringify(merged)); } catch { return; }
+  let ok = true;
+  const check = res => { if (res.error) ok = false; };
+  if (add.length) check(await sb.from('saved').insert(add.map(item => ({ data: { kind: 'note', item } }))));
+  for (const [id, item] of change) check(await sb.from('saved').update({ data: { kind: 'note', item } }).eq('id', id));
+  for (const id of remove) check(await sb.from('saved').delete().eq('id', id));
+  if (ok) try { localStorage.setItem(baseKey, JSON.stringify(Object.fromEntries(merged.map(x => [x.id, stable(x)])))); } catch {}
+  // Show what arrived from another device, without pulling the screen out from under your typing
+  if (moved && me?.id === uid && !document.activeElement?.matches('input, textarea, select')) { render(); if (tab === 'Research') drawResearch(); }
+}
+document.addEventListener('visibilitychange', () => { if (me) syncNotes(); });
 function toForm(items) {
   reset(); f.sport.value = items[0].pick.sport;
   f.elements.type.value = items.length === 1 ? 'Straight' : new Set(items.map(x => x.pick.game)).size === 1 ? 'Same game parlay' : 'Parlay';
@@ -1762,36 +1461,12 @@ async function toBoard(items) {
   }
   say('Posted to the group whiteboard.'); load();
 }
-const oldRender16 = render;
-let lastTab = '';
-render = () => { oldRender16(); drawSlip(); if (tab === 'Research' && lastTab !== tab) openResearch(); lastTab = tab; };
-$('#out').addEventListener('click', () => { $('#sliptab').hidden = true; $('#slip16').classList.remove('show'); });
-$('#sliptab').onclick = () => { drawSlip(); $('#slip16').classList.add('show'); };
-$('#slip16').addEventListener('input', e => {
-  const s = getSlip(), d = e.target.dataset, i = d.sel ?? d.note16 ?? d.odds; if (i === undefined) return;
-  if (d.sel !== undefined) s[i].on = e.target.checked; else if (d.note16 !== undefined) s[i].note = e.target.value; else s[i].odds = e.target.value;
-  putSlip(s); if (d.sel !== undefined) drawSlip();
-});
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
-  const d = t.dataset, id = t.closest('.pcard, .prow')?.dataset.id;
+  const d = t.dataset, id = t.closest('.prow')?.dataset.id;
   if (d.r) { R[d.r] = d.r === 'span' ? +d.v : d.v; if (d.r === 'sport') await openResearch(); else drawResearch(); }
   if (d.step) { R.lines[id] = Math.max(.5, views[id].line + +d.step); drawResearch(); }
-  if (d.spin) { const w = $('.wheel'); w.scrollBy({ left: +d.spin * (w.firstElementChild.offsetWidth + 14), behavior: 'smooth' }); }
-  if (d.act === 'bet') { const x = pickOf(id); if (editing || !legEls().some(el => el.value)) { toForm([x]); } else { f.sport.value = x.pick.sport; addToSlip(x.pick); tab = 'Add bet'; render(); } }
-  if (d.act === 'slip') { const x = pickOf(id), s = getSlip(); if (!s.some(y => y.id === x.id)) { s.push(x); putSlip(s); } drawSlip(); say('Added to your picks.'); }
-  if (d.act === 'board') toBoard([pickOf(id)]);
-  if (d.slip === 'close') $('#slip16').classList.remove('show');
-  if (d.slip === 'remove') { const s = getSlip(); s.splice(+d.i, 1); putSlip(s); drawSlip(); }
-  if (d.slip === 'build') { $('#slip16').classList.remove('show'); toForm(getSlip().filter(x => x.on)); }
-  if (d.slip === 'post') toBoard(getSlip().filter(x => x.on));
 });
-const oldCard16 = card;
-card = b => {
-  let when = '';
-  try { const starts = [...new Set(JSON.parse(b.picks).map(p => p.start).filter(Boolean).map(s => new Date(s).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })))]; when = starts.length ? `<span class="chip">📅 Game ${starts.join(', ')}</span>` : ''; } catch {}
-  return oldCard16(b).replace('<div class="perf"></div>', `${when}<div class="perf"></div>`);
-};
 
 /* Upgrade 17: matchup rankings by position */
 const MCOLS = {
@@ -1829,33 +1504,13 @@ function drawMatchups() {
   <details><summary>All teams ranked</summary>${rank.map((x, i) => `<button data-mteam="${esc(x.team)}" class="${x.team === M.team ? 'on' : ''}">${i + 1}. ${esc(x.team)} <b>${x.avg.toFixed(1)}</b></button>`).join('')}</details></section>`;
 }
 const CATPOS = { 'passing yards': 'QB', 'passing TDs': 'QB', completions: 'QB', 'pass attempts': 'QB', 'interceptions thrown': 'QB' };
-function matchupTags() {
-  const g = upcoming(), keys = CATS[R.sport].find(c => c[0] === R.cat)?.[1];
-  if (!g || !matchups || !keys) return;
-  const rows = playedBefore();
-  for (const el of document.querySelectorAll('.pcard')) {
-    const v = views[el.dataset.id]; if (!v) continue;
-    const raw = { FB: 'RB', PK: 'K', PG: 'G', SG: 'G', SF: 'F', PF: 'F' }[v.p[2]] || v.p[2];
-    if (!MCOLS[R.sport][raw] || keys.length > 1) continue;
-    const key = keys[0] === 'totalRebounds' ? 'rebounds' : keys[0], opp = v.p[1] === g[4] ? g[5] : g[4], rank = ranks(rows, raw, key), at = rank.findIndex(x => x.team === opp);
-    if (at >= 0 && rank[0].avg > 0) el.querySelector('.stats').insertAdjacentHTML('beforebegin', `<p class="mtag ${at < rank.length / 3 ? 'soft' : at >= rank.length * 2 / 3 ? 'tough' : ''}">${esc(opp)}: ${ordinal(at + 1)} most to ${raw}s (${rank[at].avg.toFixed(1)}/game)</p>`);
-  }
-}
-const oldDraw17 = drawResearch;
-drawResearch = () => {
-  oldDraw17();
-  if (CATPOS[R.cat] && M.cat !== R.cat) M.pos = CATPOS[R.cat];
-  if (M.game !== R.game || M.sport !== R.sport) M.team = '';
-  Object.assign(M, { game: R.game, sport: R.sport, cat: R.cat });
-  matchupTags(); drawMatchups(); focusCard17();
-};
-const focusCard17 = () => $('.wheel') && focusCard();
-const oldOpen17 = openResearch;
-openResearch = async () => {
+async function openResearch() {
   if (!matchups) try { matchups = await getJson('/matchups.json'); } catch {}
   matchupsAsked = true;
-  await oldOpen17();
-};
+  await loadSport(R.sport);
+  if (!research) try { research = await getJson('/research.json'); researchError = ''; } catch { researchError = 'No research data yet. In GitHub, run the “Update research” workflow.'; }
+  drawResearch();
+}
 $('#matchups').addEventListener('change', e => { const k = e.target.dataset.m; if (k) { M[k] = e.target.value; drawMatchups(); } });
 $('#matchups').addEventListener('click', e => { const t = e.target.closest('[data-mteam]'); if (t) { M.team = t.dataset.mteam; drawMatchups(); } });
 
@@ -1867,20 +1522,6 @@ Object.assign(MCOLS.NFL, { QB: [['passingYards', 'Pass yds'], ['completions', 'C
 const LINE_STATS = p => R.sport === 'NBA' ? [['points', 'Points'], ['totalRebounds', 'Rebounds'], ['assists', 'Assists'], ['threePointFieldGoalsMade', '3PM'], ['steals', 'Steals'], ['blocks', 'Blocks'], ['minutes', 'Minutes']]
   : p === 'QB' ? MCOLS.NFL.QB : ['RB', 'FB', 'WR', 'TE'].includes(p) ? MCOLS.NFL[p === 'FB' ? 'RB' : p] : MCOLS.NFL.K;
 const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
-function extras18() {
-  const g = upcoming(), keys = CATS[R.sport].find(c => c[0] === R.cat)?.[1];
-  if (!g || !keys) return;
-  for (const el of document.querySelectorAll('.pcard')) {
-    const v = views[el.dataset.id]; if (!v) continue;
-    const logs = (research?.[R.sport]?.[v.p[3]] || []).filter(l => new Date(l[0]) < new Date(g[1])), vals = logs.map(l => values(l, keys)).filter(x => x !== null);
-    const opp = v.p[1] === g[4] ? g[5] : g[4], hurt = research?.[R.sport + '_injuries']?.[v.p[0]];
-    const rest = logs.length ? Math.round((new Date(g[1]) - new Date(logs[0][0])) / 864e5) : null, last3 = mean(vals.slice(0, 3)), all = mean(vals), vs = logs.filter(l => l[1] === opp).map(l => values(l, keys));
-    const over = x => R.side === 'under' && R.cat !== 'Anytime TD' ? x < v.line : x > v.line, miss = vals.findIndex(x => !over(x)), streak = miss < 0 ? vals.length : miss;
-    const facts = [hurt ? `🚑 ${esc(hurt)}` : '', `${last3 > all * 1.1 ? '📈 Trending up' : last3 < all * .9 ? '📉 Trending down' : '➖ Steady'}: L3 ${last3.toFixed(1)}`, rest !== null ? `😴 ${rest > 30 ? '30+' : rest} days since last game` : '', vs.length ? `🆚 ${esc(opp)} this season: ${vs.join(', ')}` : '', streak > 1 ? `🔥 ${streak} straight hits` : ''].filter(Boolean);
-    const rows = LINE_STATS(v.p[2]).filter(([k]) => logs.some(l => k in l[2])).map(([k, label]) => { const a = logs.map(l => l[2][k] || 0); return `<tr><td>${label}<td>${mean(a.slice(0, 5)).toFixed(1)}<td>${mean(a.slice(0, 10)).toFixed(1)}<td>${mean(a).toFixed(1)}`; }).join('');
-    el.querySelector('.acts16').insertAdjacentHTML('beforebegin', `<div class="facts">${facts.map(x => `<span>${x}</span>`).join('')}</div><table class="avgs"><tr><th>Averages<th>L5<th>L10<th>All ${logs.length}</tr>${rows}</table>`);
-  }
-}
 /* Weather: Open-Meteo forecast at the home stadium, around kickoff */
 const SPOTS = Object.fromEntries('ARI,33.528,-112.263,1 ATL,33.755,-84.401,1 BAL,39.278,-76.623 BUF,42.774,-78.787 CAR,35.226,-80.853 CHI,41.862,-87.617 CIN,39.095,-84.516 CLE,41.506,-81.699 DAL,32.747,-97.093,1 DEN,39.744,-105.02 DET,42.34,-83.046,1 GB,44.501,-88.062 HOU,29.685,-95.411,1 IND,39.76,-86.164,1 JAX,30.324,-81.638 KC,39.049,-94.484 LV,36.091,-115.184,1 LAC,33.953,-118.339,1 LAR,33.953,-118.339,1 MIA,25.958,-80.239 MIN,44.974,-93.258,1 NE,42.091,-71.264 NO,29.951,-90.081,1 NYG,40.814,-74.074 NYJ,40.814,-74.074 PHI,39.901,-75.168 PIT,40.447,-80.016 SF,37.403,-121.97 SEA,47.595,-122.332 TB,27.976,-82.503 TEN,36.166,-86.771 WSH,38.908,-76.864'.split(' ').map(x => { const [k, ...v] = x.split(','); return [k, v.map(Number)]; }));
 const wx = {};
@@ -1901,41 +1542,26 @@ async function weather() {
     $('#wx').innerHTML = `<div class="wxhead ${level[0]}">${sky(h.weather_code[start])} <b>${esc(g[5])} gametime</b> · ${level[1]}</div><div class="wxrow">${hours.map((i, n) => `<div><small>${n ? '+' + n + 'h' : 'Kickoff'}</small><span>${sky(h.weather_code[i])}</span><b>${Math.round(h.temperature_2m[i])}°</b><small>💧 ${h.precipitation_probability[i] ?? 0}%</small><i style="transform:rotate(${h.wind_direction_10m[i] + 180}deg)">↑</i><small>${Math.round(h.wind_speed_10m[i])} mph<br>gust ${Math.round(h.wind_gusts_10m[i])}</small></div>`).join('')}</div><small><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a></small>`;
   } catch { delete wx[g[5]]; if ($('#wx')) $('#wx').innerHTML = '<div class="wxhead">Weather couldn’t be loaded.</div>'; }
 }
-const oldDraw18 = drawResearch;
-drawResearch = () => {
-  oldDraw18();
-  const chips = document.querySelector('#research [data-r="game"]')?.parentElement;
-  chips?.insertAdjacentHTML('afterend', '<div id="wx"></div>');
-  extras18(); weather(); focusCard17();
-};
 
 /* App shell: tab bar, Home, Group feed, account, loading screen, undo */
-const VERSION = 'v20';
-const NAV = [['Home', '🏠', ['Home']], ['Research', '🔬', ['Research']], ['Add', '＋', ['Add bet', 'The TD Bar', 'Ladders']], ['Group', '👥', ['Feed', 'Leaderboard', 'Whiteboard', 'Versus']], ['Me', '👤', ['My stats', 'Promos', 'Goals', 'Account']]];
-const LABEL = { 'Add bet': 'Bet slip', 'The TD Bar': 'TD Bar', 'My stats': 'Stats' }, TITLE = { Home: 'Slip Ledger', Add: 'Add a bet' }, lastSub = {}, openRows = new Set();
+const VERSION = 'v23';
+const NAV = [['Home', '🏠', ['Home']], ['Bets', '🎟️', ['Bets', 'Saved']], ['Add', '＋', ['Add bet', 'Add note', 'The TD Bar', 'Ladders']], ['Research', '🔬', ['Research', 'Matchups']], ['Group', '👥', ['Feed', 'Leaderboard', 'Whiteboard', 'Versus']], ['Me', '👤', ['My stats', 'Promos', 'Goals', 'Account']]];
+const LABEL = { 'Add bet': '✅ Place bet', 'Add note': '♥ Note', 'The TD Bar': 'TD Bar', 'My stats': 'Stats', Bets: '🎟️ Placed', Saved: '♥ Notes', Research: 'Players', Matchups: '🛡️ Matchups' }, TITLE = { Home: 'Slip Ledger', Add: 'Add' }, lastSub = {}, openRows = new Set();
 const sectionOf = t => NAV.find(n => n[2].includes(t)) || NAV[0];
-$('#nav').insertAdjacentHTML('beforebegin', '<div id="subnav"></div>');
 document.body.insertAdjacentHTML('beforeend', '<nav id="tabbar" aria-label="Main" hidden></nav><div id="undo" hidden><span></span><button id="undobtn">Undo</button></div>');
 $('#app').insertAdjacentHTML('beforeend', '<div data-tab="Feed" hidden><div id="feed5"></div></div><div data-tab="Account" hidden><section><h2>Account</h2><div id="acct" class="stack"><button id="changepw">Change password</button></div></section><section><h2>Health check</h2><p>Reads your live database and data files. It changes nothing.</p><button class="go" id="runcheck">Run check</button><div id="checkout"></div></section><p class="ver">Slip Ledger ' + VERSION + '</p></div>');
-const CHECKS = [['profiles', 'unit,roi_goal', 'update2.sql'], ['profiles', 'avatar', 'update8.sql'], ['bets', 'market,notes,stars,ladder', 'update.sql'], ['bets', 'category,subcategory', 'update4.sql'], ['bets', 'legres', 'update5.sql'], ['bets', 'promo,boost,promoval,vs', 'update6.sql'], ['bets', 'picks', 'update7.sql'], ['posts', 'board', 'update4.sql'], ['posts', 'color,edited', 'update9.sql'], ['tails', 'bet_id', 'update2.sql'], ['crews', 'id', 'update2.sql'], ['reactions', 'bet_id', 'update4.sql'], ['comments', 'id', 'update4.sql'], ['ratings', 'bet_id', 'update6.sql'], ['goals', 'user_id', 'update6.sql']];
+const CHECKS = [['profiles', 'unit,roi_goal', 'update2.sql'], ['profiles', 'avatar', 'update8.sql'], ['bets', 'market,notes,stars,ladder', 'update.sql'], ['bets', 'category,subcategory', 'update4.sql'], ['bets', 'legres', 'update5.sql'], ['bets', 'promo,boost,promoval,vs', 'update6.sql'], ['bets', 'picks', 'update7.sql'], ['posts', 'board', 'update4.sql'], ['posts', 'color,edited', 'update9.sql'], ['tails', 'bet_id', 'update2.sql'], ['crews', 'id', 'update2.sql'], ['saved', 'data', 'update3.sql'], ['reactions', 'bet_id', 'update4.sql'], ['comments', 'id', 'update4.sql'], ['ratings', 'bet_id', 'update6.sql'], ['goals', 'user_id', 'update6.sql']];
 async function healthCheck() {
   const out = $('#checkout'); out.innerHTML = '<p>Checking…</p>';
   const report = (await Promise.all(CHECKS.map(async ([t, cols, file]) => { const { error } = await sb.from(t).select(cols).limit(1); return error ? `❌ Database: ${t} (${cols}). Run ${file}. ${error.message}` : null; }))).filter(Boolean);
   if (!report.length) report.push('✅ Database: all tables and columns found');
   const count = (label, n) => report.push(`${n ? '✅' : '❌'} ${label}: ${n}`);
-  const files = { 'rosters.json': d => ['NFL', 'NBA'].forEach(s => { count(s + ' players', d[s]?.players?.length || 0); count(s + ' upcoming games', d[s]?.games?.filter(g => new Date(g[1]) > Date.now()).length || 0); }), 'research.json': d => ['NFL', 'NBA'].forEach(s => count(s + ' players with game logs', Object.keys(d[s] || {}).length)), 'matchups.json': d => ['NFL', 'NBA'].forEach(s => count(s + ' matchup rows', d[s]?.length || 0)) };
+  const files = { 'rosters.json': d => ['NFL', 'NBA'].forEach(s => { count(s + ' players', d[s]?.players?.length || 0); count(s + ' upcoming games', d[s]?.games?.filter(g => new Date(g[1]) > Date.now()).length || 0); }), 'research.json': d => ['NFL', 'NBA'].forEach(s => count(s + ' players with game logs', Object.keys(d[s] || {}).length)), 'matchups.json': d => ['NFL', 'NBA'].forEach(s => count(s + ' matchup rows', d[s]?.length || 0)), 'results.json': d => count('Finished games ready for auto-grading', Object.keys(d).length) };
   for (const [file, read] of Object.entries(files)) try { read(await getJson('/' + file + '?t=' + Date.now())); } catch { report.push(`❌ ${file} didn’t load. Run its workflow in GitHub.`); }
   out.innerHTML = report.map(x => `<p>${esc(x)}</p>`).join('');
 }
-/* Compact bet rows: tap to open the full ticket */
-function betRow(b, prefix) {
-  const full = card(b); if (!full) return '';
-  const legs = b.legs.split('\n'), rr = b.ladder?.startsWith('rr-'), id = prefix + b.id, open = b.status === 'Open';
-  const title = rr ? b.subcategory : split(legs[0])[0] + (legs.length > 1 ? ` +${legs.length - 1} more` : '');
-  return `<details class="brow ${esc(b.status.split(' ')[0])}" data-row="${id}" ${openRows.has(id) ? 'open' : ''}><summary>${b.user_id === me.id ? `<i class="ico">${ICON[b.sport] || '🎲'}</i>` : ava(b.user_id)}<span><b>${esc(title)}</b><small>${b.user_id === me.id ? '' : who(b.user_id) + ' · '}${esc(b.book)} · ${signed(b.odds)} · ${ustr(b.stake, b.user_id)}</small></span><em class="${cls(profit(b))}">${open ? '<small>to win</small>' + ustr(b.payout - (b.bonus ? 0 : b.stake), b.user_id) : esc(b.status)}</em></summary>${full}</details>`;
-}
 let homeList = 'Open';
-home = () => {
+function home() {
   const mine = bets.filter(b => b.user_id === me.id), open = mine.filter(b => b.status === 'Open'), today = stats(mine.filter(b => b.placed === day())), s = stats(mine.filter(inPeriod)), unit = unitOf();
   const sum = fn => open.reduce((a, b) => a + fn(b), 0), list = (homeList === 'Open' ? open : mine.filter(b => b.status !== 'Open').slice(0, 15)).map(b => betRow(b, 'h')).join('');
   const notes = posts.filter(p => p.board === 'group').slice(0, 3);
@@ -1946,21 +1572,7 @@ home = () => {
   <div class="rows">${list || `<div class="empty">🎟️<p>${homeList === 'Open' ? 'No live bets right now.' : 'Nothing settled yet.'}</p><button class="go" data-go="Add bet">Add a bet</button></div>`}</div>
   <section class="perf5"><h2>Performance</h2><nav id="periods3">${PERIODS.map(p => `<button class="${p === period ? 'on' : ''}">${p}</button>`).join('')}</nav><div class="big ${cls(s.net)}">${money(s.net)}</div>${s.rec} · ROI ${s.roi}${chart(mine.filter(inPeriod))}<button data-go="My stats">All stats →</button></section>
   <div class="duo">${podium()}<div class="wb"><h2>📝 Whiteboard</h2><div class="notes">${notes.map(note).join('') || '<p>Blank board.</p>'}</div><div class="write"><input id="qnote" maxlength="500" placeholder="Write on the board" aria-label="Write on the group board"><button id="qpost">Post</button></div></div></div>`;
-};
-const renderCore = render;
-render = () => {
-  mode = sectionOf(tab)[0] === 'Group' ? 'group' : 'me';
-  renderCore();
-  if (!me) return;
-  const [name, , subs] = sectionOf(tab); lastSub[name] = tab;
-  $('#tabbar').hidden = false;
-  $('#tabbar').innerHTML = NAV.filter(n => n[0] !== 'Me').map(n => `<button data-nav="${lastSub[n[0]] || n[2][0]}" class="${n[0] === name ? 'on' : ''} ${n[0] === 'Add' ? 'plus' : ''}"><b>${n[1]}</b><span>${n[0]}</span></button>`).join('');
-  $('#subnav').innerHTML = subs.length > 1 ? subs.map(x => `<button data-nav="${x}" class="${x === tab ? 'on' : ''}">${LABEL[x] || x}</button>`).join('') : '';
-  $('header h1').textContent = TITLE[name] || name;
-  for (const id of ['theme-toggle', 'out']) { const el = document.getElementById(id); if (el && el.parentElement.id !== 'acct') $('#acct').append(el); }
-  $('#feed5').innerHTML = `<div class="rows">${bets.filter(b => b.user_id !== me.id && inCrew(b.user_id)).sort((a, b) => b.id - a.id).slice(0, 30).map(b => betRow(b, 'f')).join('') || '<div class="empty">👥<p>No friends’ bets yet. Share your group code from Leaderboard.</p></div>'}</div>`;
-  document.body.dataset.screen = name;
-};
+}
 document.addEventListener('toggle', e => { const id = e.target.dataset?.row; if (id) e.target.open ? openRows.add(id) : openRows.delete(id); }, true);
 $('#shot').closest('section')?.classList.add('shotcard');
 /* Loading screen */
@@ -1970,15 +1582,6 @@ setTimeout(() => { if (!booted && $('#splash p')) $('#splash p').innerHTML = 'Th
 sb.auth.getSession().then(({ data }) => { if (!data.session) boot(); }).catch(boot);
 /* Undo the last grading */
 let snap = null, undoing = false, undoRows = [], undoTimer;
-const loadCore = load;
-load = async () => {
-  try { await loadCore(); } finally { boot(); }
-  if (!me) { snap = null; return; }
-  const mine = bets.filter(b => b.user_id === me.id), changed = snap ? mine.filter(b => snap.has(b.id) && snap.get(b.id).status !== b.status).map(b => ({ id: b.id, ...snap.get(b.id) })) : [];
-  snap = new Map(mine.map(b => [b.id, { status: b.status, payout: b.payout, legres: b.legres || {} }]));
-  if (changed.length && !undoing) { undoRows = changed; $('#undo span').textContent = changed.length > 1 ? `${changed.length} bets graded` : 'Bet graded'; $('#undo').hidden = false; clearTimeout(undoTimer); undoTimer = setTimeout(() => $('#undo').hidden = true, 9000); }
-  undoing = false;
-};
 /* Forgot and change password */
 $('#af').insertAdjacentHTML('afterend', '<button type="button" id="forgot">Forgot password?</button>');
 async function newPassword() {
@@ -2004,6 +1607,7 @@ document.addEventListener('click', async e => {
   }
   if (t.id === 'undobtn') {
     $('#undo').hidden = true; undoing = true;
+    skipAuto(undoRows.filter(x => autoIds.has(x.id)).map(x => x.id)); autoIds.clear();
     for (const { id, ...prev } of undoRows) { const { error } = await sb.from('bets').update(prev).eq('id', id); if (error) { say(error.message); break; } }
     await load(); say('Grading undone.');
   }
@@ -2013,36 +1617,12 @@ document.addEventListener('click', async e => {
 
 (()=>{let taps=0,timer;const brand=document.querySelector('header h1');if(!brand)return;brand.style.cursor='default';brand.addEventListener('click',()=>{taps++;clearTimeout(timer);timer=setTimeout(()=>taps=0,1500);if(taps>=5){taps=0;const d=document.createElement('div');d.className='easter-toast';d.textContent='🎰 The house always loses… in your spreadsheet. +1 luck';document.body.appendChild(d);setTimeout(()=>d.remove(),3500);}})})();
 
-/* v21: all bets, delete and cash out, research list, saved props */
-NAV.splice(1, 0, ['Bets', '🎟️', ['Bets']]);
-const rs = NAV.find(n => n[0] === 'Research'); rs[2] = ['Research', 'Saved'];
-NAV.splice(NAV.indexOf(rs), 1); NAV.splice(3, 0, rs);
-LABEL.Research = 'Players'; LABEL.Saved = '♥ Saved props';
+/* All bets, research list, saved notes */
 $('#app').insertAdjacentHTML('beforeend', '<div data-tab="Bets" hidden><div id="bets5"></div></div><div data-tab="Saved" hidden><div id="saved5"></div></div>');
-const VERSION21 = 'v22';
-document.querySelector('.ver').textContent = 'Slip Ledger ' + VERSION21;
-const oldCard21 = card;
-card = b => {
-  const html = oldCard21(b);
-  if (!html || b.user_id !== me.id) return html;
-  return html.replace(/<button data-edit="[^"]*">Edit<\/button>/, '').replace(/<\/article>$/, `<div class="manage"><button data-sheet="${b.id}">⋯ Edit, cash out, delete</button></div></article>`);
-};
 const BF = { status: 'All', type: 'All', q: '' };
 const TYPES = { All: () => true, Straights: b => b.type === 'Straight' && !b.ladder, Parlays: b => b.type !== 'Straight' && !b.ladder?.startsWith('rr-'), 'Round robins': b => b.ladder?.startsWith('rr-'), Ladders: b => b.ladder && !b.ladder.startsWith('rr-') };
 const STATUS = { All: () => true, Live: b => b.status === 'Open', Won: b => b.status === 'Won', Lost: b => b.status === 'Lost', Push: b => b.status === 'Push', 'Cashed out': b => b.status === 'Cashed out' };
 $('#bets5').innerHTML = '<input type="search" id="bsearch" placeholder="Search picks or sportsbook" aria-label="Search bets"><div id="bfilters"></div><div id="blist" class="rows"></div>';
-function drawBets() {
-  // A round robin is one entry, with the status and money of the whole group
-  const mine = bets.filter(b => b.user_id === me.id && (!b.ladder?.startsWith('rr-') || (rrGroup(b.ladder).find(x => x.status === 'Open') || rrGroup(b.ladder)[0]).id === b.id)).map(b => {
-    if (!b.ladder?.startsWith('rr-')) return b;
-    const g = rrGroup(b.ladder), live = g.some(x => x.status === 'Open'), stake = g.reduce((a, x) => a + +x.stake, 0), back = g.reduce((a, x) => a + (live || x.status !== 'Lost' ? +x.payout : 0), 0);
-    return { ...b, stake, payout: back, status: live ? 'Open' : back > stake ? 'Won' : back < stake ? 'Lost' : 'Push' };
-  }).sort((a, b) => b.placed.localeCompare(a.placed) || String(b.id).localeCompare(String(a.id), undefined, { numeric: true }));
-  const chips = (key, set, other) => `<div class="fchips">${Object.keys(set).map(k => `<button data-bf="${key}" data-v="${k}" class="${BF[key] === k ? 'on' : ''}">${k} <small>${mine.filter(b => set[k](b) && other(b)).length}</small></button>`).join('')}</div>`;
-  $('#bfilters').innerHTML = chips('status', STATUS, TYPES[BF.type]) + chips('type', TYPES, STATUS[BF.status]);
-  const q = BF.q.toLowerCase(), list = mine.filter(b => STATUS[BF.status](b) && TYPES[BF.type](b) && (b.legs + ' ' + b.book).toLowerCase().includes(q));
-  $('#blist').innerHTML = list.map(b => betRow(b, 'b')).join('') || '<div class="empty">🎟️<p>No bets match these filters.</p></div>';
-}
 $('#bsearch').oninput = e => { BF.q = e.target.value; drawBets(); };
 
 /* Research: categories, smart order, matchup ranks and game lines */
@@ -2178,7 +1758,7 @@ function applyFind() {
   document.querySelectorAll('#research .prow[data-n]').forEach(el => { el.hidden = q ? !el.dataset.name.includes(q) : !R.more && +el.dataset.n >= 25; if (el.hidden && !q) hidden++; });
   const b = $('#showall'); if (b) { b.hidden = !hidden; b.textContent = `Show ${hidden} more`; }
 }
-drawResearch = () => {
+function drawResearch() {
   const dates = pickSlate();
   if (!GROUPS[R.sport].some(x => x[0] === R.group)) R.group = GROUPS[R.sport][R.sport === 'NFL' ? 1 : 0][0];
   const lines_ = R.group === 'Game lines', cats = groupCats(); if (!lines_ && !cats.some(c => c[0] === R.cat)) R.cat = cats[0]?.[0];
@@ -2198,7 +1778,7 @@ drawResearch = () => {
   Object.assign(M, { game: R.game, sport: R.sport, cat: R.cat });
   drawSoft(dates); drawMatchups();
   if (R.game !== 'all') weather();
-};
+}
 /* Matchups screen: where each defense is soft */
 const SOFT = { NFL: [['QB', 'passingYards', 'QB pass yds'], ['RB', 'rushingYards', 'RB rush yds'], ['RB', 'receivingYards', 'RB rec yds'], ['WR', 'receivingYards', 'WR rec yds'], ['TE', 'receivingYards', 'TE rec yds'], ['K', 'totalKickingPoints', 'Kicker pts']], NBA: [['G', 'points', 'Guard pts'], ['F', 'points', 'Forward pts'], ['C', 'points', 'Center pts'], ['G', 'assists', 'Guard ast'], ['F', 'rebounds', 'Forward reb'], ['C', 'rebounds', 'Center reb']] };
 function drawSoft(dates) {
@@ -2238,25 +1818,8 @@ $('#research').addEventListener('touchend', e => {
   [R.group, R.cat] = next; open21 = null; drawResearch();
 });
 
-/* Saved props */
-function drawSaved() {
-  const s = getSlip(), on = s.filter(x => x.on), games = [...new Set(s.map(x => x.pick.game))];
-  $('#saved5').innerHTML = !s.length ? '<div class="empty">♡<p>Tap the heart on a player in Research to save a prop.</p><button class="go" data-nav="Research">Open Research</button></div>' : games.map(g => {
-    const items = s.map((x, i) => [x, i]).filter(([x]) => x.pick.game === g), t = items[0][0].pick;
-    const info = rosterFile?.[t.sport]?.games?.find(y => y[0] === g);
-    return `<h4 class="zone">${ICON[t.sport]} ${info ? `${esc(info[4])} @ ${esc(info[5])} · ` : ''}${new Date(t.start).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</h4>${items.map(([x, i]) => `<article class="sprop ${x.on ? 'on' : ''}"><button class="tick" data-tick="${i}" aria-label="Include in parlay">${x.on ? '✓' : ''}</button>${jersey(x.pick.team, x.pick.sport)}<div><b>${esc(x.pick.subject)}</b><span>${x.pick.line === null ? esc(x.pick.type) : `${x.pick.side === 'over' ? 'Over' : 'Under'} ${x.pick.line} ${esc(x.pick.type)}`}</span><small>${esc(x.stats)}</small><input data-sodds="${i}" value="${esc(x.odds)}" placeholder="Odds" aria-label="Odds"><input data-snote="${i}" value="${esc(x.note)}" placeholder="Note" aria-label="Note"></div><button class="heart on" data-unsave5="${i}" aria-label="Remove">✕</button></article>`).join('')}`;
-  }).join('') + `<div class="sbar"><span><b>${on.length}</b> selected</span><button class="go" data-sbuild="1" ${on.length ? '' : 'disabled'}>${on.length > 1 ? 'Build parlay' : 'Build bet'} →</button><button data-spost="1" ${on.length ? '' : 'disabled'}>📝 Share</button></div>`;
-}
+/* Saved notes */
 $('#saved5').addEventListener('input', e => { const s = getSlip(), d = e.target.dataset, i = d.sodds ?? d.snote; if (i === undefined) return; s[i][d.sodds !== undefined ? 'odds' : 'note'] = e.target.value; putSlip(s); });
-const render21 = render;
-render = () => {
-  render21(); if (!me) return;
-  if (tab === 'Bets') drawBets();
-  if (tab === 'Saved') { drawSaved(); if (!rosterFile) loadSport('NFL').then(drawSaved); }
-  if (!$('#mebtn')) $('header').insertAdjacentHTML('beforeend', '<button id="mebtn" data-nav="My stats" aria-label="My account and stats"></button>');
-  $('#mebtn').innerHTML = ava(me.id);
-};
-$('#out').addEventListener('click', () => $('#mebtn')?.remove());
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
@@ -2275,14 +1838,12 @@ const BOOKC = { FanDuel: '#1493ff', DraftKings: '#53d337', BetMGM: '#b8975a', Ca
 const bk = b => BOOKC[b] || `hsl(${hue(b)} 55% 45%)`;
 const bkInk = b => ['DraftKings', 'BetRivers', 'Underdog', 'BetMGM', 'Sleeper', 'Kalshi'].includes(b) ? '#111' : '#fff';
 const bkPill = b => `<span class="bkpill" style="background:${bk(b)};color:${bkInk(b)}">${esc(b)}</span>`;
-const oldCard22 = card;
-card = b => oldCard22(b).replace('<article ', `<article style="--bk:${bk(b.book)}" `);
-betRow = (b, prefix) => {
+function betRow(b, prefix) {
   const full = card(b); if (!full) return '';
   const legs = b.legs.split('\n'), rr = b.ladder?.startsWith('rr-'), id = prefix + b.id, open = b.status === 'Open', own = b.user_id === me.id;
   const title = rr ? b.subcategory || 'Round robin' : split(legs[0])[0] + (legs.length > 1 ? ` +${legs.length - 1} more` : '');
   return `<details class="brow ${esc(b.status.split(' ')[0])}" style="--bk:${bk(b.book)}" data-row="${id}" ${openRows.has(id) ? 'open' : ''}><summary>${own ? `<i class="ico">${ICON[b.sport] || '🎲'}</i>` : ava(b.user_id)}<span><b>${esc(title)}</b><small>${bkPill(b.book)}${own ? '' : who(b.user_id) + ' · '}${signed(b.odds)} · ${ustr(b.stake, b.user_id)}</small></span><em class="${cls(profit(b))}">${open ? '<small>to win</small>' + ustr(b.payout - (b.bonus ? 0 : b.stake), b.user_id) : esc(b.status)}</em>${own ? `<button class="dots" data-sheet="${b.id}" aria-label="Edit, move or delete">⋯</button>` : ''}</summary>${full}</details>`;
-};
+}
 
 document.body.insertAdjacentHTML('beforeend', '<div id="shade" hidden></div><div id="sheet" role="dialog" aria-modal="true" hidden></div><div id="undel" hidden><span></span><button id="undelbtn">Undo</button></div>');
 const openSheet = html => { $('#sheet').innerHTML = `<div class="grab"></div>${html}<button class="shclose" data-shclose="1">Close</button>`; $('#sheet').hidden = $('#shade').hidden = false; };
@@ -2312,8 +1873,6 @@ async function removeBets(ids) {
 }
 $('#undelbtn').onclick = () => { if (!trash || trash.sent) return; clearTimeout(trash.timer); trash = null; $('#undel').hidden = true; load(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushTrash(); });
-const oldLoad22 = load;
-load = async () => { await oldLoad22(); if (trash) { bets = bets.filter(b => !trash.ids.includes(b.id)); render(); } };
 
 function addNotes(items) {
   const s = getSlip();
@@ -2335,6 +1894,7 @@ async function betAction(a, id) {
     closeSheet(); const { error } = await sb.from('bets').update({ status: 'Cashed out', payout: amount }).eq('id', b.id); if (error) say(error.message); return load();
   }
   closeSheet();
+  if (a === 'Open') skipAuto([b.id]);
   if (['Won', 'Lost', 'Push', 'Open'].includes(a)) {
     const patch = { status: a };
     if (b.status === 'Cashed out' || a === 'Open') patch.payout = +(b.stake * (dec(b.odds) - (b.bonus ? 1 : 0))).toFixed(2);
@@ -2349,6 +1909,87 @@ async function betAction(a, id) {
   if (a === 'del') removeBets(b.ladder?.startsWith('rr-') ? bets.filter(x => x.ladder === b.ladder).map(x => x.id) : [b.id]);
 }
 
+/* Auto-grading: settles your own bets that were built from the search, using final box scores (results.json).
+   Anything it can't be sure of is left for you to grade. */
+const YD = 'rushing.rushingYards', RY = 'receiving.receivingYards';
+const STATS = {
+  NFL: { 'passing yards': ['passing.passingYards'], 'passing TDs': ['passing.passingTouchdowns'], completions: ['passing.completions'], 'pass attempts': ['passing.passingAttempts'], 'interceptions thrown': ['passing.interceptions'],
+    'rushing yards': [YD], 'rushing attempts': ['rushing.rushingAttempts'], 'longest rush': ['rushing.longRushing'], 'receiving yards': [RY], receptions: ['receiving.receptions'], 'longest reception': ['receiving.longReception'], 'rushing + receiving yards': [YD, RY],
+    'field goals made': ['kicking.fieldGoalsMade'], 'extra points made': ['kicking.extraPointsMade'], 'total kicking points': ['kicking.totalKickingPoints'], 'longest field goal': ['kicking.longFieldGoalMade'],
+    'tackles + assists': ['defensive.totalTackles'], sacks: ['defensive.sacks'], interceptions: ['interceptions.interceptions'], 'defensive interceptions': ['interceptions.interceptions'] },
+  NBA: Object.fromEntries(Object.entries({ points: 'points', rebounds: 'rebounds', assists: 'assists', '3-pointers made': 'threePointFieldGoalsMade', steals: 'steals', blocks: 'blocks', 'points + rebounds + assists': 'points rebounds assists', 'points + rebounds': 'points rebounds', 'points + assists': 'points assists', 'rebounds + assists': 'rebounds assists' }).map(([k, v]) => [k, v.split(' ').map(x => 'box.' + x)]))
+};
+const TEAM_TYPES = ['Total', 'Moneyline', 'Spread', 'Team total'], DOUBLES = ['points', 'rebounds', 'assists', 'steals', 'blocks'].map(x => 'box.' + x);
+const canGrade = p => !!p && !!p.game && !String(p.game).startsWith('n') && (p.isPlayer ? (TD_TYPES.includes(p.type) && p.type !== 'First TD') || (p.type === 'double-double' && p.sport === 'NBA') || (!!STATS[p.sport]?.[p.type] && p.line != null) : TEAM_TYPES.includes(p.type) && (p.type === 'Moneyline' || p.line != null));
+// 'W', 'L', 'V' (push) or null when the final numbers don't settle it
+function gradePick(p, games, ladder) {
+  const g = games[p.game]; if (!canGrade(p) || !g || g.sport !== p.sport) return null;
+  const versus = (value, line, side) => value === line ? 'V' : (value > line) === (side !== 'under') ? 'W' : 'L';
+  if (!p.isPlayer) {
+    if (p.type === 'Total') return versus(g.as + g.hs, p.line, p.side);
+    if (p.team !== g.away && p.team !== g.home) return null;
+    const own = p.team === g.home ? g.hs : g.as, other = p.team === g.home ? g.as : g.hs;
+    if (p.type === 'Team total') return versus(own, p.line, p.side);
+    return versus(own + (p.type === 'Spread' ? p.line : 0), other, 'over');
+  }
+  const line = g.players?.[p.playerId]; if (!line) return null;
+  const total = keys => keys.every(k => g.keys.includes(k)) ? keys.reduce((a, k) => a + (line[k] || 0), 0) : null;
+  if (TD_TYPES.includes(p.type)) {
+    if (total(['rushing.rushingTouchdowns', 'receiving.receivingTouchdowns']) === null) return null;
+    const n = ['rushing.rushingTouchdowns', 'receiving.receivingTouchdowns', 'kickReturns.kickReturnTouchdowns', 'puntReturns.puntReturnTouchdowns'].reduce((a, k) => a + (line[k] || 0), 0) + Math.max(line['defensive.defensiveTouchdowns'] || 0, line['interceptions.interceptionTouchdowns'] || 0);
+    return n >= (p.type === '2+ TDs' ? 2 : 1) ? 'W' : 'L';
+  }
+  if (p.type === 'double-double') return DOUBLES.every(k => g.keys.includes(k)) ? (DOUBLES.filter(k => line[k] >= 10).length >= 2 ? 'W' : 'L') : null;
+  const value = total(STATS[p.sport][p.type]); if (value === null) return null;
+  return ladder ? (value >= p.line ? 'W' : 'L') : versus(value, p.line, p.side);
+}
+const picksOf = b => { try { return JSON.parse(b.picks || '[]'); } catch { return []; } };
+const autoReady = b => { const picks = picksOf(b); return b.legs.split('\n').every(l => canGrade(picks.find(p => p.text === split(l)[0]))); };
+// What to change on one open bet, or null
+function gradeBet(b, games) {
+  const picks = picksOf(b), legs = b.legs.split('\n'), res = { ...b.legres }, ladder = !!b.ladder && !b.ladder.startsWith('rr-');
+  const marks = legs.map(l => { const name = split(l)[0]; if (res[name]) return res[name]; const p = picks.find(x => x.text === name), m = p && gradePick(p, games, ladder); if (m) res[name] = m; return m || null; });
+  const patch = {};
+  if (JSON.stringify(res) !== JSON.stringify({ ...b.legres })) patch.legres = res;
+  if (marks.includes('L')) patch.status = 'Lost';
+  else if (marks.every(Boolean)) {
+    const live = legs.filter((l, i) => marks[i] === 'W');
+    if (live.length === legs.length) patch.status = 'Won';
+    else if (!live.length) patch.status = 'Push';
+    // A push inside a parlay changes the payout; only recalculate when every remaining leg has its own odds
+    else if (b.type === 'Parlay' && !b.promo && live.every(l => split(l)[1])) Object.assign(patch, { status: 'Won', payout: +ret(live, +b.stake, b.bonus).toFixed(2) });
+  }
+  return Object.keys(patch).length ? patch : null;
+}
+const autoOn = () => { try { return localStorage.getItem('slip-auto-' + me.id) !== 'off'; } catch { return true; } };
+// Bets you undid or reopened are yours to grade
+const skipped = () => { try { return JSON.parse(localStorage.getItem('slip-noauto-' + me.id)) || []; } catch { return []; } };
+const skipAuto = ids => { try { localStorage.setItem('slip-noauto-' + me.id, JSON.stringify([...new Set([...skipped(), ...ids])].slice(-500))); } catch {} };
+let grading = false, results = null, resultsAt = 0;
+const autoIds = new Set();
+async function autoGrade() {
+  if (grading || !me || !autoOn()) return;
+  const skip = skipped(), open = bets.filter(b => b.user_id === me.id && b.status === 'Open' && b.picks && !skip.includes(b.id) && !trash?.ids.includes(b.id));
+  if (!open.length) return;
+  grading = true;
+  try {
+    if (!results || Date.now() - resultsAt > 3e5) { results = await getJson('/results.json?t=' + Date.now()); resultsAt = Date.now(); }
+    let changed = 0;
+    for (const b of open) {
+      const patch = gradeBet(b, results); if (!patch) continue;
+      // Only if it is still open, so a grade made on another device wins
+      const { error } = await sb.from('bets').update(patch).eq('id', b.id).eq('status', 'Open');
+      if (error) { say(error.message); break; }
+      if (patch.status) autoIds.add(b.id);
+      changed++;
+    }
+    if (changed) await load();
+  } catch {} finally { grading = false; }
+}
+$('#acct').insertAdjacentHTML('beforeend', '<label class="autorow"><input type="checkbox" id="autograde"> Grade my bets automatically</label>');
+$('#autograde').onchange = e => { try { localStorage.setItem('slip-auto-' + me.id, e.target.checked ? 'on' : 'off'); } catch {} render(); autoGrade(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) autoGrade(); });
+
 /* Prop categories, shared by every screen */
 const catOf = t => /interceptions thrown|pass|completion/i.test(t) ? 'Passing' : /^rush|\brush/i.test(t) ? 'Rushing' : /receiv|reception/i.test(t) ? 'Receiving' : /\bTDs?\b/.test(t) ? 'Touchdowns' : /field goal|extra point|kicking/i.test(t) ? 'Special teams'
   : /tackle|sack|interception|steal|block/i.test(t) ? 'Defense' : /moneyline|spread|total| [+-]\d+(\.\d)?$/i.test(t) ? 'Game lines' : /\+|double/.test(t) ? 'Combos' : /rebound/i.test(t) ? 'Rebounding' : /assist/i.test(t) ? 'Playmaking' : /point|3-pointer/i.test(t) ? 'Scoring' : 'Other';
@@ -2360,7 +2001,7 @@ const typeChips = (list, on) => {
 
 /* All bets: status, type, category and sportsbook */
 Object.assign(BF, { cat: 'All', book: 'All' });
-drawBets = () => {
+function drawBets() {
   const mine = bets.filter(b => b.user_id === me.id && (!b.ladder?.startsWith('rr-') || (rrGroup(b.ladder).find(x => x.status === 'Open') || rrGroup(b.ladder)[0]).id === b.id)).map(b => {
     if (!b.ladder?.startsWith('rr-')) return b;
     const g = rrGroup(b.ladder), live = g.some(x => x.status === 'Open'), stake = g.reduce((a, x) => a + +x.stake, 0), back = g.reduce((a, x) => a + (live || x.status !== 'Lost' ? +x.payout : 0), 0);
@@ -2374,21 +2015,17 @@ drawBets = () => {
   $('#bfilters').innerHTML = Object.entries(sets).map(([key, set]) => `<div class="fchips">${Object.keys(set).map(k => `<button data-bf="${key}" data-v="${esc(k)}" class="${BF[key] === k ? 'on' : ''}"${key === 'book' && k !== 'All' ? ` style="--bk:${bk(k)}"` : ''}>${key === 'book' && k !== 'All' ? '<i class="dot"></i>' : ''}${esc(k === 'All' ? { status: 'All', type: 'All types', cat: 'All props', book: 'All books' }[key] : k)} <small>${mine.filter(b => set[k](b) && passes(b, key)).length}</small></button>`).join('')}</div>`).join('');
   const q = BF.q.toLowerCase(), list = mine.filter(b => passes(b) && (b.legs + ' ' + b.book).toLowerCase().includes(q));
   $('#blist').innerHTML = list.map(b => betRow(b, 'b')).join('') || '<div class="empty">🎟️<p>No bets match these filters.</p></div>';
-};
+}
 
 /* Notes: things you like but haven't bet */
-drawSaved = () => {
+function drawSaved() {
   const s = getSlip(), on = s.filter(x => x.on);
   $('#saved5').innerHTML = `<p class="hint">♥ Notes are things you like. They aren’t bets and don’t count in your record.</p><button class="go wide" data-nav="Add note">＋ New note</button>` + (!s.length ? '<div class="empty">♡<p>Tap a heart in Research, or add a note.</p><button data-nav="Research">Open Research</button></div>' : s.map((x, i) => {
     const p = x.pick;
     return `<article class="sprop ${x.on ? 'on' : ''}"><button class="tick" data-tick="${i}" aria-label="Include in bet">${x.on ? '✓' : ''}</button>${p.team ? jersey(p.team, p.sport) : `<i class="ico">${ICON[p.sport] || '🎲'}</i>`}<div><b>${esc(p.subject || p.text)}</b><span>${p.line == null ? esc(p.type || '') : `${p.side === 'under' ? 'Under' : p.side === 'over' ? 'Over' : ''} ${p.line} ${esc(p.type)}`}</span><small>${esc(x.stats)}</small><input data-sodds="${i}" value="${esc(x.odds)}" placeholder="Odds" aria-label="Odds"><input data-snote="${i}" value="${esc(x.note)}" placeholder="Why you like it" aria-label="Note"></div><button class="heart on" data-unsave5="${i}" aria-label="Remove note">✕</button></article>`;
   }).join('') + `<div class="sbar"><span><b>${on.length}</b> picked</span><button class="go" data-sbuild="1" ${on.length ? '' : 'disabled'}>✅ Place as ${on.length > 1 ? 'parlay' : 'bet'} →</button><button data-spost="1" ${on.length ? '' : 'disabled'}>📝 Share</button></div>`);
-};
+}
 
-LABEL['Add bet'] = '✅ Place bet'; LABEL['Add note'] = '♥ Note'; LABEL.Bets = '🎟️ Placed'; LABEL.Saved = '♥ Notes'; LABEL.Research = 'Players'; LABEL.Matchups = '🛡️ Matchups'; TITLE.Add = 'Add';
-NAV.find(n => n[0] === 'Add')[2] = ['Add bet', 'Add note', 'The TD Bar', 'Ladders'];
-NAV.find(n => n[0] === 'Bets')[2] = ['Bets', 'Saved'];
-NAV.find(n => n[0] === 'Research')[2] = ['Research', 'Matchups'];
 $('#app').insertAdjacentHTML('beforeend', '<div data-tab="Add note" hidden><section class="notecard"><h2>♥ Save a note</h2><p class="hint">A like, not a bet. Nothing is added to your record.</p><div id="nsports" class="fchips"></div><textarea id="nwhy" rows="2" maxlength="300" placeholder="Why you like it (optional)"></textarea><div id="npick"></div></section><div id="nrecent"></div></div><div data-tab="Matchups" hidden><div id="mchips"></div><div id="msoft"></div></div>');
 document.querySelector('[data-tab="Matchups"]').append($('#matchups'));
 document.querySelector('[data-tab="Add bet"]').insertAdjacentHTML('afterbegin', '<div id="addhint"></div>');
@@ -2420,28 +2057,8 @@ function drawTicker() {
 }
 
 /* Smoother navigation */
-let shownTab = '';
 const order = () => NAV.filter(n => n[0] !== 'Me').flatMap(n => n[2]);
 const scrolls = {};
-const render22 = render;
-render = () => {
-  const from = shownTab, to = tab;
-  if (from && from !== to) scrolls[from] = scrollY;
-  render22(); if (!me) { $('#ticker')?.remove(); shownTab = ''; return; }
-  if (tab === 'Add note') drawNote();
-  if (tab === 'Matchups' && from !== to) openResearch();
-  $('#addhint').innerHTML = editing ? '<p class="editbar">✏️ Editing a saved bet <button data-canceledit="1">Cancel</button></p>' : '<p class="hint">✅ For bets you’ve actually placed. Only like it? <button class="link" data-nav="Add note">Save a note instead</button></p>';
-  const top = bets.filter(b => b.user_id === me.id), g = {}; top.forEach(b => betCats(b).forEach(k => (g[k] ||= []).push(b)));
-  if (!$('#bycat')) $('#bybook').insertAdjacentHTML('beforebegin', '<section id="bycat"></section>');
-  $('#bycat').innerHTML = `<h2>By prop category</h2>${table(HEAD, Object.entries(g).map(([k, l]) => row(k, stats(l.filter(inPeriod)))))}`;
-  drawTicker();
-  if (from !== to) {
-    const el = [...document.querySelectorAll('[data-tab]')].find(x => x.dataset.tab === to);
-    if (el && from) { el.classList.remove('inL', 'inR'); void el.offsetWidth; el.classList.add(order().indexOf(to) > order().indexOf(from) ? 'inR' : 'inL'); }
-    shownTab = to;
-  }
-  $('#subnav .on')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
-};
 let gx = null, gy = 0;
 const NOSWIPE = 'input,textarea,select,.plist,.fchips,.chips,.rchips,#props5,#groups5,table,.scroll,nav,.bars,#ticker,.cal,.wb';
 document.querySelector('main').addEventListener('touchstart', e => { gx = e.touches.length > 1 || e.target.closest(NOSWIPE) ? null : e.touches[0].clientX; gy = e.touches[0].clientY; }, { passive: true });
