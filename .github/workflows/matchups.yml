@@ -91,6 +91,26 @@ jobs:
                                       for tag in tags:
                                           total.setdefault(tag, {})[name] = total.get(tag, {}).get(name, 0) + amount
                       games.append([e.get('week', {}).get('number'), e['date'], teams[1 - n]['team']['abbreviation'], team['team']['abbreviation'], total])
+              # Final scores, for game lines
+              scores = []
+              for e in events.values():
+                  try:
+                      side = {c['homeAway']: c for c in e['competitions'][0]['competitors']}
+                      a, h = side['away'], side['home']
+                      scores.append([e['date'], a['team']['abbreviation'], h['team']['abbreviation'], int(a['score']), int(h['score'])])
+                  except (KeyError, ValueError, TypeError):
+                      pass
+              out[sport + '_scores'] = sorted(scores)
+              # Upcoming lines, when ESPN lists them
+              listed = {}
+              for n in range(0, 9):
+                  d = safe(base + path + '/scoreboard?dates=' + (today + datetime.timedelta(n)).strftime('%Y%m%d'))
+                  for e in d.get('events', []):
+                      odds = ((e.get('competitions') or [{}])[0].get('odds') or [None])[0]
+                      if odds:
+                          listed[e['id']] = {'details': odds.get('details'), 'overUnder': odds.get('overUnder')}
+              out[sport + '_lines'] = listed
+              print(sport, len(scores), 'scores,', len(listed), 'games with listed lines')
               out[sport] = sorted(games, key=lambda g: g[1])
               print(sport, len(events), 'finished games,', len(games), 'team rows')
               if games:
