@@ -64,6 +64,14 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/app.webmanifest') return new Response(JSON.stringify(MANIFEST), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'max-age=3600' } });
     if (Object.hasOwn(ICONS, url.pathname)) return new Response(Uint8Array.from(atob(ICONS[url.pathname]), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'max-age=604800' } });
+    if (url.pathname === '/api/injuries') {
+      // Passed straight through; the browser picks out the names
+      const sport = url.searchParams.get('sport'); if (sport !== 'NFL' && sport !== 'NBA') return json({ error: 'unknown sport' }, 400);
+      try {
+        const r = await fetch(`${BASE}${PATHS[sport]}/injuries`, { headers: { 'User-Agent': 'Mozilla/5.0' }, cf: { cacheTtl: 300, cacheEverything: true } });
+        return r.ok ? new Response(r.body, { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300' } }) : json({ error: 'ESPN answered ' + r.status }, 502);
+      } catch (err) { return json({ error: err.message }, 502); }
+    }
     if (url.pathname !== '/api/live') return env.ASSETS.fetch(request);
     if (url.searchParams.has('check')) {
       try { const d = await espn(`${BASE}${PATHS.NFL}/scoreboard`, 15); return json({ ok: true, events: (d.events || []).length }); }
