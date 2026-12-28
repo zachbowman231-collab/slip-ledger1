@@ -114,10 +114,23 @@ jobs:
               if 'sack' in t:
                   return 'sacks'
               return 'tackles + assists' if 'tackle' in t else None
+          def american(x):
+              # The price can sit at different depths, so look for it anywhere in the listing
+              if isinstance(x, dict):
+                  for k, v in x.items():
+                      if re.search('american|moneyline', k, re.I):
+                          n = 100.0 if str(v.get('displayValue') if isinstance(v, dict) else v).upper() in ('EVEN', 'EV') else number(v)
+                          if n is None and isinstance(v, dict):
+                              n = number(v.get('displayValue'))
+                          if n is not None and abs(n) >= 100:
+                              return n
+                  x = list(x.values())
+              if isinstance(x, list):
+                  return next((n for n in map(american, x) if n), None)
           def implied(price):
               return None if not price else 100 / (price + 100) if price > 0 else -price / (-price + 100)
           out = {'at': now.strftime('%Y-%m-%dT%H:%MZ'), 'when': dict(old.get('when', {})), 'lines': dict(old.get('lines', {}))}
-          unknown, sample = collections.Counter(), None
+          unknown, sample, td_sample = collections.Counter(), None, None
           for sport, (site, core, ahead) in SPORTS.items():
               data = dict(old.get(sport, {}))
               roster = {str(p[3]): p for p in rosters[sport]['players'] if len(p) > 3 and p[3]}
@@ -168,8 +181,10 @@ jobs:
                           continue
                       now_ = x.get('current') or x.get('odds') or {}
                       line = next((n for n in (number(now_.get(k)) for k in ('target', 'total', 'line')) if n is not None), None)
-                      price = (x.get('odds') or {}).get('american') or now_.get('american') or now_.get('odds')
-                      offers[pid][cat].append((None if 'milestone' in label.lower() else line, implied(number(price)) if price else None))
+                      price = american({k: v for k, v in x.items() if k not in ('open', 'athlete', 'competition', 'provider', 'type')})
+                      if cat == 'Anytime TD' and not td_sample:
+                          td_sample = x
+                      offers[pid][cat].append((None if 'milestone' in label.lower() else line, implied(price) if price else None))
                   for pid, cats in offers.items():
                       for cat, list_ in cats.items():
                           # The main line is the half point that comes as an over and under pair. With several, take the most even
@@ -219,6 +234,11 @@ jobs:
                                   off = abs((bid + ask) / 2 - .5)
                                   if off <= .2 and (best is None or off < best[0]):
                                       best = (off, strike)
+                              if cat == 'Anytime TD' and (i, pid) not in chance:
+                                  # No sportsbook price, so use the middle of Kalshi's market for one or more
+                                  mids = [(b + a) / 2 for b, a in ((number(m.get('yes_bid_dollars')), number(m.get('yes_ask_dollars'))) for m in markets) if b and a and a < 1 and a - b <= .12]
+                                  if mids:
+                                      chance[i, pid] = round(100 * max(mids))
                               row = found[i][pid].setdefault(cat, [None, 0])
                               if row[0] is None and best and cat != 'Anytime TD':
                                   row[0] = best[1]
@@ -259,6 +279,8 @@ jobs:
           print('lines kept:', {s: len(b) for s, b in kept.items()})
           json.dump(kept, open('public/lines.json', 'w'), separators=(',', ':'), sort_keys=True)
           print('feed sample:', json.dumps(sample)[:600])
+          print('touchdown sample:', json.dumps(td_sample)[:1500])
+          print('touchdown prices:', sum(1 for g in out['NFL'].values() for c in g.values() if len(c.get('Anytime TD', [])) > 3))
           print('prop names not used:', unknown.most_common(40))
           print('failed requests:', len(failures), failures[:4])
           json.dump(out, open('public/props.json', 'w'), separators=(',', ':'), sort_keys=True)
