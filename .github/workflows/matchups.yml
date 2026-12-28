@@ -33,8 +33,10 @@ jobs:
               days = [day + datetime.timedelta(n) for n in range((today - day).days + 1)]
               with ThreadPoolExecutor(8) as pool:
                   boards = list(pool.map(lambda d: safe(base + path + '/scoreboard?dates=' + d.strftime('%Y%m%d')), days))
+              # Regular season, play-in and playoffs. The Pro Bowl and All-Star game don't count, since their teams aren't real clubs
+              known = {p[1] for p in rosters[sport]['players']}
               events = {e['id']: e for b in boards for e in b.get('events', [])
-                        if e.get('season', {}).get('type') == 2 and e.get('status', {}).get('type', {}).get('completed')}
+                        if e.get('season', {}).get('type') in (2, 3, 5) and all(c.get('team', {}).get('abbreviation') in known for c in (e.get('competitions') or [{}])[0].get('competitors', [{}])) and e.get('status', {}).get('type', {}).get('completed')}
               with ThreadPoolExecutor(8) as pool:
                   summaries = dict(zip(events, pool.map(lambda i: safe(base + path + '/summary?event=' + i), events)))
               position = {str(p[3]): p[2] for p in rosters[sport]['players'] if len(p) > 3}
@@ -90,7 +92,7 @@ jobs:
                                           continue
                                       for tag in tags:
                                           total.setdefault(tag, {})[name] = total.get(tag, {}).get(name, 0) + amount
-                      games.append([e.get('week', {}).get('number'), e['date'], teams[1 - n]['team']['abbreviation'], team['team']['abbreviation'], total])
+                      games.append([(e.get('week', {}).get('number') or 0) + 18 if sport == 'NFL' and e['season']['type'] == 3 else e.get('week', {}).get('number'), e['date'], teams[1 - n]['team']['abbreviation'], team['team']['abbreviation'], total])
               # Final scores, for game lines
               scores = []
               for e in events.values():
@@ -124,6 +126,11 @@ jobs:
               if games:
                   print(sport, 'stat names:', sorted({k for g in games[:4] for s in g[4].values() for k in s}))
           assert out['NFL'] or out['NBA'], 'No box scores returned'
+          # Only what the app reads, as whole numbers, so phones load it faster
+          USED = {'passingYards', 'passingTouchdowns', 'completions', 'passingAttempts', 'interceptions', 'rushingYards', 'rushingAttempts', 'rushingTouchdowns', 'receivingYards', 'receptions', 'receivingTargets', 'receivingTouchdowns', 'fieldGoalsMade', 'extraPointsMade', 'totalKickingPoints', 'points', 'rebounds', 'assists', 'threePointFieldGoalsMade', 'steals', 'blocks'}
+          for sport in sports:
+              for row in out[sport]:
+                  row[4] = {pos: {k: int(v) if v == int(v) else v for k, v in stats.items() if k in USED and (sport == 'NFL') == (k not in ('points', 'rebounds', 'assists', 'steals', 'blocks', 'threePointFieldGoalsMade'))} for pos, stats in row[4].items()}
           json.dump(out, open('public/matchups.json', 'w'), separators=(',', ':'))
           PY
           git config user.name roster-bot

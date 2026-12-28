@@ -1,0 +1,229 @@
+name: Update props
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 0,13,15,17,19,21,23 * * *'
+permissions:
+  contents: write
+jobs:
+  props:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          python3 - <<'PY'
+          # Who has a player prop posted, and at what number. DraftKings' board through ESPN, plus Kalshi's public market list.
+          # Neither needs a key or an account. The app uses this to hide players nobody is offering.
+          import json, re, time, unicodedata, urllib.request, datetime, collections
+          from concurrent.futures import ThreadPoolExecutor
+          now = datetime.datetime.now(datetime.timezone.utc)
+          rosters = json.load(open('public/rosters.json'))
+          try:
+              old = json.load(open('public/props.json'))
+          except (OSError, ValueError):
+              old = {}
+          SITE = 'https://site.api.espn.com/apis/site/v2/sports/'
+          CORE = 'https://sports.core.api.espn.com/v2/sports/'
+          KALSHI = 'https://external-api.kalshi.com/trade-api/v2/markets'
+          SPORTS = {'NFL': ('football/nfl', 'football/leagues/nfl', 8), 'NBA': ('basketball/nba', 'basketball/leagues/nba', 2)}
+          SERIES = {
+              'NFL': {'KXNFLPASSYDS': 'passing yards', 'KXNFLRSHYDS': 'rushing yards', 'KXNFLRECYDS': 'receiving yards', 'KXNFLREC': 'receptions', 'KXNFLRSHATT': 'rushing attempts', 'KXNFLPASSATT': 'pass attempts', 'KXNFLPASSCOMP': 'completions', 'KXNFLPASSINT': 'interceptions thrown', 'KXNFLPASSTDS': 'passing TDs', 'KXNFLTDPROT': 'Anytime TD', 'KXNFLANYTD': 'Anytime TD'},
+              'NBA': {'KXNBAPTS': 'points', 'KXNBAREB': 'rebounds', 'KXNBAAST': 'assists', 'KXNBA3PT': '3-pointers made', 'KXNBAPRA': 'points + rebounds + assists', 'KXNBASTL': 'steals', 'KXNBABLK': 'blocks'}
+          }
+          failures = []
+          def get(url):
+              req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json'})
+              return json.load(urllib.request.urlopen(req, timeout=30))
+          def safe(url):
+              try:
+                  return get(url)
+              except Exception as err:
+                  failures.append(f'{err} {url[:140]}')
+                  return {}
+          def when(text):
+              return datetime.datetime.fromisoformat(text.replace('Z', '+00:00'))
+          def plain(name):
+              name = unicodedata.normalize('NFD', str(name)).encode('ascii', 'ignore').decode().lower()
+              return re.sub(r'[^a-z]', '', re.sub(r'\b(jr|sr|ii|iii|iv)\b\.?', '', name))
+          def number(x):
+              # Prices and lines arrive as plain numbers, text, or {"value": 54.5}
+              if isinstance(x, dict):
+                  x = x.get('value', x.get('displayValue'))
+              try:
+                  return float(str(x).replace('+', ''))
+              except ValueError:
+                  return None
+          def category(sport, text, pos):
+              t = text.lower()
+              if re.search(r'quarter|half|\b1st\b|\b2nd\b|\b3rd\b|\b4th\b|\bfirst\b|\blast\b|drive|\bboth\b|combined|\bsolo\b|\bvs\b', t):
+                  return None
+              if sport == 'NBA':
+                  if re.search(r'double|triple|attempt|turnover|free throw|minutes', t):
+                      return None
+                  three = re.search(r'three|3[- ]?p|3pt', t)
+                  t2 = re.sub(r'(three|3)[- ]?(point(er)?s?|pt)', '', t)
+                  pra = 'pra' in re.findall(r'[a-z]+', t)
+                  has = lambda *w: pra or any(re.search(r'\b' + x, t2) for x in w)
+                  p, r, a, s, b = has('point', 'pts'), has('rebound', 'reb'), has('assist', 'ast'), re.search(r'\bsteal|\bstl', t2), re.search(r'\bblock|\bblk', t2)
+                  if three and not (p or r or a):
+                      return '3-pointers made'
+                  if s or b:
+                      return None if p or r or a else 'steals + blocks' if s and b else 'steals' if s else 'blocks'
+                  return {(1, 1, 1): 'points + rebounds + assists', (1, 1, 0): 'points + rebounds', (1, 0, 1): 'points + assists', (0, 1, 1): 'rebounds + assists', (1, 0, 0): 'points', (0, 1, 0): 'rebounds', (0, 0, 1): 'assists'}.get((int(bool(p)), int(bool(r)), int(bool(a))))
+              pas, rush, rec = 'pass' in t, 'rush' in t or 'carr' in t, 'receiv' in t or 'reception' in t or 'catch' in t
+              if 'longest' in t:
+                  return 'longest completion' if 'completion' in t or pas else 'longest rush' if rush else 'longest reception' if rec else 'longest field goal' if 'field goal' in t else None
+              if 'interception' in t:
+                  return 'interceptions thrown' if pos == 'QB' else 'defensive interceptions'
+              if 'touchdown' in t or re.search(r'\btds?\b', t):
+                  return 'passing TDs' if pas and not rush else 'Anytime TD' if 'anytime' in t or 'scorer' in t else None
+              if 'attempt' in t or 'carr' in t:
+                  return 'pass attempts' if pas else 'rushing attempts' if rush else None
+              if 'completion' in t:
+                  return 'completions'
+              if 'yard' in t or 'yds' in t:
+                  return {(1, 1, 0): 'passing + rushing yards', (0, 1, 1): 'rushing + receiving yards', (1, 0, 0): 'passing yards', (0, 1, 0): 'rushing yards', (0, 0, 1): 'receiving yards'}.get((int(pas), int(rush), int(rec)))
+              if rec:
+                  return 'receptions'
+              if 'field goal' in t:
+                  return 'field goals made'
+              if 'extra point' in t or 'pat' in re.findall(r'[a-z]+', t):
+                  return 'extra points made'
+              if 'kicking' in t:
+                  return 'total kicking points'
+              if 'sack' in t:
+                  return 'sacks'
+              return 'tackles + assists' if 'tackle' in t else None
+          def implied(price):
+              return None if not price else 100 / (price + 100) if price > 0 else -price / (-price + 100)
+          out = {'at': now.strftime('%Y-%m-%dT%H:%MZ'), 'when': dict(old.get('when', {})), 'lines': dict(old.get('lines', {}))}
+          unknown, sample = collections.Counter(), None
+          for sport, (site, core, ahead) in SPORTS.items():
+              data = dict(old.get(sport, {}))
+              roster = {str(p[3]): p for p in rosters[sport]['players'] if len(p) > 3 and p[3]}
+              names = collections.defaultdict(list)
+              for pid, p in roster.items():
+                  names[plain(p[0])].append(pid)
+              days = [(now + datetime.timedelta(n)).strftime('%Y%m%d') for n in range(-1, ahead)]
+              events = {e['id']: e for d in days for e in safe(SITE + site + '/scoreboard?dates=' + d).get('events', [])}
+              games = {}
+              for i, e in events.items():
+                  if when(e['date']) <= now or e.get('status', {}).get('type', {}).get('name') in ('STATUS_POSTPONED', 'STATUS_CANCELED'):
+                      continue
+                  comp = e['competitions'][0]
+                  side = {c['homeAway']: c['team'].get('abbreviation', '') for c in comp['competitors']}
+                  games[i] = (e['date'], side.get('away'), side.get('home'))
+                  odds = (comp.get('odds') or [None])[0]
+                  if odds and (odds.get('details') or odds.get('overUnder')):
+                      row = [odds.get('details'), odds.get('overUnder')]
+                      first = (out['lines'].get(i) or [None, None, row])[2]
+                      out['lines'][i] = row + [first]
+              found = {i: collections.defaultdict(dict) for i in games}
+              # DraftKings, through ESPN's odds feed
+              def board(i):
+                  rows, page = [], 1
+                  while page < 8:
+                      d = safe(f'{CORE}{core}/events/{i}/competitions/{i}/odds/100/propBets?lang=en&region=us&limit=1000&page={page}')
+                      rows += d.get('items', [])
+                      if page >= (d.get('pageCount') or 1):
+                          break
+                      page += 1
+                  return i, rows
+              with ThreadPoolExecutor(4) as pool:
+                  boards = list(pool.map(board, games))
+              dk = 0
+              for i, rows in boards:
+                  offers = collections.defaultdict(lambda: collections.defaultdict(list))
+                  for x in rows:
+                      sample = sample or x
+                      pid = re.search(r'/athletes/(\d+)', json.dumps(x.get('athlete') or {}))
+                      if not pid:
+                          continue
+                      pid = pid.group(1)
+                      kind = x.get('type') or {}
+                      label = str(kind.get('name') or kind.get('description') or '')
+                      cat = category(sport, label, roster.get(pid, ['', '', ''])[2])
+                      if not cat:
+                          unknown[sport + ': ' + label] += 1
+                          continue
+                      now_ = x.get('current') or x.get('odds') or {}
+                      line = next((n for n in (number(now_.get(k)) for k in ('target', 'total', 'line')) if n is not None), None)
+                      price = (x.get('odds') or {}).get('american') or now_.get('american') or now_.get('odds')
+                      offers[pid][cat].append((None if 'milestone' in label.lower() else line, implied(number(price)) if price else None))
+                  for pid, cats in offers.items():
+                      for cat, list_ in cats.items():
+                          # The main line is the half point that comes as an over and under pair. With several, take the most even
+                          by = collections.defaultdict(list)
+                          for line, p in list_:
+                              if line is not None and line % 1 == .5:
+                                  by[line].append(p)
+                          pairs = sorted(l for l, ps in by.items() if len(ps) >= 2)
+                          def tilt(l):
+                              ps = [p for p in by[l] if p is not None]
+                              return abs(ps[0] - ps[1]) if len(ps) >= 2 else 1
+                          main = min(pairs, key=lambda l: (tilt(l), abs(pairs.index(l) - (len(pairs) - 1) / 2))) if pairs else None
+                          found[i][pid][cat] = [None if cat == 'Anytime TD' else main, 1]
+                          dk += 1
+              # Kalshi: one market per player per number, like "Jahmyr Gibbs: 80+". The one priced nearest 50% is its line
+              ka = 0
+              if games:
+                  for series, cat in SERIES[sport].items():
+                      ladder, cursor = collections.defaultdict(list), ''
+                      for _ in range(6):
+                          d = safe(f'{KALSHI}?limit=1000&status=open&series_ticker={series}' + (f'&cursor={cursor}' if cursor else ''))
+                          for m in d.get('markets', []):
+                              who = str(m.get('yes_sub_title') or m.get('title') or '').split(':')[0]
+                              day = re.search(r'-(\d\d)([A-Z]{3})(\d\d)', str(m.get('event_ticker')))
+                              if day and names.get(plain(who)):
+                                  ladder[plain(who), ''.join(day.groups())].append(m)
+                          cursor = d.get('cursor')
+                          time.sleep(.15)
+                          if not cursor:
+                              break
+                      for (who, day), markets in ladder.items():
+                          date = datetime.datetime.strptime(day.title(), '%y%b%d').date()
+                          for pid in names[who]:
+                              team = roster[pid][1]
+                              i = next((i for i, g in games.items() if team in g[1:] and abs(((when(g[0]) - datetime.timedelta(hours=5)).date() - date).days) == 0), None)
+                              if not i:
+                                  continue
+                              best = None
+                              for m in markets:
+                                  bid, ask, strike = number(m.get('yes_bid_dollars')), number(m.get('yes_ask_dollars')), number(m.get('floor_strike'))
+                                  if strike is None or bid is None or ask is None or not bid or ask >= 1 or ask - bid > .2:
+                                      continue
+                                  off = abs((bid + ask) / 2 - .5)
+                                  if off <= .2 and (best is None or off < best[0]):
+                                      best = (off, strike)
+                              row = found[i][pid].setdefault(cat, [None, 0])
+                              if row[0] is None and best and cat != 'Anytime TD':
+                                  row[0] = best[1]
+                              row[1] |= 2
+                              ka += 1
+              listed = 0
+              for i, people in found.items():
+                  out['when'][i] = games[i][0]
+                  if not people:
+                      continue # Not posted yet, or the feed missed: keep whatever was known before
+                  before = data.get(i, {})
+                  if not any(src & 1 for cats in people.values() for _, src in cats.values()) and any(v[2] & 1 for cats in before.values() for v in cats.values()):
+                      continue # DraftKings didn't answer this time, so keep its last board
+                  # Kept as [line now, line when first seen, who lists it: 1 DraftKings, 2 Kalshi, 3 both]
+                  data[i] = {pid: {cat: [line, next((v for v in ((before.get(pid) or {}).get(cat) or [None, None])[1::-1] if v is not None), line), src] for cat, (line, src) in cats.items()} for pid, cats in people.items()}
+                  listed += 1
+              keep = 22 if sport == 'NFL' else 12
+              data = {i: v for i, v in data.items() if i in out['when'] and when(out['when'][i]) > now - datetime.timedelta(days=keep)}
+              out[sport] = data
+              print(sport, len(games), 'games ahead,', listed, 'with props posted,', dk, 'DraftKings listings,', ka, 'Kalshi listings')
+          live = set(out['NFL']) | set(out['NBA']) | {i for i, d in out['when'].items() if when(d) > now}
+          out['when'] = {i: d for i, d in out['when'].items() if i in live}
+          out['lines'] = {i: v for i, v in out['lines'].items() if i in live}
+          print('feed sample:', json.dumps(sample)[:600])
+          print('prop names not used:', unknown.most_common(40))
+          print('failed requests:', len(failures), failures[:4])
+          json.dump(out, open('public/props.json', 'w'), separators=(',', ':'), sort_keys=True)
+          PY
+          git config user.name roster-bot
+          git config user.email roster-bot@users.noreply.github.com
+          git add public/props.json
+          git diff --cached --quiet || (git commit -m "Update props" && git pull --rebase && git push)

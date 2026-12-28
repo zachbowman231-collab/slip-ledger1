@@ -87,6 +87,20 @@ jobs:
           whole = lambda v: int(v) if v is not None and v == int(v) else v
           for part in ('NFL', 'NBA', 'NFL_prev', 'NBA_prev'):
               out[part] = {k: [[g[0][:16] + 'Z', g[1], {n: whole(v) for n, v in g[2].items() if n in USED}, g[3]] for g in logs] for k, logs in out[part].items()}
+          # Stat names are written once per sport instead of once per game, which makes the file about a third of the size again
+          def pack(people):
+              cols, at, done = [], {}, {}
+              for k, logs in people.items():
+                  names = sorted({n for g in logs for n in g[2]})
+                  for n in names:
+                      if n not in at:
+                          at[n] = len(cols)
+                          cols.append(n)
+                  done[k] = [[at[n] for n in names]] + [[g[0], g[1], g[3]] + [g[2].get(n, '') for n in names] for g in logs]
+              return {'cols': cols, 'p': done}
+          for part in ('NFL', 'NBA', 'NFL_prev', 'NBA_prev'):
+              out[part] = pack(out[part])
+          out['v'] = 2
           json.dump(out, open('public/research.json', 'w'), separators=(',', ':'))
           PY
           git config user.name roster-bot
