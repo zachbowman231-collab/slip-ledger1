@@ -1,0 +1,76 @@
+name: Check the app
+on:
+  workflow_dispatch:
+  push:
+    paths: ['public/index.html', 'src/**', '.github/workflows/check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Open the app and tap through every tab
+        run: |
+          mkdir -p /tmp/check && cd /tmp/check
+          cat > fake.js <<'SLIP_END'
+          // In-memory stand-in for Supabase, for testing only
+          (()=>{
+          window.__log=[];
+          const day=(b=0)=>{const d=new Date();d.setDate(d.getDate()-b);return d.toLocaleDateString('en-CA')};
+          const ME='u1';let nid=1000;
+          const DB=window.__db={
+           profiles:[{id:'u1',name:'Zach',unit:10,roi_goal:5,grp:'abc123',avatar:''},{id:'u2',name:'Mike',unit:20,roi_goal:5,grp:'abc123'},{id:'u3',name:'Tina',unit:5,roi_goal:5,grp:'abc123'}],
+           bets:[],posts:[{id:1,user_id:'u2',board:'group',body:'Fade tired legs on Sunday night',created_at:new Date().toISOString(),color:''},{id:2,user_id:'u1',board:'group',body:'Windy in BUF, look at unders',created_at:new Date().toISOString(),color:''},{id:3,user_id:'u1',board:'~string',body:'1>2',created_at:new Date().toISOString()}],
+           crews:[{id:1,name:'Sunday crew',owner:'u1',members:['u1','u2']}],tails:[],reactions:[],comments:[],ratings:[],goals:[{user_id:'u1',data:{start:500,withdrawn:0,list:[{metric:'Units',target:50}]}}],saved:[]};
+          const L=['Josh Allen passing yards over 224.5','Saquon Barkley rushing yards over 71.5','Chiefs -3.5','Celtics Moneyline','Jalen Brunson points over 27.5'];
+          for(let i=0;i<90;i++){const st=i<4?'Open':['Won','Lost','Lost','Won','Push'][i%5],o=[-110,120,-150,240][i%4],par=i%6===0;DB.bets.push({id:i+1,user_id:i%4===3?'u2':'u1',placed:day(Math.floor(i/2)),book:['FanDuel','DraftKings','BetMGM','Caesars'][i%4],sport:i%2?'NBA':'NFL',type:par?'Parlay':'Straight',legs:par?L[i%5]+' @ -110\n'+L[(i+1)%5]+' @ -110':L[i%5],odds:o,stake:10+i%3*5,payout:+((10+i%3*5)*(o>0?1+o/100:1+100/-o)).toFixed(2),status:st,bonus:false,market:'Player prop',notes:'',stars:i%5,ladder:null,category:'',subcategory:'',legres:{},promo:'',boost:0,promoval:0,picks:'',vs:null})}
+          class Q{constructor(t){this.t=t;this.f=[];this.op='select';this.r=null}
+           select(){return this}insert(x){this.op='insert';this.x=[].concat(x);return this}update(x){this.op='update';this.x=x;return this}delete(){this.op='delete';return this}
+           eq(k,v){this.f.push(r=>String(r[k])===String(v));return this}
+           like(k,v){const re=new RegExp('^'+v.replace(/[%*]/g,'.*')+'$','s');this.f.push(r=>re.test(r[k]||''));return this}
+           or(s){this.f.push(r=>!(r.board||'').startsWith('~'));return this}
+           in(k,v){this.f.push(r=>v.includes(r[k]));return this}
+           order(k,o){(this.o||=[]).push([k,o?.ascending!==false]);return this}range(a,b){this.r=[a,b];return this}limit(n){this.r=[0,n-1];return this}
+           then(ok,no){return new Promise(r=>setTimeout(()=>r(this.run()),15)).then(ok,no)}
+           run(){window.__log.push([this.t,this.op]);const T=DB[this.t];if(!T)return{data:null,error:{message:'relation does not exist'}};const m=r=>this.f.every(f=>f(r));
+            if(this.op==='insert'){for(const x of this.x){if((x.body||'').length>2000)return{data:null,error:{message:'too long'}};T.push({id:++nid,user_id:ME,created_at:new Date().toISOString(),board:'',color:'',legres:{},status:'Open',...JSON.parse(JSON.stringify(x))})}return{data:null,error:null}}
+            if(this.op==='update'){T.filter(m).forEach(r=>Object.assign(r,JSON.parse(JSON.stringify(this.x))));return{data:null,error:null}}
+            if(this.op==='delete'){DB[this.t]=T.filter(r=>!m(r));return{data:null,error:null}}
+            let d=T.filter(m).slice();for(const[k,a]of(this.o||[]).reverse())d.sort((x,y)=>(x[k]>y[k]?1:x[k]<y[k]?-1:0)*(a?1:-1));if(this.r)d=d.slice(this.r[0],this.r[1]+1);return{data:JSON.parse(JSON.stringify(d)),error:null}}}
+          window.supabase={createClient:()=>{const s={user:{id:ME},access_token:'x'},cb=[];return{from:t=>new Q(t),auth:{onAuthStateChange(f){cb.push(f);setTimeout(()=>f('SIGNED_IN',s),5)},async getSession(){return{data:{session:s},error:null}},async signOut(){cb.forEach(f=>f('SIGNED_OUT',null))},async signInWithPassword(){return{data:{session:s},error:null}},async updateUser(){return{error:null}}}}}};
+          })();
+          SLIP_END
+          cat > check.mjs <<'SLIP_END'
+          // Opens the app the way a phone would, with made-up accounts and bets, and fails if anything breaks. It never touches the real site or database.
+          import { chromium, webkit } from 'playwright'; import { createServer } from 'node:http'; import { readFileSync, existsSync } from 'node:fs'; import { join, normalize } from 'node:path';
+          const root = process.env.SITE || 'public', bad = [], fake = readFileSync('fake.js', 'utf8'), page_ = readFileSync(join(root, 'index.html'), 'utf8');
+          const check = (name, ok, more = '') => { console.log((ok ? 'ok    ' : 'BROKEN') + ' ' + name + (more ? ' ' + more : '')); if (!ok) bad.push(name); };
+          check('the page is complete', page_.trimEnd().endsWith('</html>') && page_.length > 3e5, page_.length + ' characters');
+          for (const f of ['rosters.json', 'research.json', 'matchups.json', 'results.json', 'props.json']) { let ok = true; if (existsSync(join(root, f))) try { JSON.parse(readFileSync(join(root, f), 'utf8')); } catch { ok = false; } check(f + ' can be read', ok); }
+          let n = 0; for (const m of page_.matchAll(/<script>([\s\S]*?)<\/script>/g)) { let why = ''; try { new Function('return async()=>{' + m[1] + '\n}'); } catch (e) { why = e.message; } check('script ' + ++n + ' has no typing mistakes', !why, why); }
+          const site = createServer((q, a) => { const p = join(root, normalize(decodeURIComponent(q.url.split('?')[0])).replace(/^(\.\.[/\\])+/, '')), f = existsSync(p) && !p.endsWith('/') ? p : join(root, 'index.html'); if (q.url.startsWith('/api/')) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'content-type': f.endsWith('.json') ? 'application/json' : f.endsWith('.html') ? 'text/html' : 'application/octet-stream' }); a.end(readFileSync(f)); }).listen(8199);
+          // Chrome decides pass or fail. Safari's engine, the one iPhones use, only warns until it has proven itself here
+          for (const [engine, name_, strict] of [[chromium, 'Chrome', true], [webkit, 'iPhone Safari', false]]) {
+            if (bad.length) break; const start = bad.length, soft = []; let b; try { b = await engine.launch(); } catch (e) { console.log(name_ + ' is not available here, skipped'); if (strict) bad.push('Chrome could not start'); continue; }
+            const test = (n, ok, more) => { check(name_ + ': ' + n, ok, more); if (!ok && !strict) { bad.pop(); soft.push(n + ' ' + more); } };
+            try { const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await c.newPage(), errs = [];
+            pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED/.test(m.text())) errs.push(m.text().slice(0, 200)); }); pg.on('dialog', d => d.dismiss().catch(() => {}));
+            await pg.route('**/*', r => { const u = r.request().url(); return /supabase[^/]*\.js/.test(u) ? r.fulfill({ contentType: 'text/javascript', body: fake }) : u.startsWith('http://localhost:8199') || u.startsWith('data:') || u.startsWith('blob:') ? r.continue() : r.abort(); });
+            await pg.goto('http://localhost:8199/'); let open = true; try { await pg.waitForSelector('#tabbar button', { state: 'visible', timeout: 30000 }); } catch { open = false; } test('the app opens', open, errs[0] || '');
+            if (open) { await pg.waitForTimeout(2000);
+              const tabs = await pg.locator('#tabbar button').count(), shut = async () => { if (await pg.locator('[data-shclose]:visible').count()) { await pg.locator('[data-shclose]').first().click({ timeout: 3000 }).catch(() => {}); await pg.waitForTimeout(450); } }; for (let i = 0; i < tabs; i++) { const before = errs.length; await pg.locator('#tabbar button').nth(i).click({ timeout: 5000 }).catch(e => errs.push('could not tap: ' + e.message.split('\n')[0])); await pg.waitForTimeout(1500); if (await pg.locator('#sheet button:not([data-shclose]):visible').count()) { await pg.locator('#sheet button:not([data-shclose]):visible').first().click({ timeout: 3000 }).catch(() => {}); await pg.waitForTimeout(1200); } const subs = await pg.locator('#subnav button:visible').count(); for (let k = 0; k < subs; k++) { await pg.locator('#subnav button:visible').nth(k).click({ timeout: 4000 }).catch(() => {}); await pg.waitForTimeout(500); await shut(); } const logged = await pg.evaluate(() => { const x = JSON.parse(localStorage.getItem('slip-errors') || '[]').map(e => e.m); localStorage.removeItem('slip-errors'); return x; }).catch(() => []); errs.push(...logged); const row_ = pg.locator('details.brow:visible > summary').first(); if (await row_.count()) { await row_.click({ timeout: 3000 }).catch(() => {}); await pg.waitForTimeout(700); } const huge = await pg.evaluate(() => [...document.querySelectorAll('svg.spi, svg.ic')].filter(e => e.getBoundingClientRect().width > 80).length).catch(() => 0); if (huge) errs.push(huge + ' icon is far too big'); const words = (await pg.locator('main').innerText().catch(() => '')).trim().length; test('tab ' + (i + 1) + ' of ' + tabs + ' works', errs.length === before && words > 20, errs[before] || ''); }
+            }
+            } catch (e) { if (strict) bad.push(e.message.split('\n')[0]); else soft.push(e.message.split('\n')[0]); }
+            await b.close().catch(() => {}); if (soft.length) console.log('::warning::iPhone Safari had trouble with: ' + soft.join(' | ').slice(0, 600));
+          }
+          site.close(); if (bad.length) { console.log(`::error::This upload has a problem: ${bad.join(', ')}. Upload the last good version to undo it.`); process.exit(1); } console.log('Everything looks good.'); process.exit(0);
+          SLIP_END
+          npm init -y > /dev/null
+          npm install --silent playwright@1
+          npx playwright install --with-deps chromium webkit > /dev/null
+          SITE="$GITHUB_WORKSPACE/public" node check.mjs

@@ -3,6 +3,12 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '20 0,13,15,17,19,21,23 * * *'
+  # GitHub often skips scheduled runs, so this also follows the results job, which runs about hourly
+  workflow_run:
+    workflows: ['Update results']
+    types: [completed]
+concurrency:
+  group: props
 permissions:
   contents: write
 jobs:
@@ -10,7 +16,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: |
+      - id: due
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          # After results: only when the lines are over 100 minutes old, and not in the middle of the night
+          import datetime, json, os
+          now = datetime.datetime.now(datetime.timezone.utc)
+          try:
+              age = (now - datetime.datetime.fromisoformat(json.load(open('public/props.json'))['at'].replace('Z', '+00:00'))).total_seconds() / 60
+          except Exception:
+              age = 9999
+          go = os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch' or (age > 100 and not 5 <= now.hour < 12)
+          print('go=' + ('yes' if go else 'no'))
+          PY
+      - if: steps.due.outputs.go == 'yes'
+        run: |
           python3 - <<'PY'
           # Who has a player prop posted, and at what number. DraftKings' board through ESPN, plus Kalshi's public market list.
           # Neither needs a key or an account. The app uses this to hide players nobody is offering.
