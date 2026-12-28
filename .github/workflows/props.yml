@@ -151,7 +151,7 @@ jobs:
                   return i, rows
               with ThreadPoolExecutor(4) as pool:
                   boards = list(pool.map(board, games))
-              dk = 0
+              dk, chance = 0, {}
               for i, rows in boards:
                   offers = collections.defaultdict(lambda: collections.defaultdict(list))
                   for x in rows:
@@ -183,6 +183,10 @@ jobs:
                               return abs(ps[0] - ps[1]) if len(ps) >= 2 else 1
                           main = min(pairs, key=lambda l: (tilt(l), abs(pairs.index(l) - (len(pairs) - 1) / 2))) if pairs else None
                           found[i][pid][cat] = [None if cat == 'Anytime TD' else main, 1]
+                          if cat == 'Anytime TD':
+                              ps = [p for _, p in list_ if p]
+                              if ps:
+                                  chance[i, pid] = round(100 * max(ps))  # what the price says, with the book's cut still in it
                           dk += 1
               # Kalshi: one market per player per number, like "Jahmyr Gibbs: 80+". The one priced nearest 50% is its line
               ka = 0
@@ -229,7 +233,7 @@ jobs:
                   if not any(src & 1 for cats in people.values() for _, src in cats.values()) and any(v[2] & 1 for cats in before.values() for v in cats.values()):
                       continue # DraftKings didn't answer this time, so keep its last board
                   # Kept as [line now, line when first seen, who lists it: 1 DraftKings, 2 Kalshi, 3 both]
-                  data[i] = {pid: {cat: [line, next((v for v in ((before.get(pid) or {}).get(cat) or [None, None])[1::-1] if v is not None), line), src] for cat, (line, src) in cats.items()} for pid, cats in people.items()}
+                  data[i] = {pid: {cat: [line, next((v for v in ((before.get(pid) or {}).get(cat) or [None, None])[1::-1] if v is not None), line), src] + ([chance[i, pid]] if cat == 'Anytime TD' and (i, pid) in chance else []) for cat, (line, src) in cats.items()} for pid, cats in people.items()}
                   listed += 1
               keep = 22 if sport == 'NFL' else 12
               data = {i: v for i, v in data.items() if i in out['when'] and when(out['when'][i]) > now - datetime.timedelta(days=keep)}
@@ -238,6 +242,22 @@ jobs:
           live = set(out['NFL']) | set(out['NBA']) | {i for i, d in out['when'].items() if when(d) > now}
           out['when'] = {i: d for i, d in out['when'].items() if i in live}
           out['lines'] = {i: v for i, v in out['lines'].items() if i in live}
+          # The last line before each game, kept for good so projections can be graded against real sportsbook numbers
+          try:
+              kept = json.load(open('public/lines.json'))
+          except (OSError, ValueError):
+              kept = {}
+          for sport in SPORTS:
+              book = kept.setdefault(sport, {})
+              for i, people in out[sport].items():
+                  if i in book or not out['when'].get(i) or when(out['when'][i]) > now:
+                      continue
+                  row = {pid: {cat: (v[3] if len(v) > 3 else None) if cat == 'Anytime TD' else v[0] for cat, v in cats.items()} for pid, cats in people.items()}
+                  row = {pid: {c: v for c, v in cats.items() if v is not None} for pid, cats in row.items()}
+                  book[i] = [out['when'][i], {pid: c for pid, c in row.items() if c}, out['lines'].get(i, [None, None])[:2]]
+              kept[sport] = dict(sorted(book.items(), key=lambda x: x[1][0])[-(330 if sport == 'NFL' else 900):])
+          print('lines kept:', {s: len(b) for s, b in kept.items()})
+          json.dump(kept, open('public/lines.json', 'w'), separators=(',', ':'), sort_keys=True)
           print('feed sample:', json.dumps(sample)[:600])
           print('prop names not used:', unknown.most_common(40))
           print('failed requests:', len(failures), failures[:4])
@@ -245,5 +265,5 @@ jobs:
           PY
           git config user.name roster-bot
           git config user.email roster-bot@users.noreply.github.com
-          git add public/props.json
+          git add public/props.json public/lines.json
           git diff --cached --quiet || (git commit -m "Update props" && for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep $((i * 4)); done; exit 1) # another job may save at the same moment, so try again
