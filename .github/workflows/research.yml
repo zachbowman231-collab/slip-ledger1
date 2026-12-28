@@ -28,7 +28,10 @@ jobs:
           season = {'NFL': today.year if today.month >= 8 else today.year - 1, 'NBA': today.year + 1 if today.month >= 10 else today.year}
           def number(text):
               try:
-                  return float(str(text).split('-')[0].split('/')[0].replace(',', ''))
+                  # A leading minus is a real loss of yards, not a "made-attempted" pair
+                  t = str(text).strip().replace(',', '')
+                  sign, t = (-1, t[1:]) if t.startswith('-') else (1, t)
+                  return sign * float(t.split('-')[0].split('/')[0])
               except ValueError:
                   return None
           def log(sport, p, year=None):
@@ -80,7 +83,7 @@ jobs:
           print('errors:', len(errors), errors[:3])
           assert out['NFL'] or out['NBA'], 'No game logs returned'
           # Keep only the stats the app uses, as whole numbers where possible: about a third of the size, so phones load it faster
-          USED = {'passingYards', 'passingTouchdowns', 'completions', 'passingAttempts', 'interceptions', 'rushingYards', 'rushingAttempts', 'rushingTouchdowns', 'longRushing', 'receivingYards', 'receptions', 'receivingTargets', 'receivingTouchdowns', 'longReception', 'fieldGoalsMade', 'extraPointsMade', 'totalKickingPoints', 'longFieldGoalMade', 'totalTackles', 'sacks', 'points', 'totalRebounds', 'assists', 'steals', 'blocks', 'threePointFieldGoalsMade', 'minutes'}
+          USED = {'passingYards', 'passingTouchdowns', 'completions', 'passingAttempts', 'interceptions', 'longPassing', 'rushingYards', 'rushingAttempts', 'rushingTouchdowns', 'longRushing', 'receivingYards', 'receptions', 'receivingTargets', 'receivingTouchdowns', 'longReception', 'fieldGoalsMade', 'extraPointsMade', 'totalKickingPoints', 'longFieldGoalMade', 'totalTackles', 'sacks', 'points', 'totalRebounds', 'assists', 'steals', 'blocks', 'threePointFieldGoalsMade', 'minutes'}
           whole = lambda v: int(v) if v is not None and v == int(v) else v
           for part in ('NFL', 'NBA', 'NFL_prev', 'NBA_prev'):
               out[part] = {k: [[g[0][:16] + 'Z', g[1], {n: whole(v) for n, v in g[2].items() if n in USED}, g[3]] for g in logs] for k, logs in out[part].items()}
