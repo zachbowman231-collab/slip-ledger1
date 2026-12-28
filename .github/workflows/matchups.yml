@@ -97,7 +97,15 @@ jobs:
                   try:
                       side = {c['homeAway']: c for c in e['competitions'][0]['competitors']}
                       a, h = side['away'], side['home']
-                      scores.append([e['date'], a['team']['abbreviation'], h['team']['abbreviation'], int(a['score']), int(h['score'])])
+                      row = [e['date'], a['team']['abbreviation'], h['team']['abbreviation'], int(a['score']), int(h['score'])]
+                      # Points by quarter, for half and quarter lines
+                      try:
+                          parts = [[int(float(q.get('value', q.get('displayValue')))) for q in side_.get('linescores') or []] for side_ in (a, h)]
+                          if all(len(p) >= 4 for p in parts):
+                              row += parts
+                      except (ValueError, TypeError):
+                          pass
+                      scores.append(row)
                   except (KeyError, ValueError, TypeError):
                       pass
               out[sport + '_scores'] = sorted(scores)
@@ -110,7 +118,7 @@ jobs:
                       if odds:
                           listed[e['id']] = {'details': odds.get('details'), 'overUnder': odds.get('overUnder')}
               out[sport + '_lines'] = listed
-              print(sport, len(scores), 'scores,', len(listed), 'games with listed lines')
+              print(sport, len(scores), 'scores,', sum(len(s) > 5 for s in scores), 'with quarters,', len(listed), 'games with listed lines')
               out[sport] = sorted(games, key=lambda g: g[1])
               print(sport, len(events), 'finished games,', len(games), 'team rows')
               if games:

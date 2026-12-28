@@ -70,6 +70,12 @@ jobs:
                           game = {'sport': sport, 'date': e['date'], 'away': a['team'].get('abbreviation', ''), 'home': h['team'].get('abbreviation', ''), 'as': int(a['score']), 'hs': int(h['score'])}
                       except (KeyError, ValueError):
                           continue
+                      try:
+                          parts = [[int(float(q.get('value', q.get('displayValue')))) for q in t.get('linescores') or []] for t in (a, h)]
+                          if all(parts):
+                              game['aq'], game['hq'] = parts
+                      except (ValueError, TypeError):
+                          pass
                       old = out.get(e['id'])
                       if sport in ('NFL', 'NBA'):
                           # Re-read games from the last two days in case ESPN corrects a stat
