@@ -89,15 +89,57 @@ async function askOdds(path, params, env, books) {
   return { data: await r.json(), left: left === null ? null : Number(left) };
 }
 
-async function odds(request, url, env) {
-  if (!env.ODDS_KEY) return json({ ready: false });
-  // Only people logged in to the app can spend price checks
+// Only people logged in to the app can spend price checks
+async function notMember(request) {
   const token = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
   if (!token) return json({ ready: true, error: 'Log in first.' }, 401);
   const who = await fetch(SUPABASE[0] + '/auth/v1/user', { headers: { apikey: SUPABASE[1], authorization: 'Bearer ' + token } });
-  if (!who.ok) return json({ ready: true, error: 'Log in again to see prices.' }, 401);
+  return who.ok ? null : json({ ready: true, error: 'Log in again to see prices.' }, 401);
+}
+
+// SportsGameOdds: one check covers one game, with every market and sportsbook in it. The key lives only here, as a Cloudflare secret named SGO_KEY.
+const SGO = 'https://api.sportsgameodds.com/v2', SGO_HOURS = { NFL: 192, NCAAF: 192, NBA: 48, NHL: 48, NCAAB: 24 };
+const SGO_LINES = ['game', '1h', '2h', '1q', '2q', '3q', '4q'].flatMap(p => ['points-away-P-ml-away', 'points-home-P-ml-home', 'points-away-P-sp-away', 'points-home-P-sp-home', 'points-all-P-ou-over', 'points-all-P-ou-under'].map(x => x.replace('P', p)));
+const SGO_PROPS = {
+  NFL: ['passing_yards', 'passing_touchdowns', 'passing_completions', 'passing_longestCompletion', 'passing+rushing_yards', 'passing_attempts', 'passing_interceptions', 'rushing_yards', 'rushing_attempts', 'rushing_longestRush', 'receiving_yards', 'receiving_receptions', 'receiving_longestReception', 'rushing+receiving_yards', 'fieldGoals_made', 'extraPoints_kicksMade', 'kicking_totalPoints', 'defense_combinedTackles', 'defense_sacks', 'defense_interceptions'],
+  NBA: ['points', 'rebounds', 'assists', 'threePointersMade', 'points+rebounds+assists', 'points+rebounds', 'points+assists', 'rebounds+assists', 'steals', 'blocks', 'blocks+steals']
+};
+const sgoKept = new Map();
+async function askSgo(path, params, env) {
+  const r = await fetch(`${SGO}${path}?${new URLSearchParams(params)}`, { headers: { 'x-api-key': env.SGO_KEY } }), text = await r.text(); if (r.ok) return text;
+  let why = ''; try { why = String(JSON.parse(text).error || ''); } catch {}
+  throw Object.assign(new Error(r.status === 401 || r.status === 403 ? 'The SportsGameOdds key wasn’t accepted. Check the SGO_KEY secret in Cloudflare.' : r.status === 429 ? 'SportsGameOdds says you’ve reached a limit. Wait a minute. If it keeps happening, this month’s free checks are used up.' : `SportsGameOdds answered ${r.status}${why ? ': ' + why.slice(0, 120) : ''}.`), { status: r.status });
+}
+async function sgoLeft(env) {
+  const old = sgoKept.get('usage'); if (old && Date.now() - old.at < 6e5) return old.left;
+  const m = JSON.parse(await askSgo('/account/usage', {}, env)).data?.rateLimits?.['per-month'] || {}, left = Number(m['max-entities']) - Number(m['current-entities']), out = Number.isFinite(left) ? Math.max(0, left) : null;
+  sgoKept.set('usage', { at: Date.now(), left: out }); return out;
+}
+async function sgo(request, url, env) {
+  if (!env.SGO_KEY) return json({ ready: false, error: 'SportsGameOdds isn’t set up yet.' }, 400);
+  const no = await notMember(request); if (no) return no;
+  const sport = url.searchParams.get('sport'), game = url.searchParams.get('id') || ''; if (!Object.hasOwn(SGO_HOURS, sport)) return json({ ready: true, error: 'Unknown sport.' }, 400);
+  if (game && (!/^[\w-]{6,80}$/.test(game) || !Object.hasOwn(SGO_PROPS, sport))) return json({ ready: true, error: 'Unknown game.' }, 400);
+  const key = game ? 'g|' + game : 'l|' + sport, old = sgoKept.get(key);
+  // The numbers are passed along as they came. The browser picks out what it needs, which keeps this quick
+  const send = (x, fresh) => new Response(x.text, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-at': String(x.at), 'x-fresh': fresh ? '1' : '0' } });
+  if (old && Date.now() - old.at < 6e5) return send(old, false);
+  const now = Date.now(), props = game && ['touchdowns-PLAYER_ID-game-yn-yes', 'touchdowns-PLAYER_ID-game-yn-no'].filter(() => sport === 'NFL').concat(SGO_PROPS[sport].flatMap(k => [`${k}-PLAYER_ID-game-ou-over`, `${k}-PLAYER_ID-game-ou-under`]));
+  try {
+    const text = await askSgo('/events', game ? { eventIDs: game, oddIDs: props.join(',') } : { leagueID: sport, oddsAvailable: 'true', startsAfter: new Date(now).toISOString(), startsBefore: new Date(now + SGO_HOURS[sport] * 36e5).toISOString(), limit: '50', oddIDs: SGO_LINES.join(',') }, env), x = { at: now, text };
+    sgoKept.delete('usage'); for (const [k, v] of sgoKept) if (now - v.at > 6e5) sgoKept.delete(k); if (sgoKept.size > 12) sgoKept.clear(); sgoKept.set(key, x); return send(x, true);
+  } catch (err) { return json({ ready: true, error: err.status ? err.message : 'Couldn’t reach SportsGameOdds. Try again soon.' }, 502); }
+}
+
+async function odds(request, url, env) {
+  if (!env.ODDS_KEY && !env.SGO_KEY) return json({ ready: false });
+  const no = await notMember(request); if (no) return no;
   const sport = url.searchParams.get('sport'), market = url.searchParams.get('m') || '';
-  if (url.searchParams.has('status')) { const { left } = await askOdds('', {}, env); return json({ ready: true, left }); }
+  if (url.searchParams.has('status')) {
+    if (!env.SGO_KEY) { const { left } = await askOdds('', {}, env); return json({ ready: true, left }); }
+    try { return json({ ready: true, sgo: true, backup: !!env.ODDS_KEY, left: await sgoLeft(env) }); } catch (err) { return json({ ready: true, sgo: true, backup: !!env.ODDS_KEY, error: err.message }); }
+  }
+  if (!env.ODDS_KEY) return json({ ready: true, error: 'That price isn’t available from your odds source.' }, 400);
   if (!Object.hasOwn(ODDS_SPORT, sport)) return json({ ready: true, error: 'Unknown sport.' }, 400);
   const lines = market === 'lines', per = url.searchParams.get('per') || '', part = lines && Object.hasOwn(PERIOD_KEYS, per) ? PERIOD_KEYS[per] : '';
   if (lines && per && !part) return json({ ready: true, error: 'Unknown half or quarter.' }, 400);
@@ -157,6 +199,7 @@ export default {
         return r.ok ? new Response(r.body, { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300' } }) : json({ error: 'ESPN answered ' + r.status }, 502);
       } catch (err) { return json({ error: err.message }, 502); }
     }
+    if (url.pathname === '/api/sgo') return sgo(request, url, env);
     if (url.pathname === '/api/odds') { try { return await odds(request, url, env); } catch (err) { return json({ ready: true, error: err.status ? err.message : 'Couldn’t reach the odds service. Try again soon.' }, 502); } }
     if (url.pathname !== '/api/live') return env.ASSETS.fetch(request);
     if (url.searchParams.has('check')) {
