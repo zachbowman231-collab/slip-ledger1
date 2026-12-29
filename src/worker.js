@@ -141,6 +141,14 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/app.webmanifest') return new Response(JSON.stringify(MANIFEST), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'max-age=3600' } });
     if (Object.hasOwn(ICONS, url.pathname)) return new Response(Uint8Array.from(atob(ICONS[url.pathname]), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'max-age=604800' } });
+    if (url.pathname === '/api/news') {
+      // Only used if the browser can't reach ESPN itself
+      const path = { ...PATHS, MLB: 'baseball/mlb' }[url.searchParams.get('sport')]; if (!path) return json({ error: 'unknown sport' }, 400);
+      try {
+        const r = await fetch(`${BASE}${path}/news?limit=40`, { headers: { 'User-Agent': 'Mozilla/5.0' }, cf: { cacheTtl: 300, cacheEverything: true } });
+        return r.ok ? new Response(r.body, { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300' } }) : json({ error: 'ESPN answered ' + r.status }, 502);
+      } catch (err) { return json({ error: err.message }, 502); }
+    }
     if (url.pathname === '/api/injuries') {
       // Passed straight through; the browser picks out the names
       const sport = url.searchParams.get('sport'); if (sport !== 'NFL' && sport !== 'NBA') return json({ error: 'unknown sport' }, 400);
