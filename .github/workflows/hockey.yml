@@ -92,20 +92,43 @@ jobs:
               cols = sorted({n for l in logs.values() for g in l for n in g[3]})
               out['cols'], out['p'] = cols, {k: [[g[0], g[1], g[2]] + [g[3].get(c, '') for c in cols] for g in l] for k, l in logs.items()}
               out['players'], out['logsAt'] = players, out['at']
+              # Every final score this season, by period, for the Lines page
+              start = datetime.date(now.year if now.month >= 9 else now.year - 1, 10, 1)
+              days = [start + datetime.timedelta(n) for n in range((now.date() - start).days + 1)]
+              with ThreadPoolExecutor(8) as pool:
+                  boards = list(pool.map(lambda d: safe(SITE + '/scoreboard?dates=' + d.strftime('%Y%m%d')), days))
+              finals = {}
+              for e in [e for b in boards for e in b.get('events', [])]:
+                  try:
+                      if e.get('season', {}).get('type') not in (2, 3) or not e['status']['type'].get('completed'):
+                          continue
+                      side = {c['homeAway']: c for c in e['competitions'][0]['competitors']}
+                      row = [when(e['date']).strftime('%Y-%m-%dT%H:%MZ'), side['away']['team']['abbreviation'], side['home']['team']['abbreviation'], int(side['away']['score']), int(side['home']['score'])]
+                      row += [[int(number(x) or 0) for x in side[k].get('linescores', [])] for k in ('away', 'home')]
+                      finals[e['id']] = row
+                  except (KeyError, IndexError, TypeError, ValueError):
+                      continue
+              out['scores'] = sorted(finals.values(), key=lambda g: g[0])
+              print(len(finals), 'finals')
               print(len(players), 'players,', len(logs), 'with games. Stats:', cols)
           else:
-              for k in ('cols', 'p', 'players', 'logsAt'):
-                  out[k] = old[k]
+              for k in ('cols', 'p', 'players', 'logsAt', 'scores'):
+                  if k in old:
+                      out[k] = old[k]
           d = safe(SITE + '/injuries')
           hurt = {x['athlete']['displayName']: x['status'] for t in d.get('injuries', []) for x in t.get('injuries', []) if x.get('status') and (x.get('athlete') or {}).get('displayName')}
           out['injuries'] = hurt if d else old.get('injuries', {})
           # Posted lines: DraftKings, through ESPN's odds feed
           TYPES = {'total shots on goal': 'shots on goal', 'total points': 'points', 'total assists': 'assists', 'total saves': 'saves', 'anytime goalscorer': 'goals'}
-          games = {}
+          games, totals = {}, {}
           for n in range(-1, 3):
               for e in safe(SITE + '/scoreboard?dates=' + (now + datetime.timedelta(days=n)).strftime('%Y%m%d')).get('events', []):
                   if when(e['date']) > now and e.get('status', {}).get('type', {}).get('name') not in ('STATUS_POSTPONED', 'STATUS_CANCELED'):
                       games[e['id']] = e['date']
+                      o = ((e.get('competitions') or [{}])[0].get('odds') or [{}])[0] or {}
+                      if number(o.get('overUnder')):
+                          fav = 'home' if (o.get('homeTeamOdds') or {}).get('favorite') else 'away' if (o.get('awayTeamOdds') or {}).get('favorite') else ''
+                          totals[e['id']] = [fav, number(o['overUnder'])]
           known = {p[3] for p in out['players']}
           props, seen = {i: g for i, g in (old.get('props') or {}).items() if i in (old.get('when') or {}) and when(old['when'][i]) > now - datetime.timedelta(days=4)}, collections.Counter()
           def price(x):
@@ -147,6 +170,8 @@ jobs:
                       seen[cat] += 1
               props[i] = game
           out['props'] = props
+          # Total goals and who's favored, once a sportsbook has posted them
+          out['lines'] = {**{i: v for i, v in (old.get('lines') or {}).items() if i in props}, **totals}
           out['when'] = {**{i: t for i, t in (old.get('when') or {}).items() if i in props}, **games}
           print(len(games), 'games ahead. Lines:', dict(seen))
           print('failed requests:', len(errors), errors[:4])
