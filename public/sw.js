@@ -23,9 +23,9 @@ self.addEventListener('fetch', e => {
 // Phone alerts
 self.addEventListener('push', e => {
   let n = {}; try { n = e.data.json(); } catch {}
-  e.waitUntil(self.registration.showNotification(n.t || 'Slip Ledger', { body: n.b || '', tag: n.g || 'slip', icon: '/icon-192.png', badge: '/icon-192.png', data: { king: String(n.g || '').startsWith('k2') } }));
+  e.waitUntil(self.registration.showNotification(n.t || 'Slip Ledger', { body: n.b || '', tag: n.g || 'slip', icon: '/icon-192.png', badge: '/icon-192.png', data: { to: /^k2/.test(n.g) ? 'Crowns' : /^f/.test(n.g) ? 'Feed' : /^w2/.test(n.g) ? 'Versus' : /^v/.test(n.g) ? 'Saved' : 'Bets' } }));
 });
 self.addEventListener('notificationclick', e => {
-  e.notification.close(); const to = e.notification.data?.king ? 'Crowns' : 'Bets';
+  e.notification.close(); const to = e.notification.data?.to || 'Bets';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async l => { const w = l[0]; if (w) { w.postMessage({ go: to }); return w.focus(); } return self.clients.openWindow('/?go=' + to); }));
 });
