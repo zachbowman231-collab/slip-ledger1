@@ -1,0 +1,159 @@
+name: Update hockey
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '50 10 * * *'
+    - cron: '45 15,18,20,22,23 * * *'
+concurrency:
+  group: hockey
+permissions:
+  contents: write
+jobs:
+  hockey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          python3 - <<'PY'
+          # Hockey players, game logs, injuries and posted lines, kept in their own file so nothing here can touch the football or basketball data
+          import json, os, re, datetime, collections, urllib.request
+          from concurrent.futures import ThreadPoolExecutor
+          now = datetime.datetime.now(datetime.timezone.utc)
+          SITE = 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl'
+          CORE = 'https://sports.core.api.espn.com/v2/sports/hockey/leagues/nhl'
+          LOGS = 'https://site.web.api.espn.com/apis/common/v3/sports/hockey/nhl/athletes/'
+          FILE = 'public/hockey.json'
+          errors = []
+          def get(url):
+              return json.load(urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json'}), timeout=30))
+          def safe(url):
+              for _ in range(2):
+                  try:
+                      return get(url)
+                  except Exception as err:
+                      last = err
+              errors.append(f'{last} {url[:120]}')
+              return {}
+          def when(t):
+              return datetime.datetime.fromisoformat(str(t).replace('Z', '+00:00'))
+          def number(x):
+              if isinstance(x, dict):
+                  x = x.get('value', x.get('displayValue'))
+              try:
+                  return float(str(x).replace('+', '').replace(',', ''))
+              except ValueError:
+                  return None
+          def minutes(x):
+              m = re.fullmatch(r'(\d+):(\d\d)', str(x).strip())
+              return round(int(m.group(1)) + int(m.group(2)) / 60, 1) if m else number(x)
+          whole = lambda v: int(v) if v is not None and v == int(v) else v
+          try:
+              old = json.load(open(FILE))
+          except (OSError, ValueError):
+              old = {}
+          # The full rebuild runs in the morning, or whenever the file is missing or a day behind. The other runs only refresh lines and injuries
+          try:
+              stale = (now - when(old['logsAt'])).total_seconds() > 20 * 3600
+          except Exception:
+              stale = True
+          full = stale or not old.get('p') or os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch'
+          out = {'v': 1, 'at': now.strftime('%Y-%m-%dT%H:%MZ')}
+          KEEP = {'goals': 'goals', 'assists': 'assists', 'points': 'points', 'shotsTotal': 'shotsTotal', 'powerPlayGoals': 'ppGoals', 'timeOnIcePerGame': 'minutes', 'saves': 'saves', 'goalsAgainst': 'goalsAgainst', 'shotsAgainst': 'shotsAgainst'}
+          if full:
+              players = []
+              for t in [t['team'] for t in get(SITE + '/teams?limit=100')['sports'][0]['leagues'][0]['teams']]:
+                  for group in safe(f"{SITE}/teams/{t['id']}/roster").get('athletes', []):
+                      for a in group.get('items', [group]):
+                          pos = (a.get('position') or {}).get('abbreviation', '')
+                          if a.get('id'):
+                              players.append([a.get('displayName') or a.get('fullName'), t['abbreviation'], 'GOL' if pos == 'G' else 'DFN' if pos == 'D' else 'FWD', str(a['id'])])
+              assert len(players) > 400, f'Only {len(players)} hockey players came back'
+              def log(p):
+                  d, games = safe(LOGS + p[3] + '/gamelog'), {}
+                  names = d.get('names', [])
+                  for part in d.get('seasonTypes', []):
+                      if 'preseason' in str(part.get('displayName', '')).lower():
+                          continue
+                      for cat in part.get('categories', []):
+                          for e in cat.get('events', []):
+                              info = (d.get('events') or {}).get(str(e.get('eventId')), {})
+                              if not info.get('gameDate'):
+                                  continue
+                              s = {KEEP[n]: whole(minutes(v) if n == 'timeOnIcePerGame' else number(v)) for n, v in zip(names, e.get('stats', [])) if n in KEEP}
+                              # A backup goalie who never left the bench isn't a game
+                              if p[2] == 'GOL' and not s.get('minutes'):
+                                  continue
+                              games[e['eventId']] = [when(info['gameDate']).strftime('%Y-%m-%dT%H:%MZ'), (info.get('opponent') or {}).get('abbreviation', ''), {'@': 'A', 'vs': 'H'}.get(info.get('atVs'), ''), {k: v for k, v in s.items() if v is not None}]
+                  return p[3], sorted(games.values(), key=lambda g: g[0], reverse=True)[:25]
+              with ThreadPoolExecutor(8) as pool:
+                  logs = {k: v for k, v in pool.map(log, players) if v}
+              assert len(logs) > 300, f'Only {len(logs)} hockey game logs came back'
+              cols = sorted({n for l in logs.values() for g in l for n in g[3]})
+              out['cols'], out['p'] = cols, {k: [[g[0], g[1], g[2]] + [g[3].get(c, '') for c in cols] for g in l] for k, l in logs.items()}
+              out['players'], out['logsAt'] = players, out['at']
+              print(len(players), 'players,', len(logs), 'with games. Stats:', cols)
+          else:
+              for k in ('cols', 'p', 'players', 'logsAt'):
+                  out[k] = old[k]
+          d = safe(SITE + '/injuries')
+          hurt = {x['athlete']['displayName']: x['status'] for t in d.get('injuries', []) for x in t.get('injuries', []) if x.get('status') and (x.get('athlete') or {}).get('displayName')}
+          out['injuries'] = hurt if d else old.get('injuries', {})
+          # Posted lines: DraftKings, through ESPN's odds feed
+          TYPES = {'total shots on goal': 'shots on goal', 'total points': 'points', 'total assists': 'assists', 'total saves': 'saves', 'anytime goalscorer': 'goals'}
+          games = {}
+          for n in range(-1, 3):
+              for e in safe(SITE + '/scoreboard?dates=' + (now + datetime.timedelta(days=n)).strftime('%Y%m%d')).get('events', []):
+                  if when(e['date']) > now and e.get('status', {}).get('type', {}).get('name') not in ('STATUS_POSTPONED', 'STATUS_CANCELED'):
+                      games[e['id']] = e['date']
+          known = {p[3] for p in out['players']}
+          props, seen = {i: g for i, g in (old.get('props') or {}).items() if i in (old.get('when') or {}) and when(old['when'][i]) > now - datetime.timedelta(days=4)}, collections.Counter()
+          def price(x):
+              n = number(((x.get('odds') or {}).get('american')) or {})
+              return None if not n or abs(n) < 100 else round(100 * (100 / (n + 100) if n > 0 else -n / (-n + 100)))
+          def board(i):
+              rows, page = [], 1
+              while page < 6:
+                  d = safe(f'{CORE}/events/{i}/competitions/{i}/odds/100/propBets?lang=en&region=us&limit=1000&page={page}')
+                  rows += d.get('items', [])
+                  if page >= (d.get('pageCount') or 1):
+                      break
+                  page += 1
+              return i, rows
+          with ThreadPoolExecutor(4) as pool:
+              boards = list(pool.map(board, games))
+          for i, rows in boards:
+              offers = collections.defaultdict(lambda: collections.defaultdict(list))
+              for x in rows:
+                  label = str((x.get('type') or {}).get('name') or '').strip().lower()
+                  pid = re.search(r'/athletes/(\d+)', json.dumps(x.get('athlete') or {}))
+                  if label not in TYPES or not pid or pid.group(1) not in known:
+                      continue
+                  line = .5 if label == 'anytime goalscorer' else number((x.get('current') or {}).get('target'))
+                  if line is not None:
+                      offers[pid.group(1)][TYPES[label]].append((line, price(x)))
+              if not offers:
+                  continue # not posted yet, so keep whatever was known
+              before, game = props.get(i, {}), {}
+              for pid, cats in offers.items():
+                  for cat, l in cats.items():
+                      n = collections.Counter(x[0] for x in l)
+                      line = min(n, key=lambda v: (-n[v], v)) # the number that comes as an over and under pair
+                      first = ((before.get(pid) or {}).get(cat) or [None, line])[1]
+                      row = [line, first, 1]
+                      if cat == 'goals' and any(p for _, p in l):
+                          row.append(max(p for _, p in l if p))
+                      game.setdefault(pid, {})[cat] = row
+                      seen[cat] += 1
+              props[i] = game
+          out['props'] = props
+          out['when'] = {**{i: t for i, t in (old.get('when') or {}).items() if i in props}, **games}
+          print(len(games), 'games ahead. Lines:', dict(seen))
+          print('failed requests:', len(errors), errors[:4])
+          json.dump(out, open(FILE, 'w'), separators=(',', ':'), sort_keys=True)
+          print('size:', os.path.getsize(FILE))
+          PY
+          git config user.name roster-bot
+          git config user.email roster-bot@users.noreply.github.com
+          git add public/hockey.json
+          git diff --cached --quiet || (git commit -m "Update hockey" && for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep $((i * 4)); done; exit 1) # another job may save at the same moment, so try again
