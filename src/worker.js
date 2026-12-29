@@ -33,6 +33,19 @@ function boxscore(data) {
   return { players, keys: [...keys].sort() };
 }
 
+// Every touchdown with who scored it and how far it went, for the longest-touchdown promos: [team, name, yards, how]
+function touchdowns(data) {
+  const out = [], how = t => /pass/i.test(t) ? 'Catch' : /rush/i.test(t) ? 'Run' : 'Return';
+  for (const x of data.scoringPlays || []) { const m = String(x.text || '').match(/^(.+?) (\d+) Yds? /i), kind = x.type?.text || ''; if (m && /touchdown/i.test(kind + ' ' + (x.scoringType?.name || ''))) out.push([x.team?.abbreviation || '', m[1], Number(m[2]), how(kind)]); }
+  if (out.length) return out;
+  for (const d of [...(data.drives?.previous || []), ...(data.drives?.current ? [data.drives.current] : [])]) for (const x of d.plays || []) {
+    const kind = x.type?.text || '', text = String(x.text || ''); if (!x.scoringPlay || !/touchdown/i.test(kind)) continue;
+    const yards = text.match(/for (\d+) yards?, TOUCHDOWN/), names = [...text.split(/, TOUCHDOWN/)[0].matchAll(/\b([A-Z][A-Za-z]*\.[A-Z][A-Za-z'’-]+(?: (?:Jr|Sr|II|III|IV)\b\.?)?)/g)].map(m => m[1]), name = how(kind) === 'Run' ? names[0] : how(kind) === 'Catch' ? text.match(/ to ([A-Z][A-Za-z]*\.[A-Z][A-Za-z'’-]+)/)?.[1] : names[names.length - 1];
+    if (yards && name) out.push([d.team?.abbreviation || '', name, Number(yards[1]), how(kind)]);
+  }
+  return out;
+}
+
 async function live(wanted) {
   const boards = {}, games = {};
   let failed = 0;
@@ -51,7 +64,7 @@ async function live(wanted) {
       // Points by quarter or half, for period bets
       const parts = c => (c.linescores || []).map(x => Number(x.value ?? x.displayValue) || 0);
       if (away.linescores?.length && home.linescores?.length) Object.assign(game, { aq: parts(away), hq: parts(home) });
-      if ((sport === 'NFL' || sport === 'NBA') && (type.state === 'in' || done)) Object.assign(game, boxscore(await espn(`${BASE}${path}/summary?event=${id}`, done ? 120 : 15)));
+      if ((sport === 'NFL' || sport === 'NBA') && (type.state === 'in' || done)) { const full = await espn(`${BASE}${path}/summary?event=${id}`, done ? 120 : 15); Object.assign(game, boxscore(full)); if (sport === 'NFL') try { const tds = touchdowns(full); if (tds.length) game.tds = tds; } catch {} }
       games[id] = game;
     } catch (err) { failed++; console.log(sport, id, err.message); }
   }));
