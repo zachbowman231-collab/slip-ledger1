@@ -4985,7 +4985,7 @@ document.addEventListener('click', async e => {
 
 /* Screenshot reader: turns the text on a sportsbook slip into a bet.
    Works from what every slip has in common (names, lines, odds, dollar amounts), not from one book's layout. */
-const SLIP_BOOKS = [['FanDuel', /fan\s?duel|bet id:?\s*O\/\d/i], ['DraftKings', /draft\s?kings|\bDK\d{6,}/i], ['BetMGM', /bet\s?mgm/i], ['Caesars', /caesars/i], ['Fanatics', /fanatics/i], ['BetRivers', /bet\s?rivers/i], ['bet365', /bet\s?365/i], ['theScore Bet', /the\s?score|plainridge/i], ['Hard Rock Bet', /hard\s?rock/i], ['Bally Bet', /bally/i], ['Fliff', /\bfliff/i], ['PrizePicks', /prize\s?picks/i], ['Underdog', /underdog/i], ['Sleeper', /\bsleeper/i], ['Novig', /\bnovig/i], ['ProphetX', /prophet\s?x/i], ['Rebet', /\brebet\b/i], ['Kalshi', /kalshi/i], ['Polymarket', /polymarket/i]];
+const SLIP_BOOKS = [['FanDuel', /fan\s?duel|bet id:?\s*O\/\d|\bpts pending|rewards points awarded|my bets\s+racing/i], ['DraftKings', /draft\s?kings|\bDK\d{6,}/i], ['BetMGM', /bet\s?mgm/i], ['Caesars', /caesars/i], ['Fanatics', /fanatics/i], ['BetRivers', /bet\s?rivers/i], ['bet365', /bet\s?365/i], ['theScore Bet', /the\s?score|plainridge/i], ['Hard Rock Bet', /hard\s?rock/i], ['Bally Bet', /bally/i], ['Fliff', /\bfliff/i], ['PrizePicks', /prize\s?picks/i], ['Underdog', /underdog/i], ['Sleeper', /\bsleeper/i], ['Novig', /\bnovig/i], ['ProphetX', /prophet\s?x/i], ['Rebet', /\brebet\b/i], ['Kalshi', /kalshi/i], ['Polymarket', /polymarket/i]];
 const letters = v => String(v).normalize('NFD').toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, '').replace(/[^a-z]/g, '');
 let nameIndex = null;
 function slipNames() {
@@ -5035,7 +5035,7 @@ const SKIP_LINE = /bet\s?id|ticket|receipt|placed|\bID[:#\s]|reference|responsib
 function slipFacts(raw) {
   const line = raw.replace(/([+-])\s+(\d)/g, '$1$2'), low = line.toLowerCase(), x = { raw: raw.trim() };
   const odds = [...line.matchAll(/(?:^|[^\d.])([+-]\d{3,5})(?![\d.%])/g)].map(m => +m[1]).filter(o => Math.abs(o) >= 100); if (odds.length) x.odds = odds[odds.length - 1];
-  const ou = low.match(/\b(over|under|more than|less than|higher|lower|more|less|[ou])\s?(\d{1,3}(?:[.,]\d)?)\b(?!\s?(?:leg|pick))/), plus = low.match(/\b(\d{1,3})\s?\+(?!\d)/);
+  const ou = low.match(/\b(over|under|more than|less than|higher|lower|more|less|[ou])\s?(\d{1,3}(?:[.,]\d)?)\b(?!\s?(?:\+|leg|pick))/), plus = low.match(/\b(\d{1,3})\s?\+(?!\d)/);
   if (ou) { x.side = /^(u|under|less|lower)/.test(ou[1]) ? 'under' : 'over'; x.line = +ou[2].replace(',', '.'); } else if (plus) { x.side = 'over'; x.line = +plus[1] - .5; x.plus = true; }
   x.players = slipPlayer(line);
   const statText = low.replace(/\byds\b/g, 'yards').replace(/alt(ernate)?\s/g, '').replace(/made threes|threes made|three pointers?( made)?|3 pointers?( made)?/g, '3-pointers made').replace(/any\s?time\s(td|touchdown).*/, 'anytime td').replace(/\bpass(ing)? \+ rush(ing)?/, 'pass-rush');
@@ -5093,7 +5093,30 @@ function slipLegs(rows) {
 }
 // Books like theScore and Caesars print the number on its own line above the name. Join the two, so a number
 // the reader misses leaves that one pick blank instead of handing it the next player's number
+// A sentence listing every pick ("Brook Lopez 10+ Points, Jared McCain 3+ Threes, ...") repeats the legs below it, and can wrap
+function dropRecap(rows) {
+  const out = [], later = (i, who) => who && rows.slice(i + 1).some(r => { const p = slipPlayer(r); return p && p.some(a => who.some(b => a.p === b.p)); });
+  let wrap = false;
+  rows.forEach((r, i) => {
+    const pick = /\d\+|\b(?:over|under) \d/i.test(r), who = pick || wrap ? slipPlayer(r) : null;
+    if (/(?:\d\+|\b(?:over|under) \d[\d.]*)[^,]*,\s*\S/i.test(r) && later(i, who)) { wrap = true; return; }
+    if (wrap && pick) { const x = slipFacts(r); if ((x.stats.NFL || x.stats.NBA || x.stats.NHL) && (!who || later(i, who))) return; }
+    wrap = false; out.push(r);
+  });
+  return out;
+}
+// A long name pushes its number onto the next line, which leaves the odds beside "Over": "Toumani Camara Over -110" then "12.5".
+// The minus sign is easy to miss, and three digits there can only be the odds
+function joinWrapped(rows) {
+  const out = [];
+  for (let i = 0; i < rows.length; i++) {
+    const a = rows[i].match(/^(.*\b(?:over|under))\s*(?:\W{0,2}\s?)([+-]?)(\d{3,4})$/i), b = a && (rows[i + 1] || '').match(/^(?:\S{1,4} ){0,2}(\d{1,3}(?:\.\d)?)$/);
+    if (b) { out.push(`${a[1]} ${b[1]}${a[2] ? ` ${a[2]}${a[3]}` : ''}`); i++; } else out.push(rows[i]);
+  }
+  return out;
+}
 function joinLines(rows) {
+  rows = joinWrapped(dropRecap(rows));
   // A row of cut-off pick bubbles ("2+ Jared Goff - Passing Touc...") only repeats the picks listed below it
   rows = rows.filter(r => !(r.match(/\d\+/g)?.length > 1 || /\.\.|\u2026/.test(r) && /\d\+/.test(r)));
   const bare = r => r.match(/^(?:\S{1,2} )?(\d{1,3}) ?[+%:*]$/), named = r => !!slipPlayer(r);
@@ -5123,6 +5146,10 @@ function slipMoney(rows) {
   // Caesars: "Wager $2.50 Pays $12.50 >> $15.00"
   const pays = rows.find(l => /\bwager\b.*\bpays\b/i.test(l)), both = pays ? amounts(pays) : [];
   if (both.length >= 2) { out.stake = both[0]; out.payout = both[both.length - 1]; if (both.length === 3 && both[1] > both[0] && both[1] < both[2]) out.before = both[1]; }
+  // "$3.00 $1713": this book prints cents, so the second one lost its dot
+  const cents = v => rows.some(r => [...r.matchAll(/[$§]\s?([\d,]+\.\d{2})\b/g)].some(m => +m[1].replace(/,/g, '') === v)), whole = v => v >= 100 && Number.isInteger(v) && !cents(v);
+  for (const k of ['payout', 'profit']) if (out.stake > 0 && cents(out.stake) && out[k] != null && whole(out[k]) && (k === 'profit' || out[k] / 100 > out.stake)) out[k] = +(out[k] / 100).toFixed(2);
+  if (out.payout > 0 && cents(out.payout) && out.stake > out.payout && whole(out.stake)) out.stake = +(out.stake / 100).toFixed(2);
   const all = rows.flatMap(amounts);
   if (out.stake == null && all.length >= 2 && (out.payout != null || out.profit != null)) out.stake = all.find(v => v !== out.payout && v !== out.profit);
   if (out.stake == null && out.payout == null && out.profit == null && all.length === 2) { out.stake = Math.min(...all); out.payout = Math.max(...all); out.guess = true; }
@@ -5143,19 +5170,21 @@ function slipPromo(rows, m, stake, payout) {
   if (/\bodds boost(?:ed)?\b|boosted odds/i.test(all)) return { promo: 'Odds boost' };
   return null;
 }
-function parseSlip(text, today) {
+function parseSlip(text, today, more = '') {
   const rows = text.replace(/[–—−]/g, '-').replace(/[“”]/g, '"').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(l => l.length > 1), all = rows.join('\n'), warn = [];
-  const out = { book: SLIP_BOOKS.find(([, re]) => re.test(all))?.[0] || (/same game total/i.test(all) && /potential payout/i.test(all) ? 'theScore Bet' : ''), legs: [], warn };
+  const also = more.replace(/[–—−]/g, '-').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(l => l.length > 1);
+  const out = { book: SLIP_BOOKS.find(([, re]) => re.test(all))?.[0] || SLIP_BOOKS.find(([, re]) => re.test(also.join('\n')))?.[0] || (/same game total/i.test(all) && /potential payout/i.test(all) ? 'theScore Bet' : ''), legs: [], warn };
   // Money, then odds that agree with it
   const m = slipMoney(rows.filter(r => !/cash\s?out(?!ed)/i.test(r))); let { stake, payout, profit } = m;
   if (payout == null && profit != null && stake != null) payout = +(stake + profit).toFixed(2);
   const facts = joinLines(rows).map(r => SKIP_LINE.test(r) ? { raw: r, stats: {}, teams: [] } : slipFacts(r)), found = slipLegs(facts);
   const seen = [...new Set(rows.flatMap(r => SKIP_LINE.test(r) ? [] : [...r.replace(/([+-])\s+(\d)/g, '$1$2').matchAll(/(?:^|[^\d.])([+-]\d{3,6})(?![\d.%])/g)].map(x => +x[1])))].filter(o => Math.abs(o) >= 100);
+  const oddsIn = l => l.flatMap(r => SKIP_LINE.test(r) ? [] : [...r.matchAll(/(?:^|[^\d.])([+-]\d{3,6})(?![\d.%])/g)].map(x => +x[1])).filter(o => Math.abs(o) >= 100), extra = oddsIn(also);
   const pays = o => stake * dec(o), lost = /\blost\b|\bloss\b/i.test(all) && !/\bwon\b/i.test(all), won = /\bwon\b|\bpaid\b|winner/i.test(all) && !/to win|not won/i.test(all.match(/.*\bwon\b.*/i)?.[0] || '');
-  const near = stake > 0 && payout > stake ? seen.map(o => [o, Math.abs(pays(o) / payout - 1)]).sort((a, b) => a[1] - b[1])[0] : null;
+  const near = stake > 0 && payout > stake ? [...new Set([...seen, ...extra])].map(o => [o, Math.abs(pays(o) / payout - 1)]).sort((a, b) => a[1] - b[1])[0] : null;
   if (near && near[1] < .02) out.odds = near[0];
   else if (stake > 0 && payout > stake && /boost/i.test(all) && !/bonus bet|free bet/i.test(all)) out.odds = amer(payout / stake);
-  else if (stake > 0 && payout > stake && !/bonus bet|free bet|boost/i.test(all)) { out.odds = amer(payout / stake); if (seen.length) warn.push('odds'); }
+  else if (stake > 0 && payout > stake && !/bonus bet|free bet|boost/i.test(all)) { out.odds = amer(payout / stake); out.worked = true; if (seen.length || payout / stake > 60) warn.push('odds'); }
   else if (seen.length) { const label = rows.find(r => /total odds|parlay|same game|\bsgp|odds|leg|pick/i.test(r) && /[+-]\d{3,}/.test(r)); out.odds = found.length > 1 ? +(label?.match(/[+-]\d{3,6}/)?.[0] || seen.reduce((a, b) => dec(b) > dec(a) ? b : a)) : seen[0]; if (found.length > 1 && !label) warn.push('odds'); }
   Object.assign(out, { stake: stake ?? null, payout: payout ?? null });
   // "Cashed Out $4.00", with the amount beside it or on the next line
@@ -5166,10 +5195,18 @@ function parseSlip(text, today) {
   out.status = /cashed out/i.test(all) ? 'Cashed out' : lost ? 'Lost' : won && payout > 0 ? 'Won' : /\bpush(ed)?\b(?! notif)/i.test(all) ? 'Push' : 'Open';
   if (out.status === 'Lost' && payout === 0) out.payout = null;
   out.bonus = /bonus bet|free bet/i.test(all) && !/get .{0,20}bonus bet|earn/i.test(all);
-  const deal = out.bonus ? null : slipPromo(rows, m, stake, payout); if (deal) {
+  let deal = out.bonus ? null : slipPromo(rows, m, stake, payout);
+  // The price before the boost is printed beside the new one: "+362 +470". The gap between them gives the size of the boost
+  if (!out.bonus && !deal && stake > 0 && payout > stake && /boost/i.test(all + '\n' + also.join('\n'))) {
+    const top = [...rows, ...also].filter(r => /parlay|\bleg\b|same game|\bsgp|boost|straight|single/i.test(r) && !SKIP_LINE.test(r));
+    const steps = [10, 15, 20, 25, 30, 33, 35, 40, 50, 60, 75, 100], size = oddsIn(top).map(o => [100 * ((payout / stake - 1) / (dec(o) - 1) - 1), o]).map(([v, o]) => [steps.find(x => Math.abs(x - v) < 1), o]).find(x => x[0]);
+    const other = slipPromo(also, {}, stake, payout);
+    if (size) deal = { promo: 'Profit boost', pct: size[0] }; else if (other?.pct) deal = other;
+  }
+  if (deal) {
     out.promo = deal.promo; if (deal.odds) out.odds = deal.odds;
     // A profit boost keeps the price from before it, so the boost is only counted once
-    if (deal.promo === 'Profit boost') { out.pct = deal.pct; const base = m.before && stake > 0 ? m.before / stake : stake > 0 && payout > stake ? 1 + (payout / stake - 1) / (1 + deal.pct / 100) : 0; out.boosted = stake > 0 && payout > stake ? amer(payout / stake) : null; const match = base > 1 && seen.find(o => Math.abs(dec(o) / base - 1) < .025); if (match) out.odds = match; else if (base > 1) out.odds = amer(base); }
+    if (deal.promo === 'Profit boost') { out.pct = deal.pct; const base = m.before && stake > 0 ? m.before / stake : stake > 0 && payout > stake ? 1 + (payout / stake - 1) / (1 + deal.pct / 100) : 0; out.boosted = stake > 0 && payout > stake ? amer(payout / stake) : null; const match = base > 1 && [...seen, ...extra].find(o => Math.abs(dec(o) / base - 1) < .025); if (match) out.odds = match; else if (base > 1) out.odds = amer(base); }
   }
   // Dates: 12/27/2026, Dec 27 2026, 2026-12-27
   const placedRow = rows.findIndex(r => /placed|date/i.test(r)), dated = placedRow >= 0 ? rows.slice(placedRow, placedRow + 2).join(' ') : '';
@@ -5200,6 +5237,8 @@ function parseSlip(text, today) {
     out.legs.push({ text, sport, sure, need: who_ ? { name: who_.p[0], type: l.stat[who_.sport] } : null, team: l.players ? (l.players.find(x => l.stat?.[x.sport]) || l.players[0]).p[1] : l.team ? choose(l.team, l.game || l.header).abbr : '', odds: l.odds && !(found.length > 1 && l.odds === out.odds) ? l.odds : null });
   }
   const said = +(all.match(/\b(\d{1,2})[\s-]*(?:leg|pick|selection)s?\b/i) || all.match(/(?:parlay|sgp\+?)\s*\(?(\d{1,2})\b/i) || [])[1] || 0;
+  // A number no stat line can reach is odds that lost their minus sign: ask for the real one
+  for (const l of out.legs) { const n = l.sure && l.text.match(/^(.*?) (points|rebounds|assists|3-pointers made|receptions|steals|blocks|carries|[\w ]+ TDs) (?:over|under) (\d+(?:\.\d)?)$/); if (n && +n[3] >= 100) { l.sure = false; l.need = { name: n[1], type: n[2] }; l.text = `${n[1]} ${n[2]}`; } }
   if (said > 1 && said !== out.legs.length) { out.said = said; warn.push('legs'); }
   if (!out.legs.length) warn.push('legs');
   const sports = [...new Set(out.legs.map(l => l.sport).filter(Boolean))]; out.sport = sports.length > 1 ? 'Multiple' : sports[0] || '';
@@ -5276,14 +5315,31 @@ function cleanImage(img, tidy) {
   for (let i = 0; i < p.length; i += 4) { let v = Math.max(0, Math.min(255, (p[i] - lo) * 255 / (hi - lo))); p[i] = p[i + 1] = p[i + 2] = flip ? 255 - v : v; }
   x.putImageData(d, 0, 0); return c;
 }
+// Buttons and colored tags have their own background, so one setting for the whole picture loses them.
+// Here every small patch is measured against the shade around it, and text comes out dark on white everywhere
+function evenImage(img) {
+  const c = cleanImage(img, false), x = c.getContext('2d', { willReadFrequently: true }), W = c.width, H = c.height, d = x.getImageData(0, 0, W, H), p = d.data, T = 14, cw = Math.ceil(W / T), ch = Math.ceil(H / T), g = new Uint8Array(W * H), n = new Uint16Array(cw * ch * 32), bg = new Uint8Array(cw * ch), sum = new Uint32Array(32);
+  for (let i = 0; i < g.length; i++) { const v = g[i] = (p[i * 4] * 77 + p[i * 4 + 1] * 150 + p[i * 4 + 2] * 29) >> 8; n[((i / W / T | 0) * cw + (i % W / T | 0)) * 32 + (v >> 3)]++; }
+  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+    sum.fill(0); let m = 0;
+    for (let a = Math.max(0, j - 1); a <= Math.min(ch - 1, j + 1); a++) for (let b = Math.max(0, i - 2); b <= Math.min(cw - 1, i + 2); b++) { const k = a === j && b === i ? 3 : 1, o = (a * cw + b) * 32; for (let s = 0; s < 32; s++) sum[s] += n[o + s] * k; }
+    for (let s = 1; s < 32; s++) if (sum[s] > sum[m]) m = s;
+    bg[j * cw + i] = m * 8 + 4;
+  }
+  for (let i = 0; i < g.length; i++) p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = 255 - Math.min(255, Math.max(0, Math.abs(g[i] - bg[(i / W / T | 0) * cw + (i % W / T | 0)]) - 14) * 1.9);
+  x.putImageData(d, 0, 0); return c;
+}
 async function parseShot(file) {
   const [img] = await Promise.all([createImageBitmap(file), loadSport('NFL')]);
-  let best = parseSlip(await readImage(cleanImage(img, true)), day());
-  // Something missing? Read the untouched picture too and keep whichever made more sense
-  const shaky = b => b.warn.length || !b.odds || b.legs.some(l => !l.sure);
-  if (shaky(best)) { const second = parseSlip(await readImage(cleanImage(img, false)), day()); if (second.score > best.score) best = second; }
-  // Still shaky: one more pass that lets the reader find the layout itself, which catches short lines like "25+"
-  if (shaky(best)) { const third = parseSlip(await readImage(cleanImage(img, true), '3'), day()); if (third.score > best.score) best = third; }
+  // Up to four looks at the picture, each prepared differently. Stop at the first one with nothing missing
+  const shaky = b => b.warn.length || !b.book || !b.odds || b.worked && !b.promo || b.legs.some(l => !l.sure), texts = [];
+  let best = null;
+  for (const look of [() => readImage(cleanImage(img, true)), () => readImage(evenImage(img)), () => readImage(cleanImage(img, false)), () => readImage(cleanImage(img, true), '3')]) {
+    texts.push(await look());
+    // What one look missed (a boost, the price, the sportsbook) can come from another
+    for (const t of texts) { const got = parseSlip(t, day(), texts.filter(o => o !== t).join('\n')); if (!best || got.score > best.score || got.score === best.score && got.promo && !best.promo) best = got; }
+    if (!shaky(best)) break;
+  }
   if (!best.legs.length && best.stake == null && !best.odds) throw new Error('I couldn’t find a bet in that picture. Try a full, uncropped screenshot of one slip.');
   return best;
 }
@@ -5405,7 +5461,7 @@ function nightHtml() {
 }
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-nightoff]'); if (!b) return; try { localStorage.setItem('slip-night-' + me.id, b.dataset.nightoff); } catch {} b.closest('.nightbox')?.remove(); });
 // A short tour of what's been added, shown until you close it. Change NEWS_ID to show a new one
-const NEWS_ID = '2026-12-29f', NEWS = [['ball', '3D two-minute drill', 'A real stadium, players and night lights', 'data-play3="1"'], ['lock', 'Daily pick', 'One each, scored all season', 'data-nav="Pick"'], ['target', 'My edge', 'Closing lines, and what to do more or less of', 'data-nav="Edge"'], ['clock', 'The app’s record', 'Its picks, saved before games and scored after', 'data-recgo="1"'], ['shield', 'Simpler Research', 'Nine tabs are now four groups', 'data-nav="Research"'], ['dial', 'Real prices on Safe/Risky', 'See which books beat fair', 'data-nav="Tiers"'], ['crown', 'Hat trick picks', 'Hockey stats and rankings', 'data-nav="Crowns"'], ['bell5', 'More alerts', 'Friends’ bets, matchups and moving lines', 'data-nav="Account"'], ['swap', 'Weekly matchups', 'You against a friend, every week', 'data-nav="Versus"'], ['gift', 'Is this promo worth it?', 'See what a boost or bonus bet is worth', 'data-nav="Promos"'], ['news', 'Every sport', 'Plus betting news', 'data-nav="News"'], ['ticket', 'New bet board', 'Tap prices to build a slip, like a sportsbook', 'data-nav="Add bet"'], ['ladder', 'Ladder builder', 'Suggested rungs and what each one pays', 'data-nav="Ladders"'], ['ball', 'TD Bar', 'Who’s most likely to score in each game', 'data-nav="The TD Bar"'], ['gift', 'Promos', 'Scans spot boosts and bonus bets', 'data-nav="Promos"'], ['gear', 'Pick your look', 'Four color themes, the old one included', 'data-nav="Account"']];
+const NEWS_ID = '2026-12-29g', NEWS = [['ball', '3D kicking', 'Snap, hold and kick, with wind, rain and snow', 'data-play3="kick"'], ['hoop', '3D 3-point contest', 'Five racks around a full arena', 'data-play3="hoops"'], ['clock', 'Drill camera', 'Every receiver stays on screen', 'data-play3="drill"'], ['target', 'Better slip reader', 'Boosts, FanDuel slips and wrapped names', 'data-nav="Add bet"'], ['lock', 'Daily pick', 'One each, scored all season', 'data-nav="Pick"'], ['target', 'My edge', 'Closing lines, and what to do more or less of', 'data-nav="Edge"'], ['clock', 'The app’s record', 'Its picks, saved before games and scored after', 'data-recgo="1"'], ['shield', 'Simpler Research', 'Nine tabs are now four groups', 'data-nav="Research"'], ['dial', 'Real prices on Safe/Risky', 'See which books beat fair', 'data-nav="Tiers"'], ['crown', 'Hat trick picks', 'Hockey stats and rankings', 'data-nav="Crowns"'], ['bell5', 'More alerts', 'Friends’ bets, matchups and moving lines', 'data-nav="Account"'], ['swap', 'Weekly matchups', 'You against a friend, every week', 'data-nav="Versus"'], ['gift', 'Is this promo worth it?', 'See what a boost or bonus bet is worth', 'data-nav="Promos"'], ['news', 'Every sport', 'Plus betting news', 'data-nav="News"'], ['ticket', 'New bet board', 'Tap prices to build a slip, like a sportsbook', 'data-nav="Add bet"'], ['ladder', 'Ladder builder', 'Suggested rungs and what each one pays', 'data-nav="Ladders"'], ['ball', 'TD Bar', 'Who’s most likely to score in each game', 'data-nav="The TD Bar"'], ['gift', 'Promos', 'Scans spot boosts and bonus bets', 'data-nav="Promos"'], ['gear', 'Pick your look', 'Four color themes, the old one included', 'data-nav="Account"']];
 /* What each sportsbook usually offers people who already have an account, with its own link. Last checked December 29, 2026 */
 const PBOOKS = [
   ['DraftKings', 'https://sportsbook.draftkings.com/promos', ['King of the Court on Tuesdays, King of the End Zone on big NFL nights', 'Profit boosts for same game parlays, most days', 'Early Exit: your stake back if a player leaves hurt early', 'NHL Early Win: pays out if your team goes up two goals']],
@@ -6485,7 +6541,7 @@ document.addEventListener('click', async e => {
     if (error) { dpDraw(); return say('That didn’t send. Try again.'); } DPS.armed = null; DPS.q = ''; $('#dpq').value = ''; buzz(); say('Locked in.'); const fresh = await getPosts().catch(() => null); if (fresh && me) posts = fresh; if (tab === 'Pick') drawDaily();
   }
 });
-document.addEventListener('click', e => { if (e.target.closest?.('[data-play3]')) drill(); });
+document.addEventListener('click', e => { const g = e.target.closest?.('[data-play3]')?.dataset.play3; if (g) g === 'kick' ? fieldGoal('classic') : g === 'hoops' ? hoops() : drill(); });
 const SKELETON = `<div class="rpanel sk" role="status" aria-label="Loading research"><i style="height:44px"></i><i style="height:190px"></i><i style="height:44px"></i>${'<i style="height:112px"></i>'.repeat(3)}</div>`;
 Object.assign(TITLE, { Bets: 'Bets', Group: 'Group' });
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -7345,6 +7401,21 @@ async function shareDaily(b) { const m = arcade().daily; if (!m || m.sent || m.d
 const play = k => ({ hoops, drill }[k] || (() => fieldGoal(k)))();
 ICONS.search = 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13M15.5 15.5 20.5 20.5'; ICONS.trophy = 'M7 4h10v5a5 5 0 0 1-10 0zM7 5.5H4v1.5a3 3 0 0 0 3 3M17 5.5h3v1.5a3 3 0 0 1-3 3M12 14v3.5M8.5 20h7M10 17.5h4V20h-4z'; ICONS.clock = 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16M12 9v4l2.5 2M10 2.5h4';
 
+/* The 3D view is its own file, fetched the first time a game opens and thrown away when it closes. A phone that can't show it gets the drawn version */
+const flatGames = () => { try { return localStorage.getItem('slip-drill-flat') === '1'; } catch { return false; } };
+function stage3(S, make, opt, again) {
+  const wrap = S.o.querySelector('.fgwrap'), V = { view: null, loading: false,
+    end() { try { V.view?.dispose(); } catch {} V.view = null; V.loading = false; },
+    flat() { V.end(); wrap.classList.remove('is3'); wrap.querySelector('.fg3')?.remove(); },
+    clear(c, cv) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.restore(); },
+    frame(s, dt) { try { V.view.frame(s, dt); return true; } catch (err) { console.error(err); V.flat(); return false; } },
+    wait(c, now, words) { if (!V.loading) return false; c.fillStyle = '#04101a'; c.fillRect(0, 0, 360, 520); c.fillStyle = '#ffb224'; c.font = '700 24px "Barlow Condensed", Outfit, sans-serif'; c.textAlign = 'center'; c.fillText(words, 180, 260); for (let i = 0; i < 3; i++) { c.globalAlpha = .3 + .7 * Math.abs(Math.sin(now / 350 - i * .6)); c.beginPath(); c.arc(164 + i * 16, 286, 4, 0, 7); c.fill(); } c.globalAlpha = 1; return true; },
+    async go() {
+      if (flatGames() || !window.WebGL2RenderingContext) return; V.loading = true; const stop = setTimeout(() => { if (V.loading) V.flat(); }, 12e3), cv3 = document.createElement('canvas'); cv3.className = 'fg3'; cv3.setAttribute('aria-hidden', 'true');
+      try { const m = await import('/drill3d.js'); if (S.o.dead || !V.loading) return; if (!m[make]) throw new Error('old file'); wrap.prepend(cv3); wrap.classList.add('is3'); await document.fonts?.ready; await new Promise(r => setTimeout(r, 30)); if (S.o.dead) return; V.view = m[make](cv3, opt()); cv3.addEventListener('webglcontextlost', e => { e.preventDefault(); if (V.view) V.flat(); }); V.loading = false; } catch (err) { console.warn('3D view', err?.message); V.flat(); } finally { clearTimeout(stop); }
+    } };
+  const b = document.createElement('button'); b.id = 'fg3d'; b.textContent = flatGames() ? '3D view' : 'Flat view'; b.onclick = () => { try { localStorage.setItem('slip-drill-flat', flatGames() ? '0' : '1'); } catch {} S.close(); again(); }; S.o.querySelector('#fgx').after(b); return V;
+}
 function fieldGoal(mode = 'classic') {
   if ($('.egg')) return; const daily = mode === 'daily', rush_ = mode === 'rush', S = gameShell({ daily: 'Daily kick', rush: 'Hurry-up kicks' }[mode] || 'Field goal game', ['Score', 'Distance', 'Wind', rush_ ? 'Time' : daily ? 'Kick' : 'Misses'], 'Football field. Drag up from the ball to aim and set power.'), { o, cv, c, el } = S, W = 360, H = 520;
   const player = S.player, HZ = 190, BY = 440, crowd = Array.from({ length: 260 }, () => [Math.random() * W, 96 + Math.random() * 78, ['#ff9a4d', '#dfe9f1', '#5c8fd6', '#c8d3dc', '#e86a6a'][Math.random() * 5 | 0], Math.random() * 6]), snow = Array.from({ length: 46 }, () => [Math.random() * W, Math.random() * H, .5 + Math.random()]);
@@ -7364,7 +7435,7 @@ function fieldGoal(mode = 'classic') {
       const l = g.createRadialGradient(W / 2, 40, 20, W / 2, 130, 260); l.addColorStop(0, day_ ? '#ffd9a030' : '#ffffff22'); l.addColorStop(.6, '#ffffff00'); l.addColorStop(1, '#00140a66'); g.fillStyle = l; g.fillRect(0, 0, W, H); });
     return { sky, sit: seats(false), up: seats(true), front, field };
   };
-  const chart = [];
+  const chart = [], V = stage3(S, 'createKick', () => ({ calm: calm.matches, skin }), () => fieldGoal(mode));
   let score, streak, misses, yards, wind, hash = 0, weather_ = 'night', ball, aim, msg, over, cheer, kicks, long, clock_ = 0, made, flash = 0, clutch = false;
   const bx = () => W / 2 + hash * 58, RUN = .2;
   const nextKick = () => {
@@ -7374,7 +7445,7 @@ function fieldGoal(mode = 'classic') {
     weather_ = ['night', 'dusk', 'rain', 'snow'][(kicks / 6 | 0) % 4]; hash = kicks < 3 ? 0 : [-1, 0, 1][Math.random() * 3 | 0]; const rough = weather_ === 'rain' || weather_ === 'snow' ? 1.25 : 1;
     if (rush_) { yards = Math.round(22 + Math.random() * 28); wind = Math.round((Math.random() * 2 - 1) * 9); } else wind = Math.round((Math.random() * 2 - 1) * Math.min(18, (4 + kicks * 1.4) * rough));
   };
-  const hud = () => { S.put([score, yards + ' yd', wind ? `${wind > 0 ? '→' : '←'} ${Math.abs(wind)}` : 'Calm', rush_ ? Math.ceil(clock_) + 's' : daily ? `${Math.min(10, kicks + 1)}/10` : '●'.repeat(misses) + '○'.repeat(3 - misses)]); S.say(msg); };
+  const hud = () => { S.put([score, (ball?.y0 ?? yards) + ' yd', wind ? `${wind > 0 ? '→' : '←'} ${Math.abs(wind)}` : 'Calm', rush_ ? Math.ceil(clock_) + 's' : daily ? `${Math.min(10, kicks + 1)}/10` : '●'.repeat(misses) + '○'.repeat(3 - misses)]); S.say(msg); };
   const start = () => { S.begin(); clutch = false; chart.length = 0; score = streak = misses = kicks = long = made = 0; yards = 25; ball = null; aim = null; over = false; cheer = 0; clock_ = 60; msg = 'Drag up from the ball, then let go.'; el('#fgagain').hidden = true; nextKick(); hud(); };
   function finish() {
     over = true; const x = keepArcade(a => { a.pts = (a.pts || 0) + score; a.att = (a.att || 0) + kicks; a.made = (a.made || 0) + made; if (rush_) { a.was = a.rush || 0; a.rush = Math.max(a.rush || 0, score); } if (daily) a.daily = { d: day(), s: score }; }), b = fgBest(), was = rush_ ? x.was : daily ? 0 : b.score, rec = !daily && score > was;
@@ -7384,18 +7455,32 @@ function fieldGoal(mode = 'classic') {
   const half_ = () => 1650 / yards, crossY = () => HZ - 26 - half_() * .5;
   function kick(dx, dy) {
     const pow = Math.min(1.12, Math.hypot(dx, dy) / 210), ang = Math.atan2(dx, -dy) * .36, range = 24 + pow * 44, wild = pow > 1.02 ? (Math.random() - .5) * 9 : 0, off = Math.tan(ang) * yards * 3 + wind * yards / 62 + wild + hash * 4.2, high = (range - yards) * 1.1, wide_ = Math.abs(off), good = high > 0 && wide_ < 9, post = high > 0 && !good && wide_ < 10.2, bar = high <= 0 && high > -2.2 && wide_ < 9;
-    ball = { t: -RUN, off, high, good, post, bar, trail: [] }; aim = null; msg = ''; hud();
+    ball = { t: -RUN, off, high, good, post, bar, trail: [], y0: yards, h0: hash, k0: kicks }; aim = null; msg = ''; hud();
   }
   function land() {
     chart.push(!!ball.good);
     kicks++; const mid = ball.good && Math.abs(ball.off) < 2.2; long = ball.good ? Math.max(long, yards) : long;
     if (ball.good) { streak++; const pts = 3 + (mid ? 1 : 0) + (streak >= 3 ? 1 : 0) + (yards >= 50 ? 1 : 0) + (clutch ? 3 : 0); score += pts; msg = `${mid ? 'Right down the middle' : 'It’s good'}! +${pts}${yards >= 50 ? ' from ' + yards : ''}${streak >= 3 ? ` · ${streak} in a row` : ''}`; cheer = 1; made++; flash = 1; buzz(); snd('cheer'); S.pop('+' + pts, W / 2 + 74, 190, mid ? '#ffe14d' : '#fff', 40); if (clutch) { confetti(); S.jolt(8); } S.pop(clutch ? 'GAME WINNER' : mid ? 'PURE' : streak >= 3 ? `${streak} STRAIGHT` : 'GOOD', W / 2, 250, '#7ff0b6', 34); S.burst(W / 2, crossY() - 20, ['#ffd21f', '#ff7a1a', '#ffffff', '#4d9bff'], 34); if (mode === 'classic') yards = Math.min(66, yards + (yards < 45 ? 4 : 2)); }
     else { streak = 0; misses++; msg = ball.post ? 'Doink! Off the upright.' : ball.bar ? 'Off the crossbar!' : ball.high <= 0 ? 'Short. Drag farther for more power.' : `Wide ${ball.off > 0 ? 'right' : 'left'}.`; if (ball.post || ball.bar) { snd('doink'); S.jolt(13); S.pop('DOINK', W / 2, 220, '#ffb27a', 46); } else { snd('aww'); S.pop(ball.high <= 0 ? 'SHORT' : ball.off > 0 ? 'WIDE RIGHT' : 'WIDE LEFT', W / 2, 230, '#ff9aa8', 34); } }
-    ball = null; if (rush_ ? clock_ <= 0 : daily ? kicks >= 10 : misses >= 3) return finish(); nextKick(); hud();
+    // In 3D the ball carries on into the net or the turf for a moment before the next kick
+    const next = () => { ball = null; if (rush_ ? clock_ <= 0 : daily ? kicks >= 10 : misses >= 3) return finish(); nextKick(); hud(); }; if (V.view) { ball.next = next; ball.wait = rush_ ? 380 : 1500; hud(); } else next();
   }
   const poly = (pts, f_) => { c.fillStyle = f_; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.fill(); };
   function football(x, y, s, rot) { c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s); const g = c.createRadialGradient(-5, -7, 2, 0, 0, 24); g.addColorStop(0, skin[2]); g.addColorStop(1, skin[3]); c.fillStyle = g; c.beginPath(); c.moveTo(0, -24); c.quadraticCurveTo(19, 0, 0, 24); c.quadraticCurveTo(-19, 0, 0, -24); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -9); c.lineTo(0, 9); for (const k of [-6, -2, 2, 6]) { c.moveTo(-3.5, k); c.lineTo(3.5, k); } c.stroke(); c.beginPath(); c.moveTo(-8.5, -15); c.quadraticCurveTo(0, -11, 8.5, -15); c.moveTo(-8.5, 15); c.quadraticCurveTo(0, 11, 8.5, 15); c.stroke(); c.restore(); }
+  function draw3(now, dt) {
+    S.cam.z = 1; if (rush_ && !over) { const was = Math.ceil(clock_); clock_ = Math.max(0, clock_ - (kicks || ball ? dt / 1000 : 0)); if (Math.ceil(clock_) !== was) hud(); if (!clock_ && !ball) return finish(); }
+    cheer = Math.max(clutch && !over ? .35 : 0, cheer - dt / 2400); flash = Math.max(0, flash - dt / 500);
+    if (ball) { if (ball.next) { ball.wait -= dt; if (ball.wait <= 0) ball.next(); } else { const wasT = ball.t; ball.t = Math.min(1, ball.t + (wasT < 0 ? dt * RUN / (rush_ ? 230 : 560) : dt / (rush_ ? 780 : 1500))); if (wasT < 0 && ball.t >= 0) { ball.t = Math.min(ball.t, .01); snd('kick'); } if (ball.t >= 1) land(); } }
+    const st = { yards: ball?.y0 ?? yards, hash: ball?.h0 ?? hash, wind, sky: weather_, run: ball ? Math.min(1, (ball.t + RUN) / RUN) : 0, ball, aim: !!aim, cheer, score, kicks: ball?.k0 ?? kicks, clutch, over, rush: !!rush_, clock: rush_ ? clock_ : null };
+    if (!V.frame(st, dt / 1000)) return false; V.clear(c, cv);
+    if (aim) { const pow = Math.min(1.12, Math.hypot(aim.x, aim.y) / 210), a = Math.atan2(aim.x, -aim.y) * .36, off = Math.tan(a) * yards * 3 + hash * 4.2, high = (24 + pow * 44 - yards) * 1.1; for (let i = 0; i < 13; i++) { const [x, y, ok_] = V.view.project(st, .04 + i * .05, off, high), r = 5.2 - i * .28; if (!ok_) continue; c.fillStyle = '#04101a80'; c.beginPath(); c.arc(x, y, r + 1.6, 0, 7); c.fill(); c.fillStyle = pow > 1.02 ? '#ff8f9d' : i % 2 ? '#fff' : '#ffe08a'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+      c.fillStyle = '#04101acc'; c.beginPath(); c.roundRect(W - 32, 290, 18, 164, 9); c.fill(); c.fillStyle = pow > 1.02 ? '#f0586e' : '#ff9a4d'; const h_ = 156 * Math.min(1, pow / 1.12); c.beginPath(); c.roundRect(W - 29, 450 - h_, 12, h_, 6); c.fill(); const need = Math.max(0, (yards - 24) / 44) / 1.12; c.fillStyle = '#fff'; c.fillRect(W - 37, 450 - 156 * need, 28, 3); c.font = '700 12px "Barlow Condensed", Outfit, sans-serif'; c.textAlign = 'right'; c.strokeStyle = '#04101a'; c.lineWidth = 3; c.strokeText('NEED', W - 40, 454 - 156 * need); c.fillText('NEED', W - 40, 454 - 156 * need); }
+    else if (!ball && !over && !kicks) { const y = 380 - (now / 14 % 70); c.globalAlpha = Math.min(1, (y - 300) / 25); c.strokeStyle = '#ffe08a'; c.lineWidth = 5; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(W / 2 + 62, y + 12); c.lineTo(W / 2 + 74, y); c.lineTo(W / 2 + 86, y + 12); c.stroke(); c.globalAlpha = 1; }
+    if (clutch && !over && !ball?.next) { const beat = .5 + .5 * Math.sin(now / 260), v = c.createRadialGradient(W / 2, H * .5, 170, W / 2, H * .5, 390); v.addColorStop(0, '#0000'); v.addColorStop(1, `rgba(10,4,0,${.45 + beat * .2})`); c.fillStyle = v; c.fillRect(0, 0, W, H); c.fillStyle = '#04101ae0'; c.beginPath(); c.roundRect(W / 2 - 82, 10, 164, 28, 14); c.fill(); c.fillStyle = '#ffe14d'; c.font = '700 17px "Barlow Condensed", Outfit, sans-serif'; c.textAlign = 'center'; c.fillText('0:03 LEFT · +3 POINTS', W / 2, 30); }
+    chart.slice(-8).forEach((q, i) => { c.fillStyle = q ? '#19c26c' : '#f0586e'; c.strokeStyle = '#04101a'; c.lineWidth = 2; c.beginPath(); c.arc(16 + i * 14, H - 15, 5.4, 0, 7); c.fill(); c.stroke(); }); return true;
+  }
   function draw(now, dt) {
+    if (V.wait(c, now, 'Painting the lines…')) return; if (V.view && draw3(now, dt) !== false) return;
     // The camera drifts in as the ball nears the posts, then eases back
     const zt = ball && ball.t > .3 && !calm.matches ? 1 + .42 * Math.min(1, (ball.t - .3) / .6) : 1; S.cam.z += (zt - S.cam.z) * Math.min(1, dt / (zt > S.cam.z ? 90 : 190)); S.cam.x = W / 2; S.cam.y = crossY() - 6;
     if (rush_ && !over) { const was = Math.ceil(clock_); clock_ = Math.max(0, clock_ - (kicks || ball ? dt / 1000 : 0)); if (Math.ceil(clock_) !== was) hud(); if (!clock_ && !ball) return finish(); }
@@ -7435,21 +7520,22 @@ function fieldGoal(mode = 'classic') {
     if (ball) { const wasT = ball.t; ball.t = Math.min(1, ball.t + dt / (rush_ ? 780 : 1150)); if (wasT < 0 && ball.t >= 0) { snd('kick'); S.jolt(3); S.burst(kx, BY + 22, white ? ['#ffffff', '#dfeaf0'] : ['#2f9e5a', '#14663a', '#7a5430'], 14, .55); } if (ball.t < 0) { football(kx, BY, 1, 0); kicker(); return; } const t = ball.t, ppf = hw / 9.25, ex = W / 2 + ball.off * ppf, ey = ball.high > 0 ? cy - Math.min(ball.high, 26) * ppf * .55 - 3 : HZ + 18, x = bx() + (ex - bx()) * t, y = BY + (ey - BY) * t - Math.sin(Math.PI * t) * 120, s = 1 - t * .8; c.fillStyle = '#0003'; c.beginPath(); c.ellipse(x, BY + 26 - (BY - HZ) * t, 15 * s, 5 * s, 0, 0, 7); c.fill(); ball.trail.push([x, y]); if (ball.trail.length > 14) ball.trail.shift(); ball.trail.forEach(([a, b], i) => { c.globalAlpha = i / 34; c.fillStyle = '#ffb27a'; c.beginPath(); c.arc(a, b, 9 * s * i / 14, 0, 7); c.fill(); }); c.globalAlpha = 1; football(x, y, s, t * 17); if (t < .5) kicker(); if (t >= 1) land(); }
     else if (!over) { c.fillStyle = '#0004'; c.beginPath(); c.ellipse(bx(), BY + 27, 16, 5, 0, 0, 7); c.fill(); c.fillStyle = '#ff7a1a'; c.fillRect(bx() - 9, BY + 22, 18, 6); football(bx(), BY, 1, 0); kicker(); }
   }
-  let from = null; const at = S.at;
-  cv.onpointerdown = e => { if (ball || over) return; from = at(e); try { cv.setPointerCapture(e.pointerId); } catch {} }; cv.onpointermove = e => { if (!from) return; const [x, y] = at(e); aim = y < from[1] - 6 ? { x: x - from[0], y: y - from[1] } : null; };
+  let from = null; const at = S.at; S.o.onclose = V.end;
+  cv.onpointerdown = e => { if (ball || over || V.loading) return; from = at(e); try { cv.setPointerCapture(e.pointerId); } catch {} }; cv.onpointermove = e => { if (!from) return; const [x, y] = at(e); aim = y < from[1] - 6 ? { x: x - from[0], y: y - from[1] } : null; };
   cv.onpointerup = () => { from = null; if (aim && Math.hypot(aim.x, aim.y) > 16) kick(aim.x, aim.y); else { aim = null; if (!ball && !over) { msg = 'Drag up from the ball, then let go.'; hud(); } } }; cv.onpointercancel = () => { from = aim = null; };
-  el('#fgagain').onclick = start; o.fg = { kick, get state() { return { score, misses, yards, over, wind, hash, kicks, clutch }; }, set wind(v) { wind = v; }, set hash(v) { hash = v; } }; start(); S.run(draw);
+  el('#fgagain').onclick = start; o.fg = { kick, get view() { return V.view; }, get loading() { return V.loading; }, get ball() { return ball; }, set sky(v) { weather_ = v; }, set yards(v) { yards = v; }, get state() { return { score, misses, yards, over, wind, hash, kicks: kicks + (ball && !ball.done ? 1 : 0), clutch }; }, set wind(v) { wind = v; }, set hash(v) { hash = v; } }; start(); S.run(draw); V.go();
 }
 /* 3-point contest: hold to load the shot, let go in the green. Five spots, five balls each, the last rack counts double */
 function hoops() {
   if ($('.egg')) return; const S = gameShell('3-point contest', ['Score', 'Spot', 'Balls', 'Time'], 'Basketball court. Press and hold, then let go in the green to shoot.'), { o, cv, c, el } = S, W = 360, H = 520, NAMES = ['Left corner', 'Left wing', 'Top', 'Right wing', 'Right corner'];
   let shot, score, streak, clock_, hold_, balls, over, msg, net = 0, rx, cheer, begun_, wait, lift = 0, follow = 0;
+  let pause = false; const V = stage3(S, 'createHoops', () => ({ calm: calm.matches }), () => hoops());
   const spot = () => Math.min(4, shot / 5 | 0), money = n => n >= 20 || n % 5 === 4, target = () => W / 2 + (2 - spot()) * 34, zone = () => .058 + Math.min(4, streak) * .008, mid = () => .7 + [0, .05, .1, .05, 0][spot()];
   const hud = () => { S.put([score, ['LC', 'LW', 'Top', 'RW', 'RC'][spot()], 25 - shot, Math.ceil(clock_) + 's']); S.say(msg); };
   const chart = []; let arena = null;
   const start = () => { S.begin(); chart.length = 0; shot = score = streak = 0; clock_ = 60; hold_ = null; balls = []; over = begun_ = false; cheer = 0; wait = 0; rx = target(); msg = 'Hold anywhere, then let go in the green.'; el('#fgagain').hidden = true; hud(); };
   const power = now => { const t = (now - hold_) / 950 % 2; return t > 1 ? 2 - t : t; };
-  function shoot(p) { if (over || shot >= 25) return; const d = p - mid(), z = zone(), clean = Math.abs(d) <= z, lucky = !clean && Math.abs(d) <= z * 2 && Math.random() < .3; balls.push({ t: 0, x1: W / 2 + 10, in: clean || lucky, clean, d, money: money(shot), miss: Math.sign(d) * (12 + Math.min(26, Math.abs(d) * 90)), sp: spot() }); shot++; begun_ = true; hold_ = null; wait = 260; follow = 1; hud(); }
+  function shoot(p) { if (over || shot >= 25) return; const d = p - mid(), z = zone(), clean = Math.abs(d) <= z, lucky = !clean && Math.abs(d) <= z * 2 && Math.random() < .3; balls.push({ id: shot, t: 0, x1: W / 2 + 10, in: clean || lucky, clean, d, money: money(shot), miss: Math.sign(d) * (12 + Math.min(26, Math.abs(d) * 90)), sp: spot() }); shot++; begun_ = true; hold_ = null; wait = 260; follow = 1; if (V.view && shot % 5 === 0 && shot < 25) { wait = 1750; pause = true; } hud(); }
   function land(b) {
     chart.push(!!b.in);
     if (b.in) { streak++; const pts = b.money ? 2 : 1; score += pts; net = 1; cheer = 1; buzz(); msg = `${b.clean && Math.abs(b.d) < zone() * .4 ? 'Swish' : b.clean ? 'Good' : 'Rattled in'}! +${pts}${streak >= 3 ? ` · ${streak} in a row` : ''}`; snd(b.clean ? 'swish' : 'rim'); S.pop('+' + pts, rx + 66, 130, b.money ? '#ffe14d' : '#fff', 38); if (streak === 3) { S.pop('ON FIRE', W / 2, 270, '#ff9a4d', 46); snd('cheer'); } if (b.clean && Math.abs(b.d) < zone() * .4) S.burst(rx, 168, ['#ffffff', '#ffd21f', '#ff9a4d'], 18, .5); if (!b.clean) S.jolt(5); } else { if (streak >= 3) S.pop('COOLED OFF', W / 2, 270, '#9cc4e4', 32); streak = 0; snd('rim'); S.jolt(4); msg = b.d < 0 ? 'Short. Hold a little longer.' : 'Long. Let go a little sooner.'; }
@@ -7457,7 +7543,18 @@ function hoops() {
   }
   function end() { if (over) return; over = true; hold_ = null; let was = 0; keepArcade(a => { was = a.hoops || 0; a.hoops = Math.max(was, score); }); msg = score > was ? `New best: ${score} of 34!` : `Final: ${score} of 34. Your best is ${was}.`; S.ended('hoops', score, was, score > was, `of 34${score > was ? ' · new best' : ''}`); el('#fgagain').hidden = false; el('#fgagain').focus({ preventScroll: true }); if (score > was) confetti(); hud(); }
   const orb = (x, y, r, gold, hot) => { if (hot && !calm.matches) for (let i = 0; i < 7; i++) { const a = performance.now() / 90 + i * 1.7, k = (performance.now() / 260 + i / 7) % 1; c.globalAlpha = .7 * (1 - k); c.fillStyle = i % 2 ? '#ffce4d' : '#ff5a1f'; c.beginPath(); c.arc(x + Math.sin(a) * r * .6, y + r * .5 - k * r * -1.7, r * .55 * (1 - k * .7), 0, 7); c.fill(); } c.globalAlpha = 1; const g = c.createRadialGradient(x - r * .35, y - r * .4, r * .15, x, y, r); g.addColorStop(0, gold ? '#fff0b0' : '#ffb066'); g.addColorStop(1, gold ? '#c08a00' : '#b34d0e'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.strokeStyle = '#2b1206aa'; c.lineWidth = Math.max(.8, r * .07); c.beginPath(); c.arc(x, y, r, 0, 7); c.moveTo(x - r, y); c.lineTo(x + r, y); c.moveTo(x, y - r); c.lineTo(x, y + r); c.moveTo(x - r * .7, y - r * .7); c.quadraticCurveTo(x - r * .15, y, x - r * .7, y + r * .7); c.moveTo(x + r * .7, y - r * .7); c.quadraticCurveTo(x + r * .15, y, x + r * .7, y + r * .7); c.stroke(); };
+  function draw3(now, dt) {
+    // Walking to the next rack doesn't cost you any time
+    wait = Math.max(0, wait - dt); if (!wait) pause = false; if (!over && begun_ && !pause) { const was = Math.ceil(clock_); clock_ = Math.max(0, clock_ - dt / 1000); if (Math.ceil(clock_) !== was) hud(); if (!clock_ && !balls.length) return end(); if (!clock_) hold_ = null; }
+    cheer = Math.max(0, cheer - dt / 1500); follow = Math.max(0, follow - dt / 900); const last_ = balls.at(-1), late = last_ && last_.sp !== spot(), p = hold_ ? power(now) : null;
+    if (!V.frame({ spot: late ? last_.sp : spot(), left: late || shot >= 25 ? 0 : 5 - shot % 5, money: money(shot), hold: p, follow, wait, balls, cheer, streak, score, clock: clock_, over }, dt / 1000)) return false; V.clear(c, cv);
+    if (!over && shot < 25) { const x = W - 38, y0 = 300, h = 178, z = zone(), m = mid(); c.fillStyle = '#04101ad9'; c.beginPath(); c.roundRect(x - 6, y0 - 6, 30, h + 12, 12); c.fill(); c.fillStyle = '#e39a1280'; c.fillRect(x, y0 + h * (1 - m - z * 2), 18, h * z * 4); c.fillStyle = '#19c26c'; c.fillRect(x, y0 + h * (1 - m - z), 18, h * z * 2); if (p !== null) { c.fillStyle = Math.abs(p - m) <= z ? '#d9ffe9' : '#fff'; c.beginPath(); c.roundRect(x - 5, y0 + h * (1 - p) - 3, 28, 6, 3); c.fill(); }
+      const t = late ? 'Next rack' : NAMES[spot()]; c.font = '700 17px "Barlow Condensed", Outfit, sans-serif'; const w = c.measureText(t).width + 24; c.fillStyle = '#04101ad9'; c.beginPath(); c.roundRect(12, 34, w, 28, 14); c.fill(); c.fillStyle = money(shot) && !late ? '#ffe14d' : '#fff'; c.textAlign = 'left'; c.fillText(t, 24, 54); if (money(shot) && !late) { c.fillStyle = '#ffe14d'; c.fillText('Money ball, 2 points', 24 + w, 54); } }
+    chart.slice(-10).forEach((q, i) => { c.fillStyle = q ? '#19c26c' : '#f0586e'; c.strokeStyle = '#04101a'; c.lineWidth = 2; c.beginPath(); c.arc(20 + i * 14, 20, 5, 0, 7); c.fill(); c.stroke(); });
+    for (const b of [...balls]) { b.t += dt / 1250; if (b.t >= .82 && !b.hit) { b.hit = 1; b.scored = 1; land(b); } if (b.t >= 1) { balls.splice(balls.indexOf(b), 1); if (shot >= 25 && !balls.length) end(); } } return true;
+  }
   function draw(now, dt) {
+    if (V.wait(c, now, 'Chalking up…')) return; if (V.view && draw3(now, dt) !== false) return;
     if (!over && begun_) { const was = Math.ceil(clock_); clock_ = Math.max(0, clock_ - dt / 1000); if (Math.ceil(clock_) !== was) hud(); if (!clock_ && !balls.length) return end(); if (!clock_) hold_ = null; }
     wait = Math.max(0, wait - dt); rx += (target() - rx) * Math.min(1, dt / 180); cheer = Math.max(0, cheer - dt / 1200); net = Math.max(0, net - dt / 420);
     arena ||= { back: S.art(W + 40, 296, g => { const f_ = g.createLinearGradient(0, 0, 0, 296); f_.addColorStop(0, '#070b11'); f_.addColorStop(1, '#1a2c40'); g.fillStyle = f_; g.fillRect(0, 0, W + 40, 296); g.strokeStyle = '#ffffff12'; g.lineWidth = 2; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(i * 50, 0); g.lineTo(200 + (i * 50 - 200) * .5, 66); g.stroke(); } g.beginPath(); g.moveTo(0, 30); g.lineTo(W + 40, 30); g.moveTo(0, 58); g.lineTo(W + 40, 58); g.stroke(); for (const [x, t, k] of [[138, '27', '#1f5fd0'], [172, '11', '#d9702b'], [206, '23', '#1f5fd0'], [240, '4', '#d9702b']]) { g.fillStyle = k; g.fillRect(x - 13, 60, 26, 34); g.beginPath(); g.moveTo(x - 13, 94); g.lineTo(x, 102); g.lineTo(x + 13, 94); g.fill(); g.fillStyle = '#fff'; g.font = '700 19px "Barlow Condensed", Outfit, sans-serif'; g.textAlign = 'center'; g.fillText(t, x, 84); } }),
@@ -7489,12 +7586,12 @@ function hoops() {
     // Shot clock on top of the backboard
     c.fillStyle = '#04101a'; c.beginPath(); c.roundRect(rx - 23, 47, 46, 27, 6); c.fill(); c.fillStyle = clock_ <= 10 && begun_ ? '#ff4d4d' : '#ffb84d'; c.font = '700 23px "Barlow Condensed", Outfit, sans-serif'; c.textAlign = 'center'; c.fillText(Math.ceil(clock_), rx, 68);
     c.save(); c.setTransform(cv.width / W, 0, 0, cv.width / W, 0, 0); chart.slice(-6).forEach((q, i) => { c.fillStyle = q ? '#19c26c' : '#f0586e'; c.strokeStyle = '#04101a'; c.lineWidth = 2; c.beginPath(); c.arc(20 + i * 13, 66, 4.5, 0, 7); c.stroke(); c.fill(); }); c.restore();
-    front.forEach(fly); for (const b of [...balls]) { b.t += dt / 900; if (b.t >= .82 && !b.done) { b.done = 1; } if (b.t >= 1) { balls.splice(balls.indexOf(b), 1); land(b); } }
+    front.forEach(fly); for (const b of [...balls]) { b.t += dt / 900; if (b.t >= .82 && !b.done) { b.done = 1; } if (b.t >= 1) { balls.splice(balls.indexOf(b), 1); if (!b.scored) land(b); else if (shot >= 25 && !balls.length) end(); } }
   }
-  const down = () => { if (over || hold_ || shot >= 25 || wait || (!clock_)) return; hold_ = performance.now(); }, up = () => { if (hold_) shoot(power(performance.now())); };
+  const down = () => { if (V.loading || over || hold_ || shot >= 25 || wait || (!clock_)) return; hold_ = performance.now(); }, up = () => { if (hold_) shoot(power(performance.now())); };
   cv.onpointerdown = e => { try { cv.setPointerCapture(e.pointerId); } catch {} down(); }; cv.onpointerup = up; cv.onpointercancel = () => { hold_ = null; };
-  const key = e => { if (e.code !== 'Space' || over) return; e.preventDefault(); if (e.type === 'keydown') { if (!e.repeat) down(); } else up(); }; addEventListener('keydown', key); addEventListener('keyup', key); o.onclose = () => { removeEventListener('keydown', key); removeEventListener('keyup', key); };
-  el('#fgagain').onclick = start; o.fg = { shoot, get mid() { return mid(); }, get state() { return { score, shot, over, clock: clock_ }; }, set clock(v) { clock_ = v; } }; start(); S.run(draw);
+  const key = e => { if (e.code !== 'Space' || over) return; e.preventDefault(); if (e.type === 'keydown') { if (!e.repeat) down(); } else up(); }; addEventListener('keydown', key); addEventListener('keyup', key); o.onclose = () => { removeEventListener('keydown', key); removeEventListener('keyup', key); V.end(); };
+  el('#fgagain').onclick = start; o.fg = { shoot, down, up, get view() { return V.view; }, get loading() { return V.loading; }, get waiting() { return wait; }, get mid() { return mid(); }, get state() { return { score, shot, over, clock: clock_ }; }, set clock(v) { clock_ = v; } }; start(); S.run(draw); V.go();
 }
 /* Two-minute drill: three receivers run routes, tap the open one before the rush gets home */
 function drill() {
