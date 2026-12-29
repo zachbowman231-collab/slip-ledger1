@@ -363,6 +363,14 @@ async function extras(env, work, now, slot, weekday, hour) {
   } catch (err) { if (/setup hasn/.test(err.message)) extrasOff = now + 36e5; console.log('extras', err.message); }
   return out;
 }
+// Just after tip-off: a usual starter on somebody's bet who isn't in the starting five. The app works out who usually starts and sends the list with the alert settings
+const startersIn = d => { const l = (d?.boxscore?.players || []).flatMap(t => (t.statistics || []).flatMap(c => c.athletes || [])), on = l.filter(a => a.starter).map(a => String(a.athlete?.id)); return on.length === 10 ? { on: new Set(on), all: new Set(l.map(a => String(a.athlete?.id))) } : null; };
+async function benched(work, now, slot) {
+  const want = {}, by = {}; for (const x of work.subs) if (x.p?.bench && Array.isArray(x.p.st)) for (const id of x.p.st.slice(0, 12)) (want[x.u] ||= new Set()).add(String(id)); if (!Object.keys(want).length) return null; const sent = new Set(work.sent || []);
+  for (const b of work.bets) for (const p of picksIn(b)) { const at = Date.parse(p.start); if (p.sport !== 'NBA' || !p.isPlayer || !(now - at > 12e4 && now - at < 28 * 6e4) || !/^\d+$/.test(p.game || '') || !want[b.u]?.has(String(p.playerId)) || sent.has(`${b.u}n${p.playerId}-${p.game}`)) continue; (by[p.game] ||= []).push([b.u, p]); }
+  const ids = Object.keys(by).sort(); if (!ids.length) return null; const id = ids[Math.floor(slot / 3) % ids.length], five = startersIn(await espn(`${BASE}${PATHS.NBA}/summary?event=${id}`, 60)), out = []; if (!five) return out;
+  for (const [u, p] of by[id]) if (!five.on.has(String(p.playerId))) out.push([u, 'bench', `n${p.playerId}-${id}`, `${p.subject} isn’t starting`, `${five.all.has(String(p.playerId)) ? 'He’s coming off the bench' : 'He isn’t in the lineup'}. You have ${p.text}.`]); return out;
+}
 async function alertRun(env, ctx, now) {
   if (!env.PUSH_SECRET) return 0; const work = await rpc(env, 'push_work', {}); if (!work?.subs?.length) return 0;
   const marks = {}, need = new Map(), soon = new Map(), old = work.marks || {}, slot = Math.floor(now / 12e4);
@@ -378,7 +386,7 @@ async function alertRun(env, ctx, now) {
   const et = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', hour12: false }).formatToParts(new Date(now)), part = t => et.find(x => x.type === t)?.value;
   if (part('weekday') === 'Tue' && +part('hour') >= 12 && slot % 5 === 0 && !turn.length && work.subs.some(x => x.p?.king)) try { const d = etDate(now), b = await espn(`${BASE}${PATHS.NBA}/scoreboard?dates=${d.replace(/-/g, '')}`, 600), first = Math.min(...(b.events || []).map(e => Date.parse(e.date))); if (first > now && first - now < 95 * 6e4) for (const u of new Set(work.subs.map(x => x.u))) out.push([u, 'king', 'k' + d, 'King of the Court', 'Opt in at DraftKings before tip-off, if you want in tonight.']); } catch {}
   // Every third turn looks at friends, matchups and moving lines instead of live games
-  if (extra) out.push(...await extras(env, work, now, slot, part('weekday'), +part('hour') % 24));
+  if (extra) { let five = null; try { five = await benched(work, now, slot); } catch (err) { console.log('starters', err.message); } out.push(...(five || await extras(env, work, now, slot, part('weekday'), +part('hour') % 24))); }
   if (JSON.stringify(marks) !== JSON.stringify(old)) await rpc(env, 'push_marks', { m: marks });
   // Each notice goes out once. A pile of results at the same moment becomes one message
   const done = new Set(work.sent || []), fresh = {}; for (const [u, kind, key, t, b] of out) { if (done.has(u + key) || !work.subs.some(x => x.u === u && x.p?.[kind] && !asleep(x, now))) continue; if (await rpc(env, 'push_claim', { u, key })) (fresh[u] ||= []).push([kind, key, t, b]); if (Object.values(fresh).flat().length >= 12) break; }
