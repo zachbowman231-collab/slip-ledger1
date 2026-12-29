@@ -335,6 +335,11 @@ function weekResults(groups, a) {
       for (const [me_, foe, r, m, f] of [[x, y, win, A, B], [y, x, -win, B, A]]) out.push([me_.id, 'week', 'w' + a, r > 0 ? `You beat ${foe.name} last week` : r < 0 ? `${foe.name} beat you last week` : `You tied ${foe.name} last week`, f.n < 3 || m.n < 3 ? `${m.n < 3 ? 'You' : foe.name} didn’t finish 3 bets. A new matchup starts today.` : `${pt(m.pts)} to ${pt(f.pts)}. A new matchup starts today.`]); } }
   return out;
 }
+// Boosts and bonus bets in somebody's wallet that are about to run out. The app sends the end times along with the alert settings
+const BOOST_SOON = 4 * 3600;
+function boostsEnding(subs, now) {
+  const out = []; for (const x of subs) for (const b of Array.isArray(x.p?.bx) ? x.p.bx.slice(0, 5) : []) { const left = Array.isArray(b) ? +b[0] - now / 1000 : 0; if (!(left > 300 && left <= BOOST_SOON) || typeof b[1] !== 'string') continue; const m = Math.round(left / 60); out.push([x.u, 'boost', `x${b[0]}${b[1].replace(/[^a-z0-9]/gi, '').slice(0, 24)}`, 'Use it or lose it', `Your ${b[1].slice(0, 60)} ends in ${m >= 90 ? `about ${Math.round(m / 60)} hours` : m >= 55 ? 'about an hour' : `${m} minutes`}.`]); } return out;
+}
 // Friends' new bets, one notice per friend however many they add
 function friendNews(more, work, today) {
   const out = [], by = {}; for (const b of more.bets || []) if (b.placed >= dayPlus(today, -1)) (by[b.u] ||= []).push(b);
@@ -366,6 +371,7 @@ async function alertRun(env, ctx, now) {
   const ids = [...need.keys()].sort(), extra = slot % 3 === 1, turn = extra ? [] : ids.length <= 2 ? ids : [0, 1].map(i => ids[(slot * 2 + i) % ids.length]), out = [];
   if (turn.length) { const { games } = await live(turn.map(id => { const p = need.get(id).p; return [p.sport, id, etDate(p.start).replace(/-/g, '')]; })); for (const id of turn) for (const [p, ladder, k] of need.get(id).l) { const m = legMark(p, games[id], ladder); if (m) marks[k] = m; } }
   out.push(...alertsFrom(work.bets, marks));
+  out.push(...boostsEnding(work.subs, now));
   // Every half hour: anyone on an upcoming bet who has been ruled out
   if (slot % 15 === 0 && soon.size && !turn.length) for (const sp of ['NFL', 'NBA', 'NHL']) { const l = [...soon.values()].filter(x => x[1].sport === sp); if (!l.length) continue; try { const d = await espn(`${BASE}${PATHS[sp]}/injuries`, 300), gone = {}; for (const t of d.injuries || []) for (const i of t.injuries || []) if (/^(out|doubtful|injured reserve)/i.test(i.status || '')) gone[String(i.athlete?.displayName || '').toLowerCase()] = i.status; for (const [u, p] of l) { const s = gone[String(p.subject).toLowerCase()]; if (s) out.push([u, 'out', `o${p.playerId}-${p.game}`, `${p.subject}: ${s}`, `You have ${p.text}`]); } } catch (err) { console.log('injuries', err.message); } }
   // Tuesdays, about 90 minutes before the first NBA game
