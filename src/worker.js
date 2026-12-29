@@ -46,6 +46,23 @@ function touchdowns(data) {
   return out;
 }
 
+// Betting headlines from public RSS feeds. Only the title, link and time are passed on, so people read the story on the site itself
+const FEEDS = [
+  ['DraftKings Network', 'https://dknetwork.draftkings.com/feed/', x => /sports betting picks|sportsbook/i.test(x.cats)],
+  ['Legal Sports Report', 'https://www.legalsportsreport.com/feed/', () => true],
+  ['CBS Sports', 'https://www.cbssports.com/rss/headlines/', x => /cbssports\.com\/betting\//.test(x.url)]
+];
+const unxml = t => String(t || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]*>/g, '').replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
+function readFeed(xml, src, keep) {
+  return [...String(xml).matchAll(/<item[\s>]([\s\S]*?)<\/item>/g)].map(m => { const one = t => unxml(m[1].match(new RegExp(`<${t}(?: [^>]*)?>([\\s\\S]*?)</${t}>`))?.[1]), when = Date.parse(one('pubDate')); return { src, title: one('title'), url: one('link'), at: when ? new Date(when).toISOString() : '', cats: [...m[1].matchAll(/<category[^>]*>([\s\S]*?)<\/category>/g)].map(c => unxml(c[1])).join(', ') }; })
+    // Sign-up code ads aren't news
+    .filter(x => x.title && /^https:\/\//.test(x.url) && keep(x) && !/promo code|bonus code|betting promos|sportsbook promos/i.test(x.title)).slice(0, 25).map(({ cats, ...x }) => ({ ...x, promo: /king of the|profit boost|odds boost|jackpot/i.test(x.title) }));
+}
+async function betNews() {
+  const got = await Promise.all(FEEDS.map(async ([src, url, keep]) => { try { const r = await fetch(url, { headers: { 'User-Agent': 'SlipLedger/1.0 (headline reader)', accept: 'application/rss+xml, application/xml, text/xml' }, cf: { cacheTtl: 900, cacheEverything: true }, signal: AbortSignal.timeout(8000) }); return r.ok ? readFeed(await r.text(), src, keep) : []; } catch (err) { console.log(src, err.message); return []; } }));
+  return got.flat().sort((a, b) => b.at.localeCompare(a.at));
+}
+
 async function live(wanted) {
   const boards = {}, games = {};
   let failed = 0;
@@ -191,19 +208,150 @@ async function odds(request, url, env) {
   return json(out);
 }
 
+/* alerts */
+// Phone alerts. The grading rules below are the same ones the app uses. This part only reads bets and sends notices
+const NOBACK = /yards|longest|TD|double/i, TD_TYPES = ['Anytime TD', 'First TD', '2+ TDs'];
+const YD = 'rushing.rushingYards', RY = 'receiving.receivingYards';
+const STATS = {
+  NFL: { 'passing yards': ['passing.passingYards'], 'passing TDs': ['passing.passingTouchdowns'], completions: ['passing.completions'], 'pass attempts': ['passing.passingAttempts'], 'interceptions thrown': ['passing.interceptions'],
+    'rushing yards': [YD], 'rushing attempts': ['rushing.rushingAttempts'], 'longest rush': ['rushing.longRushing'], 'passing + rushing yards': ['passing.passingYards', YD], 'receiving yards': [RY], receptions: ['receiving.receptions'], 'longest reception': ['receiving.longReception'], 'rushing + receiving yards': [YD, RY],
+    'field goals made': ['kicking.fieldGoalsMade'], 'extra points made': ['kicking.extraPointsMade'], 'total kicking points': ['kicking.totalKickingPoints'], 'longest field goal': ['kicking.longFieldGoalMade'],
+    'tackles + assists': ['defensive.totalTackles'], sacks: ['defensive.sacks'], interceptions: ['interceptions.interceptions'], 'defensive interceptions': ['interceptions.interceptions'] },
+  NBA: Object.fromEntries(Object.entries({ points: 'points', rebounds: 'rebounds', assists: 'assists', '3-pointers made': 'threePointFieldGoalsMade', steals: 'steals', blocks: 'blocks', 'points + rebounds + assists': 'points rebounds assists', 'points + rebounds': 'points rebounds', 'points + assists': 'points assists', 'rebounds + assists': 'rebounds assists', 'steals + blocks': 'steals blocks' }).map(([k, v]) => [k, v.split(' ').map(x => 'box.' + x)]))
+};
+const PER = { FG: [0, 99], '1H': [0, 2], '2H': [2, 99], '1Q': [0, 1], '2Q': [1, 2], '3Q': [2, 3], '4Q': [3, 4] };
+const PERNAME = { FG: 'Full game', '1H': '1st half', '2H': '2nd half', '1Q': '1st quarter', '2Q': '2nd quarter', '3Q': '3rd quarter', '4Q': '4th quarter' };
+const partSum = (list, per) => list.slice(...PER[per]).reduce((a, b) => a + (+b || 0), 0);
+function periodGame(g, per) {
+  if (!PER[per] || !g.aq || !g.hq || !['NFL', 'NBA'].includes(g.sport)) return null;
+  const from = PER[per][0] / 4, to = Math.min(4, PER[per][1]) / 4, late = to === 1, over = g.done === undefined || g.done, full = g.aq.length >= 4 && g.hq.length >= 4;
+  // Books differ on whether a 2nd half bet counts overtime, so those are left for you to grade
+  const settled = over && full && !(per === '2H' && g.aq.length > 4), done = settled || (!late && !over && g.elapsed > to);
+  return { ...g, as: partSum(g.aq, per), hs: partSum(g.hq, per), elapsed: over ? 1 : Math.max(0, Math.min(1, (g.elapsed - from) / (to - from))), done, settled, share: to - from, detail: `${PERNAME[per]} · ${g.detail || ''}` };
+}
+const tdCount = line => ['rushing.rushingTouchdowns', 'receiving.receivingTouchdowns', 'kickReturns.kickReturnTouchdowns', 'puntReturns.puntReturnTouchdowns'].reduce((a, k) => a + (line[k] || 0), 0) + Math.max(line['defensive.defensiveTouchdowns'] || 0, line['interceptions.interceptionTouchdowns'] || 0);
+const TEAM_TYPES = ['Total', 'Moneyline', 'Spread', 'Team total'], DOUBLES = ['points', 'rebounds', 'assists', 'steals', 'blocks'].map(x => 'box.' + x);
+const canGrade = p => !!p && !!p.game && !String(p.game).startsWith('n') && (p.isPlayer ? (TD_TYPES.includes(p.type) && p.type !== 'First TD') || (p.type === 'double-double' && p.sport === 'NBA') || (!!STATS[p.sport]?.[p.type] && p.line != null) : TEAM_TYPES.includes(p.type) && (p.type === 'Moneyline' || p.line != null));
+function gradePick(p, games, ladder) {
+  const g = games[p.game]; if (!canGrade(p) || !g || g.sport !== p.sport) return null;
+  if (p.period) { const part = periodGame(g, p.period); if (!part?.settled) return null; return gradePick({ ...p, period: '' }, { [p.game]: part }, ladder); }
+  const versus = (value, line, side) => value === line ? 'V' : (value > line) === (side !== 'under') ? 'W' : 'L';
+  if (!p.isPlayer) {
+    if (p.type === 'Total') return versus(g.as + g.hs, p.line, p.side);
+    if (p.team !== g.away && p.team !== g.home) return null;
+    const own = p.team === g.home ? g.hs : g.as, other = p.team === g.home ? g.as : g.hs;
+    if (p.type === 'Team total') return versus(own, p.line, p.side);
+    return versus(own + (p.type === 'Spread' ? p.line : 0), other, 'over');
+  }
+  const line = g.players?.[p.playerId]; if (!line) return null;
+  const total = keys => keys.every(k => g.keys.includes(k)) ? keys.reduce((a, k) => a + (line[k] || 0), 0) : null;
+  if (TD_TYPES.includes(p.type)) {
+    if (tdCount(line) >= (p.type === '2+ TDs' ? 2 : 1)) return 'W'; if (total(['rushing.rushingTouchdowns', 'receiving.receivingTouchdowns']) === null) return null;
+    return tdCount(line) >= (p.type === '2+ TDs' ? 2 : 1) ? 'W' : 'L';
+  }
+  if (p.type === 'double-double') return DOUBLES.every(k => g.keys.includes(k)) ? (DOUBLES.filter(k => line[k] >= 10).length >= 2 ? 'W' : 'L') : null;
+  const value = total(STATS[p.sport][p.type]); if (value === null) return null;
+  return ladder ? (value >= p.line ? 'W' : 'L') : versus(value, p.line, p.side);
+}
+const split = l => { const m = l.match(/^(.*?) @ ([+-]?\d+)$/); return m ? [m[1], m[2]] : [l, '']; };
+const rpc = async (env, fn, args) => {
+  const r = await fetch(`${SUPABASE[0]}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SUPABASE[1], 'content-type': 'application/json' }, body: JSON.stringify({ s: env.PUSH_SECRET, ...args }) });
+  const text = await r.text(); if (!r.ok) throw new Error(/not allowed/.test(text) ? 'PUSH_SECRET doesn’t match the database.' : /PGRST202|does not exist/.test(text) ? 'The database setup hasn’t been run yet.' : `Database answered ${r.status}`); return text ? JSON.parse(text) : null;
+};
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), unb64 = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const join = (...l) => { const o = new Uint8Array(l.reduce((a, x) => a + x.length, 0)); let i = 0; for (const x of l) { o.set(x, i); i += x.length; } return o; }, utf = t => new TextEncoder().encode(t);
+// The signing key is made here once and kept in the database, so nobody has to copy it around
+async function pushKeys(env, have) {
+  if (have?.d) return have; const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']), j = await crypto.subtle.exportKey('jwk', k.privateKey);
+  return rpc(env, 'push_keys', { v: { kty: j.kty, crv: j.crv, x: j.x, y: j.y, d: j.d } });
+}
+const publicKey = j => b64(join(new Uint8Array([4]), unb64(j.x), unb64(j.y)));
+const PUSH_HOSTS = /(^|\.)(googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
+async function hkdf(salt, key, info, len) { const k = await crypto.subtle.importKey('raw', key, 'HKDF', false, ['deriveBits']); return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, k, len * 8)); }
+// Encrypted so that only the phone can read it (RFC 8291)
+async function sealed(sub, text) {
+  const theirs = unb64(sub.k.p256dh), auth = unb64(sub.k.auth), me_ = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']), mine = new Uint8Array(await crypto.subtle.exportKey('raw', me_.publicKey));
+  const them = await crypto.subtle.importKey('raw', theirs, { name: 'ECDH', namedCurve: 'P-256' }, false, []), shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: them }, me_.privateKey, 256));
+  const ikm = await hkdf(auth, shared, join(utf('WebPush: info\0'), theirs, mine), 32), salt = crypto.getRandomValues(new Uint8Array(16)), key = await hkdf(salt, ikm, utf('Content-Encoding: aes128gcm\0'), 16), nonce = await hkdf(salt, ikm, utf('Content-Encoding: nonce\0'), 12);
+  const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt']), join(utf(text), new Uint8Array([2])));
+  return join(salt, new Uint8Array([0, 0, 16, 0, mine.length]), mine, new Uint8Array(box));
+}
+async function pushTo(env, keys, sub, note) {
+  const to = new URL(sub.e); if (to.protocol !== 'https:' || !PUSH_HOSTS.test(to.hostname)) return 0;
+  const head = b64(utf(JSON.stringify({ typ: 'JWT', alg: 'ES256' }))) + '.' + b64(utf(JSON.stringify({ aud: to.origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://github.com/zachbowman231-collab/slip-ledger1' })));
+  const sk = await crypto.subtle.importKey('jwk', { ...keys, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']), sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, sk, utf(head));
+  const r = await fetch(sub.e, { method: 'POST', headers: { authorization: `vapid t=${head}.${b64(sig)}, k=${publicKey(keys)}`, 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '7200', urgency: 'high' }, body: await sealed(sub, JSON.stringify(note)) });
+  if (r.status === 404 || r.status === 410) await rpc(env, 'push_drop', { e: sub.e }).catch(() => {}); return r.status;
+}
+// /api/push tells the app whether alerts are set up. A POST sends a test to your own devices
+async function pushApi(request, env) {
+  if (!env.PUSH_SECRET) return json({ ready: false }); const work = await rpc(env, 'push_work', {}), keys = await pushKeys(env, work.vapid); if (request.method !== 'POST') return json({ ready: true, key: publicKey(keys) });
+  const token = (request.headers.get('authorization') || '').replace(/^Bearer /, ''), w = token && await fetch(SUPABASE[0] + '/auth/v1/user', { headers: { apikey: SUPABASE[1], authorization: 'Bearer ' + token } }); if (!w || !w.ok) return json({ error: 'Log in first.' }, 401);
+  const id = (await w.json()).id, mine = work.subs.filter(x => x.u === id); if (!mine.length) return json({ error: 'This phone isn’t signed up yet.' }, 404);
+  const got = await Promise.all(mine.map(x => pushTo(env, keys, x, { t: 'Alerts are on', b: 'This is what one looks like.', g: 'test' }).catch(() => 0))); return json({ ok: got.some(x => x >= 200 && x < 300), got });
+}
+const etDate = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(t));
+// How a leg stands: W, L or V once it's settled, or once it can't change any more
+function legMark(p, g, ladder) {
+  if (!g || g.state === 'off' || g.state === 'pre') return null; if (g.done) return gradePick(p, { [p.game]: g }, ladder); if (p.period || g.sport !== p.sport || !canGrade(p)) return null;
+  if (!p.isPlayer) return p.type === 'Total' && g.as + g.hs > p.line ? (p.side === 'under' ? 'L' : 'W') : null;
+  const line = g.players?.[p.playerId]; if (!line) return null; if (TD_TYPES.includes(p.type)) return tdCount(line) >= (p.type === '2+ TDs' ? 2 : 1) ? 'W' : null;
+  const keys = STATS[p.sport]?.[p.type]; if (!keys || NOBACK.test(p.type)) return null; const v = keys.reduce((a, k) => a + (line[k] || 0), 0); return ladder ? (v >= p.line ? 'W' : null) : v > p.line ? (p.side === 'under' ? 'L' : 'W') : null;
+}
+const picksIn = b => { try { const l = typeof b.picks === 'string' ? JSON.parse(b.picks) : b.picks; return Array.isArray(l) ? l.filter(p => p && p.text) : []; } catch { return []; } };
+const mkey = (p, ladder) => `${p.game}|${ladder ? 'L' : ''}${p.text}`;
+// Turns the marks into things worth a notification: [user, kind, key, title, body]
+function alertsFrom(bets, marks) {
+  const out = [], rr = {};
+  for (const b of bets) {
+    const picks = picksIn(b), legs = String(b.legs || '').split('\n').filter(Boolean), ladder = !!b.ladder && !b.ladder.startsWith('rr-'), l = legs.map(x => { const n = split(x)[0], p = picks.find(y => y.text === n); return [n, b.legres?.[n] || (p && marks[mkey(p, ladder)]) || null, p]; }); if (!l.length) continue;
+    const lost = l.find(x => x[1] === 'L'), open = l.filter(x => !x[1]), name = l.length > 1 ? `${l.length}-leg parlay` : l[0][0], res = lost ? 'lost' : open.length ? '' : l.some(x => x[1] === 'W') ? 'won' : 'push';
+    if (res) { if (b.ladder) { const k = b.u + b.ladder; (rr[k] ||= { u: b.u, id: b.ladder, l: [], n: bets.filter(x => x.u === b.u && x.ladder === b.ladder).length }).l.push(res); } else out.push([b.u, 'result', 'r' + b.id, res === 'won' ? 'Bet won' : res === 'lost' ? 'Bet lost' : 'Bet pushed', lost && l.length > 1 ? `${name}. Missed: ${lost[0]}` : name]); }
+    else if (l.length > 1 && open.length === 1 && !b.ladder && l.some(x => x[1] === 'W')) out.push([b.u, 'last', 'l' + b.id, 'One leg left', `${name}. Still needs ${open[0][0]}`]);
+  }
+  for (const x of Object.values(rr)) if (x.l.length === x.n) { const w = x.l.filter(y => y === 'won').length; out.push([x.u, 'result', 'r' + x.id, x.id.startsWith('rr-') ? 'Round robin finished' : 'Ladder finished', `${w} of ${x.n} hit`]); }
+  return out;
+}
+async function alertRun(env, ctx, now) {
+  if (!env.PUSH_SECRET) return 0; const work = await rpc(env, 'push_work', {}); if (!work?.subs?.length) return 0;
+  const marks = {}, need = new Map(), soon = new Map(), old = work.marks || {}, slot = Math.floor(now / 12e4);
+  for (const b of work.bets) { const ladder = !!b.ladder && !b.ladder.startsWith('rr-'); for (const p of picksIn(b)) { const at = Date.parse(p.start), k = mkey(p, ladder); if (old[k]) { marks[k] = old[k]; continue; } if (!at || !/^\d+$/.test(p.game || '') || !PATHS[p.sport] || b.legres?.[p.text]) continue; if (at < now && now - at < 14 * 36e5) (need.get(p.game) || need.set(p.game, { p, l: [] }).get(p.game)).l.push([p, ladder, k]); else if (at > now && at - now < 20 * 36e5 && p.isPlayer) soon.set(p.subject + '|' + p.game + '|' + b.u, [b.u, p]); } }
+  // Two games a turn keeps each run small. Every game comes around again within a few minutes
+  const ids = [...need.keys()].sort(), turn = ids.length <= 2 ? ids : [0, 1].map(i => ids[(slot * 2 + i) % ids.length]), out = [];
+  if (turn.length) { const { games } = await live(turn.map(id => { const p = need.get(id).p; return [p.sport, id, etDate(p.start).replace(/-/g, '')]; })); for (const id of turn) for (const [p, ladder, k] of need.get(id).l) { const m = legMark(p, games[id], ladder); if (m) marks[k] = m; } }
+  out.push(...alertsFrom(work.bets, marks));
+  // Every half hour: anyone on an upcoming bet who has been ruled out
+  if (slot % 15 === 0 && soon.size && !turn.length) for (const sp of ['NFL', 'NBA']) { const l = [...soon.values()].filter(x => x[1].sport === sp); if (!l.length) continue; try { const d = await espn(`${BASE}${PATHS[sp]}/injuries`, 300), gone = {}; for (const t of d.injuries || []) for (const i of t.injuries || []) if (/^(out|doubtful|injured reserve)/i.test(i.status || '')) gone[String(i.athlete?.displayName || '').toLowerCase()] = i.status; for (const [u, p] of l) { const s = gone[String(p.subject).toLowerCase()]; if (s) out.push([u, 'out', `o${p.playerId}-${p.game}`, `${p.subject}: ${s}`, `You have ${p.text}`]); } } catch (err) { console.log('injuries', err.message); } }
+  // Tuesdays, about 90 minutes before the first NBA game
+  const et = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', hour12: false }).formatToParts(new Date(now)), part = t => et.find(x => x.type === t)?.value;
+  if (part('weekday') === 'Tue' && +part('hour') >= 12 && slot % 5 === 0 && !turn.length && work.subs.some(x => x.p?.king)) try { const d = etDate(now), b = await espn(`${BASE}${PATHS.NBA}/scoreboard?dates=${d.replace(/-/g, '')}`, 600), first = Math.min(...(b.events || []).map(e => Date.parse(e.date))); if (first > now && first - now < 95 * 6e4) for (const u of new Set(work.subs.map(x => x.u))) out.push([u, 'king', 'k' + d, 'King of the Court', 'Opt in at DraftKings before tip-off, if you want in tonight.']); } catch {}
+  if (JSON.stringify(marks) !== JSON.stringify(old)) await rpc(env, 'push_marks', { m: marks });
+  // Each notice goes out once. A pile of results at the same moment becomes one message
+  const done = new Set(work.sent || []), fresh = {}; for (const [u, kind, key, t, b] of out) { if (done.has(u + key) || !work.subs.some(x => x.u === u && x.p?.[kind])) continue; if (await rpc(env, 'push_claim', { u, key })) (fresh[u] ||= []).push([kind, key, t, b]); if (Object.values(fresh).flat().length >= 12) break; }
+  let keys, sent = 0;
+  for (const [u, l] of Object.entries(fresh)) { const r = l.filter(x => x[0] === 'result'), n = t => r.filter(x => x[2] === t).length, notes = r.length > 3 ? [['result', 'many' + r[0][1], `${r.length} bets finished`, [`${n('Bet won')} won`, `${n('Bet lost')} lost`, n('Bet pushed') ? `${n('Bet pushed')} pushed` : ''].filter(Boolean).join(', ')], ...l.filter(x => x[0] !== 'result')] : l;
+    keys ||= await pushKeys(env, work.vapid); for (const [kind, key, t, b] of notes.slice(0, 5)) for (const x of work.subs.filter(y => y.u === u && y.p?.[kind])) try { const s = await pushTo(env, keys, x, { t, b, g: key }); if (s >= 200 && s < 300) sent++; } catch (err) { console.log('push', err.message); } }
+  return sent;
+}
+
+/* end alerts */
+
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(alertRun(env, ctx, event.scheduledTime || Date.now()).catch(err => console.log('alerts', err.message))); },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/app.webmanifest') return new Response(JSON.stringify(MANIFEST), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'max-age=3600' } });
     if (Object.hasOwn(ICONS, url.pathname)) return new Response(Uint8Array.from(atob(ICONS[url.pathname]), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'max-age=604800' } });
     if (url.pathname === '/api/news') {
       // Only used if the browser can't reach ESPN itself
-      const path = { ...PATHS, MLB: 'baseball/mlb' }[url.searchParams.get('sport')]; if (!path) return json({ error: 'unknown sport' }, 400);
+      const path = { ...PATHS, MLB: 'baseball/mlb', WNBA: 'basketball/wnba', Soccer: 'soccer/eng.1', Golf: 'golf/pga', Tennis: 'tennis/atp', UFC: 'mma/ufc', F1: 'racing/f1' }[url.searchParams.get('sport')]; if (!path) return json({ error: 'unknown sport' }, 400);
       try {
         const r = await fetch(`${BASE}${path}/news?limit=40`, { headers: { 'User-Agent': 'Mozilla/5.0' }, cf: { cacheTtl: 300, cacheEverything: true } });
         return r.ok ? new Response(r.body, { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300' } }) : json({ error: 'ESPN answered ' + r.status }, 502);
       } catch (err) { return json({ error: err.message }, 502); }
     }
+    if (url.pathname === '/api/betnews') { const items = await betNews(); return new Response(JSON.stringify({ items }), { status: items.length ? 200 : 502, headers: { 'content-type': 'application/json', 'cache-control': items.length ? 'max-age=300' : 'no-store' } }); }
+    if (url.pathname === '/api/push') { try { return await pushApi(request, env); } catch (err) { return json({ ready: false, error: err.message }, 502); } }
     if (url.pathname === '/api/injuries') {
       // Passed straight through; the browser picks out the names
       const sport = url.searchParams.get('sport'); if (sport !== 'NFL' && sport !== 'NBA') return json({ error: 'unknown sport' }, 400);
