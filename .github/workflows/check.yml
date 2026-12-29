@@ -32,6 +32,7 @@ jobs:
           class Q{constructor(t){this.t=t;this.f=[];this.op='select';this.r=null}
            select(){return this}insert(x){this.op='insert';this.x=[].concat(x);return this}update(x){this.op='update';this.x=x;return this}delete(){this.op='delete';return this}
            eq(k,v){this.f.push(r=>String(r[k])===String(v));return this}
+           neq(k,v){this.f.push(r=>String(r[k])!==String(v));return this}
            like(k,v){const re=new RegExp('^'+v.replace(/[%*]/g,'.*')+'$','s');this.f.push(r=>re.test(r[k]||''));return this}
            or(s){this.f.push(r=>!(r.board||'').startsWith('~'));return this}
            in(k,v){this.f.push(r=>v.includes(r[k]));return this}
