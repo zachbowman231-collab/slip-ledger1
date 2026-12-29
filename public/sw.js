@@ -15,7 +15,7 @@ async function fresh(e, key, wait, good) {
 const type = (r, t) => r.ok && (r.headers.get('content-type') || '').includes(t);
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-  if (e.request.mode === 'navigate') { if (u.pathname === '/' || u.pathname === '/index.html') e.respondWith(fresh(e, '/', 4000, r => type(r, 'text/html') && !r.redirected)); return; }
+  if (e.request.mode === 'navigate') { if (u.pathname === '/' || u.pathname === '/index.html') e.respondWith(fresh(e, '/', 1500, r => type(r, 'text/html') && !r.redirected)); return; }
   if (/^\/[a-z]+\.json$/.test(u.pathname)) return e.respondWith(fresh(e, u.pathname, 12000, r => type(r, 'json')));
   if (u.pathname === '/supabase-2.45.4.js') e.respondWith(caches.match(u.pathname).then(r => r || fetch(e.request)));
 });
