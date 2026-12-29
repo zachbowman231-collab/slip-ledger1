@@ -19,3 +19,13 @@ self.addEventListener('fetch', e => {
   if (/^\/[a-z]+\.json$/.test(u.pathname)) return e.respondWith(fresh(e, u.pathname, 12000, r => type(r, 'json')));
   if (u.pathname === '/supabase-2.45.4.js') e.respondWith(caches.match(u.pathname).then(r => r || fetch(e.request)));
 });
+
+// Phone alerts
+self.addEventListener('push', e => {
+  let n = {}; try { n = e.data.json(); } catch {}
+  e.waitUntil(self.registration.showNotification(n.t || 'Slip Ledger', { body: n.b || '', tag: n.g || 'slip', icon: '/icon-192.png', badge: '/icon-192.png', data: { king: String(n.g || '').startsWith('k2') } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const to = e.notification.data?.king ? 'Crowns' : 'Bets';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async l => { const w = l[0]; if (w) { w.postMessage({ go: to }); return w.focus(); } return self.clients.openWindow('/?go=' + to); }));
+});
