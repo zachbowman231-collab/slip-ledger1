@@ -1578,6 +1578,8 @@ body.dark textarea#note{background:var(--soft);color:var(--ink)}
 #blist .brow,#feed5 .brow{content-visibility:auto;contain-intrinsic-size:auto 86px}
 #viz>section,#bycat,#bybook,#bysport,#bytype,#bymarket,#byplayer,#bylegs,#byodds,#catbox{content-visibility:auto;contain-intrinsic-size:auto 300px}
 @media(max-width:360px){#summary .sumside{gap:6px}#summary .sumside b{font-size:14.5px}#summary .sumside small{font-size:12px}}
+/* The tab row floats over the page, so it stays solid */
+#subnav.more-r,#subnav.more-l{-webkit-mask-image:none;mask-image:none}
 </style>
 
 </head><body class="booting">
@@ -3218,7 +3220,7 @@ async function healthCheck() {
   const files = { 'rosters.json': d => ['NFL', 'NBA'].forEach(s => { count(s + ' players', d[s]?.players?.length || 0); count(s + ' upcoming games', d[s]?.games?.filter(g => new Date(g[1]) > Date.now()).length || 0); }), 'research.json': d => ['NFL', 'NBA'].forEach(s => count(s + ' players with game logs', Object.keys((d.v === 2 ? d[s]?.p : d[s]) || {}).length)), 'props.json': d => ['NFL', 'NBA'].forEach(s => { const g = Object.entries(d[s] || {}).filter(([i]) => new Date(d.when?.[i]) > Date.now()); report.push(`${g.length ? '✅' : 'ℹ️'} ${s} games with posted props: ${g.length}`); }), 'matchups.json': d => ['NFL', 'NBA'].forEach(s => count(s + ' matchup rows', d[s]?.length || 0)), 'results.json': d => count('Finished games ready for auto-grading', Object.keys(d).length) };
   try { const d = await getJson('/api/live?check=1'); report.push(d.ok ? '✅ Live feed: ESPN is answering' : '❌ Live feed: ' + d.error); } catch { report.push('❌ Live feed didn’t respond. Upload the new src/worker.js in GitHub.'); }
   try { const d = await getJson('/api/injuries?sport=NFL'); report.push(d.injuries?.length ? '✅ Live injury list: ESPN is answering' : '❌ Live injury list came back empty'); } catch { report.push('❌ Live injury list: upload the new src/worker.js in GitHub. Until then, injuries update once a day.'); }
-  try { await askPrices({ status: 1 }); report.push(oddsInfo.ready ? `✅ Sportsbook prices: working, ${oddsInfo.left ?? '?'} checks left this month` : 'ℹ️ Sportsbook prices: not set up yet. Open Research, then Lines, and tap “Set up real sportsbook prices”.'); } catch (err) { report.push('❌ Sportsbook prices: ' + err.message); }
+  try { await askPrices({ status: 1 }); report.push(oddsInfo.ready ? `✅ Sportsbook prices: ${oddsInfo.sgo ? 'SportsGameOdds is ' : ''}working, ${oddsInfo.left ?? '?'} checks left this month` : 'ℹ️ Sportsbook prices: not set up yet. Open Research, then Lines, and tap “Set up real sportsbook prices”.'); } catch (err) { report.push('❌ Sportsbook prices: ' + err.message); }
   for (const [file, read] of Object.entries(files)) try { read(await getJson('/' + file + '?t=' + Date.now())); } catch { report.push(`❌ ${file} didn’t load. Run its workflow in GitHub.`); }
   // Ask as a stranger would, with no login. Nothing should come back
   try {
@@ -5055,15 +5057,64 @@ const plain = n => letters(n);
 async function askPrices(q) {
   const { data } = await sb.auth.getSession(), r = await fetch('/api/odds?' + new URLSearchParams(q), { headers: { authorization: 'Bearer ' + (data?.session?.access_token || '') } });
   const d = await r.json(); if (d.ready === undefined) throw new Error('Upload the new src/worker.js in GitHub first.');
-  oddsInfo = { ready: d.ready, left: d.left ?? oddsInfo.left }; if (d.error) throw new Error(d.error); return d;
+  // A backup lookup has its own allowance, so it doesn't change the count shown for the main source
+  oddsInfo = q.status ? { ready: d.ready, left: d.left ?? oddsInfo.left, sgo: !!d.sgo, backup: !!d.backup } : { ...oddsInfo, ready: d.ready, left: oddsInfo.sgo ? oddsInfo.left : d.left ?? oddsInfo.left }; if (d.error) throw new Error(d.error); return d;
+}
+/* SportsGameOdds: each game costs one check and brings every sportsbook, half, quarter and prop it has */
+const SGO_BOOK = { fanduel: 'FanDuel', draftkings: 'DraftKings', betmgm: 'BetMGM', caesars: 'Caesars', williamhill: 'William Hill', espnbet: 'theScore Bet', thescorebet: 'theScore Bet', betrivers: 'BetRivers', ballybet: 'Bally Bet', fanatics: 'Fanatics', fliff: 'Fliff', bovada: 'Bovada', unibet: 'Unibet', pointsbet: 'PointsBet' };
+const SGO_CAT = { passing_yards: 'passing yards', passing_touchdowns: 'passing TDs', passing_completions: 'completions', passing_longestCompletion: 'longest completion', 'passing+rushing_yards': 'passing + rushing yards', passing_attempts: 'pass attempts', passing_interceptions: 'interceptions thrown', rushing_yards: 'rushing yards', rushing_attempts: 'rushing attempts', rushing_longestRush: 'longest rush', receiving_yards: 'receiving yards', receiving_receptions: 'receptions', receiving_longestReception: 'longest reception', 'rushing+receiving_yards': 'rushing + receiving yards', touchdowns: 'Anytime TD', fieldGoals_made: 'field goals made', extraPoints_kicksMade: 'extra points made', kicking_totalPoints: 'total kicking points', defense_combinedTackles: 'tackles + assists', defense_sacks: 'sacks', defense_interceptions: 'defensive interceptions',
+  points: 'points', rebounds: 'rebounds', assists: 'assists', threePointersMade: '3-pointers made', 'points+rebounds+assists': 'points + rebounds + assists', 'points+rebounds': 'points + rebounds', 'points+assists': 'points + assists', 'rebounds+assists': 'rebounds + assists', steals: 'steals', blocks: 'blocks', 'blocks+steals': 'steals + blocks' };
+const sgoNum = v => { const n = v === undefined || v === null || v === '' ? NaN : Number(v); return Number.isFinite(n) ? n : null; };
+const sgoOffers = o => Object.entries(o && !o.started && !o.ended && !o.cancelled ? o.byBookmaker || {} : {}).filter(([k, b]) => SGO_BOOK[k] && b && b.available !== false && Math.abs(sgoNum(b.odds) || 0) >= 100).map(([k, b]) => [SGO_BOOK[k], b]);
+function sgoGame(e) {
+  const part = p => {
+    const books = {}, put = (id, fn) => { for (const [name, b] of sgoOffers(e.odds?.[id])) fn(books[name] ||= { ml: [null, null], sp: [null, null], over: null, under: null }, b, sgoNum(b.odds)); };
+    ['away', 'home'].forEach((t, i) => { put(`points-${t}-${p}-ml-${t}`, (x, b, o) => { x.ml[i] = o; }); put(`points-${t}-${p}-sp-${t}`, (x, b, o) => { const n = sgoNum(b.spread); if (n !== null) x.sp[i] = [n, o]; }); });
+    for (const t of ['over', 'under']) put(`points-all-${p}-ou-${t}`, (x, b, o) => { const n = sgoNum(b.overUnder); if (n !== null) x[t] = [n, o]; });
+    return Object.fromEntries(Object.entries(books).map(([k, { over, under, ...x }]) => [k, { ...x, tot: over && under && over[0] === under[0] ? [over[0], over[1], under[1]] : null }]).filter(([, x]) => x.ml.some(v => v !== null) || x.sp.some(Boolean) || x.tot));
+  };
+  const name = t => e.teams?.[t]?.names?.long || e.teams?.[t]?.names?.medium || '';
+  return { id: e.eventID, away: name('away'), home: name('home'), start: e.status?.startsAt, books: part('game'), parts: Object.fromEntries(['1H', '2H', '1Q', '2Q', '3Q', '4Q'].map(p => [p, part(p.toLowerCase())]).filter(([, b]) => Object.keys(b).length)) };
+}
+function sgoLines(e) {
+  const by = {}; for (const o of Object.values(e.odds || {})) {
+    const cat = o.playerID && o.periodID === 'game' && SGO_CAT[o.statID], p = cat && e.players?.[o.playerID], td = cat === 'Anytime TD'; if (!p || (td ? o.betTypeID !== 'yn' : o.betTypeID !== 'ou')) continue;
+    const name = p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim(), at = /^(under|no)$/.test(o.sideID) ? 4 : 3; if (!name) continue;
+    for (const [book, b] of sgoOffers(o)) { const line = td ? .5 : sgoNum(b.overUnder); if (line === null) continue; const r = (by[cat] ||= {})[[name, book, line].join('|')] ||= [name, book, line, null, null]; r[at] = sgoNum(b.odds); }
+  }
+  return Object.fromEntries(Object.entries(by).map(([k, v]) => [k, Object.values(v)]));
+}
+async function askSgo(q) {
+  const { data } = await sb.auth.getSession(), r = await fetch('/api/sgo?' + new URLSearchParams(q), { headers: { authorization: 'Bearer ' + (data?.session?.access_token || '') } }), d = await r.json().catch(() => null);
+  if (!r.ok || !d || d.error) throw new Error(d?.error || 'Upload the new src/worker.js in GitHub first.'); if (!Array.isArray(d.data)) throw new Error('SportsGameOdds sent something unexpected. Try again soon.');
+  if (r.headers.get('x-fresh') === '1' && oddsInfo.left !== null) oddsInfo.left = Math.max(0, oddsInfo.left - Math.max(1, d.data.length)); return { list: d.data, at: +r.headers.get('x-at') || Date.now() };
+}
+const sameGame = (x, g) => { const last = n => String(n).toLowerCase().split(' ').pop(); return last(x.home) === last(g[3]) && last(x.away) === last(g[2]) && Math.abs(new Date(x.start) - new Date(g[1])) < 18 * 36e5; };
+const sgoIds = () => { try { return JSON.parse(localStorage.getItem('slip-sgo-ids')) || {}; } catch { return {}; } };
+async function sgoSlate(sport) {
+  const { list, at } = await askSgo({ sport }), games = list.map(sgoGame).filter(x => x.away && x.home), ids = Object.fromEntries(Object.entries(sgoIds()).slice(-120));
+  for (const g of rosterFile?.[sport]?.games || []) { const x = games.find(y => sameGame(y, g)); if (x?.id) ids[g[0]] = x.id; } try { localStorage.setItem('slip-sgo-ids', JSON.stringify(ids)); } catch {}
+  savePrices(sport + '|lines', { ready: true, games: games.filter(x => Object.keys(x.books).length), at }); return ids;
+}
+async function sgoProps(sport, g) {
+  const id = sgoIds()[g[0]] || (await sgoSlate(sport))[g[0]]; if (!id) throw new Error('SportsGameOdds hasn’t posted this game yet.');
+  const { list, at } = await askSgo({ sport, id }), rows = list[0] ? sgoLines(list[0]) : {}; for (const cat of new Set([...Object.values(SGO_CAT), ...Object.keys(rows)])) if (rows[cat] || CATS[sport]?.some(c => c[0] === cat)) savePrices([sport, cat, g[0]].join('|'), { ready: true, lines: rows[cat] || [], at }, true); savePrices(); return rows;
 }
 async function oddsStatus() { if (oddsAsked) return; oddsAsked = true; try { await askPrices({ status: 1 }); } catch {} paint($('#oddsbar'), oddsBar()); paint($('#lodds'), oddsBar()); }
-function savePrices(key, d) { const s = oddsAll(); s[key] = d; try { localStorage.setItem('slip-odds', JSON.stringify(s)); } catch {} }
+function savePrices(key, d, more) { const s = oddsAll(); if (key) s[key] = d; if (more) return; try { localStorage.setItem('slip-odds', JSON.stringify(s)); } catch {} }
 async function getPrices() {
-  if (tab === 'Lines' && G.per !== 'FG') return;
+  if (tab === 'Lines' && G.per !== 'FG' && !oddsInfo.sgo) return;
   const lines_ = tab === 'Lines', g = upcoming(); if (oddsBusy || (!lines_ && !g)) return;
   oddsBusy = true; paint($('#oddsbar'), oddsBar()); paint($('#lodds'), oddsBar());
   try {
+    if (oddsInfo.sgo && (lines_ || Object.values(SGO_CAT).includes(R.cat))) {
+      const sport = R.sport, cat = R.cat; try {
+        if (lines_) { await sgoSlate(sport); if (!oddsAll()[sport + '|lines'].games.length) say('No sportsbook has posted these yet. Check back closer to game time.'); }
+        else { const rows = await sgoProps(sport, g); if (!rows[cat]?.length) say(Object.keys(rows).length ? `No ${cat} lines are posted for this game yet. Other props loaded.` : 'No props are posted for this game yet. Check back closer to game time.'); }
+        return;
+      } catch (err) { if (!oddsInfo.backup) throw err; }
+    }
+    if (oddsInfo.sgo && !oddsInfo.backup) return say('SportsGameOdds doesn’t cover this prop here.');
     const d = await askPrices(lines_ ? { sport: R.sport, m: 'lines' } : { sport: R.sport, m: R.cat, away: g[2], home: g[3], start: g[1] });
     savePrices(oddsKey(lines_ ? 'lines' : R.cat, g), { ...d, at: d.at || Date.now() });
     if (lines_ ? !d.games.length : !d.lines.length) say('No sportsbook has posted these yet. Check back closer to game time.');
@@ -5074,9 +5125,9 @@ function oddsBar() {
   if (oddsBusy) return '<span>💲 Getting prices…</span>';
   if (oddsInfo.ready === null) return '';
   if (!oddsInfo.ready) return !lines_ ? '' : '<button data-oddssetup="1">💲 Set up real sportsbook prices</button>';
-  if (lines_ && G.per !== 'FG') return `<span>💲 Real ${PERNAME[G.per]} prices are one tap inside each game below</span>`;
+  if (lines_ && G.per !== 'FG' && !oddsInfo.sgo) return `<span>💲 Real ${PERNAME[G.per]} prices are one tap inside each game below</span>`;
   if (!lines_ && !g) return '<span>💲 Pick one game above to see real sportsbook prices</span>';
-  const cost = lines_ ? '3 checks' : '1 check';
+  const cost = oddsInfo.sgo ? lines_ ? '1 check a game' : 'all props, 1 check' : lines_ ? '3 checks' : '1 check';
   return have ? `<span>💲 Prices from ${new Date(have.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span><button data-getodds="1">↻ Update (${cost})</button><small>${left.slice(3)}</small>` : `<button class="go" data-getodds="1">💲 Get real ${lines_ ? 'game lines' : esc(R.cat)} (${cost})</button><small>${left.slice(3)}</small>`;
 }
 // One player's prices for the prop on screen, or null
@@ -5094,7 +5145,7 @@ function pricesHtml(id, x) {
   return list.length ? `<div class="prices">${[...same, ...list.filter(o => o.line !== x.line).sort(byBest(side))].map(o => `<button data-useodds="${id}" data-line="${o.line}" data-price="${o[side]}" class="${o.line === x.line && o[side] === top ? 'best' : ''}" style="--bk:${bk(o.book)}"><small>${esc(o.book)}</small><b>${R.cat === 'Anytime TD' ? '' : o.line + ' '}${signed(o[side])}</b></button>`).join('')}</div>` : '';
 }
 function gameOdds(g, per = 'FG') {
-  const d = oddsAll()[R.sport + '|lines' + (per === 'FG' ? '' : `|${per}|${g[0]}`)], last = n => n.toLowerCase().split(' ').pop(), e = d?.games?.find(x => last(x.home) === last(g[3]) && last(x.away) === last(g[2]) && Math.abs(new Date(x.start) - new Date(g[1])) < 18 * 36e5); if (!e) return null;
+  const d = oddsAll()[R.sport + '|lines' + (per === 'FG' ? '' : `|${per}|${g[0]}`)], last = n => n.toLowerCase().split(' ').pop(), find_ = l => l?.find(x => last(x.home) === last(g[3]) && last(x.away) === last(g[2]) && Math.abs(new Date(x.start) - new Date(g[1])) < 18 * 36e5), whole = per === 'FG' ? null : find_(oddsAll()[R.sport + '|lines']?.games)?.parts?.[per], e = find_(d?.games) || (whole ? { books: whole } : null); if (!e) return null;
   const books = Object.entries(e.books), common = l => { const n = {}; l.forEach(v => { n[v] = (n[v] || 0) + 1; }); const k = Object.keys(n).sort((a, b) => n[b] - n[a])[0]; return k === undefined ? null : +k; };
   return { books, total: common(books.map(b => b[1].tot?.[0]).filter(v => v != null)), home: common(books.map(b => b[1].sp[1]?.[0]).filter(v => v != null)) };
 }
@@ -5107,7 +5158,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'), d = t?.dataset; if (!d) return;
   if (d.getodds) getPrices();
   if (d.useodds) { const id = d.useodds; if (R.cat !== 'Anytime TD') R.lines[id] = +d.line; R.odds[id] = signed(+d.price); open21 = id; drawResearch(); }
-  if (d.oddssetup) openSheet(`<h3>💲 Real sportsbook prices</h3><p>One person does this once, and your whole group gets it. The free plan covers 500 price checks a month.</p><ol class="steps"><li>Sign up for the free plan at <a href="https://the-odds-api.com" target="_blank" rel="noopener">the-odds-api.com</a>. They email you a key.</li><li>Log in to <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Cloudflare</a> and open <b>slip-ledger1 → Settings</b>.</li><li>Under <b>Variables and Secrets</b>, tap <b>Add</b>. Set the type to <b>Secret</b>, the name to <b>ODDS_KEY</b>, and paste your key as the value.</li><li>Tap <b>Deploy</b>, wait a minute, and reload this app.</li></ol><p>Never paste the key into GitHub or a chat. Anyone who has it can use up your checks.</p>`);
+  if (d.oddssetup) openSheet(`<h3>💲 Real sportsbook prices</h3><p>One person does this once, and your whole group gets it. The free plan covers 2,500 games a month, props included.</p><ol class="steps"><li>Sign up for the free plan at <a href="https://sportsgameodds.com/pricing" target="_blank" rel="noopener">sportsgameodds.com</a>. They email you a key.</li><li>Log in to <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Cloudflare</a> and open <b>slip-ledger1 → Settings</b>.</li><li>Under <b>Variables and Secrets</b>, tap <b>Add</b>. Set the type to <b>Secret</b>, the name to <b>SGO_KEY</b>, and paste your key as the value.</li><li>Tap <b>Deploy</b>, wait a minute, and reload this app.</li></ol><p>Never paste the key into GitHub or a chat. Anyone who has it can use up your checks.</p>`);
 });
 
 /* Share bets, likes and notepad pages as a plain text message */
@@ -5660,7 +5711,7 @@ function gameCard(g) {
     ${sel.line === null ? '' : sel.type === 'Spread' ? `<label class="lslide"><span>Drag to try another line</span><input type="range" data-gline="${sel.lk}" min="${min}" max="${max}" step="0.5" value="${sel.line}" style="--f:${100 * (sel.line - min) / (max - min)}%" aria-label="Line"></label>` : slider(sel.lk, sel.line, [...sel.vals, sel.est], 'gline')}<div class="gbody">${cellBody(sel)}</div>
     <div class="cacts"><button class="${on ? 'on' : ''}" data-gsave="${esc(sel.id)}">${on ? '♥ Saved' : '♡ Like'}</button><button data-notefrom="line|${g[0]}|${sel.key}">${ic('note')} Note</button><button class="go" data-gbet="${esc(sel.id)}">Bet it</button></div></div>`;
   }
-  const priceButton = G.per !== 'FG' && oddsInfo.ready ? `<button class="wide" data-perodds="${g[0]}">${oddsBusy ? 'Getting prices…' : `${real ? 'Update' : 'Get'} real ${PERNAME[G.per]} prices (up to 3 checks)`}</button>` : '';
+  const priceButton = G.per !== 'FG' && oddsInfo.ready && !oddsInfo.sgo ? `<button class="wide" data-perodds="${g[0]}">${oddsBusy ? 'Getting prices…' : `${real ? 'Update' : 'Get'} real ${PERNAME[G.per]} prices (up to 3 checks)`}</button>` : '';
   return [g[0], `<article class="gcard" data-g="${g[0]}"><header><small>${when}</small><small>${cells[0]?.from === 'book' ? 'Sportsbook lines' : cells[0]?.from === 'espn' ? 'ESPN spread and total' : 'My estimates'}</small></header>${cells.length ? `<div class="board"><span></span><small>Spread</small><small>Win</small><small>Total</small><small>Team</small>${[[g[4], 'A'], [g[5], 'H']].map(([t, s]) => `<span class="bt">${jersey(t, R.sport)}<small>${rec_(t)}</small></span>${side(s).map(c => cellHtml(g, c)).join('')}`).join('')}</div>` : `<div class="bt2">${jersey(g[4], R.sport)} <b>${esc(g[4])} @ ${esc(g[5])}</b> ${jersey(g[5], R.sport)}</div><p class="hint">${periodReady() || G.per === 'FG' ? 'Not enough scores yet.' : 'Waiting for quarter scores.'}</p>`}${body}${gameOddsHtml(g, real)}${G.per === 'FG' && !real && movedText(props?.lines?.[g[0]]) ? `<p class="hint gmoved">${movedText(props.lines[g[0]])}</p>` : ''}${begun(g) ? '' : `<button class="link" data-gprev="${R.sport}|${esc(g[0])}">Game preview</button>`}${priceButton}</article>`];
 }
 function drawLines(dates) {
