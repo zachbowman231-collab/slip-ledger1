@@ -33,6 +33,12 @@ function boxscore(data) {
   return { players, keys: [...keys].sort() };
 }
 
+// ESPN files skaters under forwards and defenses. The app wants one name for each stat
+function hockeyBox({ players }) {
+  const out = {}, seen = new Set(); for (const [id, line] of Object.entries(players)) { const x = out[id] = {}; for (const [k, v] of Object.entries(line)) x['box.' + k.split('.').pop()] = v; if ('box.shotsTotal' in x || 'box.goals' in x) x['box.points'] = (x['box.goals'] || 0) + (x['box.assists'] || 0); for (const k in x) seen.add(k); }
+  return { players: out, keys: [...seen].sort() };
+}
+
 // Every touchdown with who scored it and how far it went, for the longest-touchdown promos: [team, name, yards, how]
 function touchdowns(data) {
   const out = [], how = t => /pass/i.test(t) ? 'Catch' : /rush/i.test(t) ? 'Run' : 'Return';
@@ -81,7 +87,7 @@ async function live(wanted) {
       // Points by quarter or half, for period bets
       const parts = c => (c.linescores || []).map(x => Number(x.value ?? x.displayValue) || 0);
       if (away.linescores?.length && home.linescores?.length) Object.assign(game, { aq: parts(away), hq: parts(home) });
-      if ((sport === 'NFL' || sport === 'NBA') && (type.state === 'in' || done)) { const full = await espn(`${BASE}${path}/summary?event=${id}`, done ? 120 : 15); Object.assign(game, boxscore(full)); if (sport === 'NFL') try { const tds = touchdowns(full); if (tds.length) game.tds = tds; } catch {} }
+      if ((sport === 'NFL' || sport === 'NBA' || sport === 'NHL') && (type.state === 'in' || done)) { const full = await espn(`${BASE}${path}/summary?event=${id}`, done ? 120 : 15); Object.assign(game, sport === 'NHL' ? hockeyBox(boxscore(full)) : boxscore(full)); if (sport === 'NFL') try { const tds = touchdowns(full); if (tds.length) game.tds = tds; } catch {} }
       games[id] = game;
     } catch (err) { failed++; console.log(sport, id, err.message); }
   }));
@@ -132,8 +138,11 @@ const SGO = 'https://api.sportsgameodds.com/v2', SGO_HOURS = { NFL: 192, NCAAF: 
 const SGO_LINES = ['game', '1h', '2h', '1q', '2q', '3q', '4q'].flatMap(p => ['points-away-P-ml-away', 'points-home-P-ml-home', 'points-away-P-sp-away', 'points-home-P-sp-home', 'points-all-P-ou-over', 'points-all-P-ou-under'].map(x => x.replace('P', p)));
 const SGO_PROPS = {
   NFL: ['passing_yards', 'passing_touchdowns', 'passing_completions', 'passing_longestCompletion', 'passing+rushing_yards', 'passing_attempts', 'passing_interceptions', 'rushing_yards', 'rushing_attempts', 'rushing_longestRush', 'receiving_yards', 'receiving_receptions', 'receiving_longestReception', 'rushing+receiving_yards', 'fieldGoals_made', 'extraPoints_kicksMade', 'kicking_totalPoints', 'defense_combinedTackles', 'defense_sacks', 'defense_interceptions'],
-  NBA: ['points', 'rebounds', 'assists', 'threePointersMade', 'points+rebounds+assists', 'points+rebounds', 'points+assists', 'rebounds+assists', 'steals', 'blocks', 'blocks+steals']
+  NBA: ['points', 'rebounds', 'assists', 'threePointersMade', 'points+rebounds+assists', 'points+rebounds', 'points+assists', 'rebounds+assists', 'steals', 'blocks', 'blocks+steals'],
+  NHL: ['points', 'assists', 'goals+assists', 'shots_onGoal', 'goalie_saves'] // here "points" means goals
 };
+// Safe/Risky asks for every alternate number on these
+const SGO_ALT = { NFL: ['passing_yards', 'rushing_yards', 'receiving_yards', 'receiving_receptions'], NBA: ['points', 'rebounds', 'assists', 'points+rebounds+assists'], NHL: ['shots_onGoal', 'goals+assists', 'points', 'assists', 'goalie_saves'] };
 const sgoKept = new Map();
 async function askSgo(path, params, env) {
   const r = await fetch(`${SGO}${path}?${new URLSearchParams(params)}`, { headers: { 'x-api-key': env.SGO_KEY } }), text = await r.text(); if (r.ok) return text;
@@ -150,13 +159,13 @@ async function sgo(request, url, env) {
   const no = await notMember(request); if (no) return no;
   const sport = url.searchParams.get('sport'), game = url.searchParams.get('id') || ''; if (!Object.hasOwn(SGO_HOURS, sport)) return json({ ready: true, error: 'Unknown sport.' }, 400);
   if (game && (!/^[\w-]{6,80}$/.test(game) || !Object.hasOwn(SGO_PROPS, sport))) return json({ ready: true, error: 'Unknown game.' }, 400);
-  const key = game ? 'g|' + game : 'l|' + sport, old = sgoKept.get(key);
+  const alt = game && url.searchParams.get('alt') === '1' && Object.hasOwn(SGO_ALT, sport), key = game ? (alt ? 'a|' : 'g|') + game : 'l|' + sport, old = sgoKept.get(key);
   // The numbers are passed along as they came. The browser picks out what it needs, which keeps this quick
   const send = (x, fresh) => new Response(x.text, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-at': String(x.at), 'x-fresh': fresh ? '1' : '0' } });
   if (old && Date.now() - old.at < 6e5) return send(old, false);
-  const now = Date.now(), props = game && ['touchdowns-PLAYER_ID-game-yn-yes', 'touchdowns-PLAYER_ID-game-yn-no'].filter(() => sport === 'NFL').concat(SGO_PROPS[sport].flatMap(k => [`${k}-PLAYER_ID-game-ou-over`, `${k}-PLAYER_ID-game-ou-under`]));
+  const now = Date.now(), props = alt ? SGO_ALT[sport].map(k => `${k}-PLAYER_ID-game-ou-over`) : game && ['touchdowns-PLAYER_ID-game-yn-yes', 'touchdowns-PLAYER_ID-game-yn-no'].filter(() => sport === 'NFL').concat(SGO_PROPS[sport].flatMap(k => [`${k}-PLAYER_ID-game-ou-over`, `${k}-PLAYER_ID-game-ou-under`]));
   try {
-    const text = await askSgo('/events', game ? { eventIDs: game, oddIDs: props.join(',') } : { leagueID: sport, oddsAvailable: 'true', startsAfter: new Date(now).toISOString(), startsBefore: new Date(now + SGO_HOURS[sport] * 36e5).toISOString(), limit: '50', oddIDs: SGO_LINES.join(',') }, env), x = { at: now, text };
+    const text = await askSgo('/events', game ? { eventIDs: game, oddIDs: props.join(','), ...(alt ? { includeAltLines: 'true' } : {}) } : { leagueID: sport, oddsAvailable: 'true', startsAfter: new Date(now).toISOString(), startsBefore: new Date(now + SGO_HOURS[sport] * 36e5).toISOString(), limit: '50', oddIDs: SGO_LINES.join(',') }, env), x = { at: now, text };
     sgoKept.delete('usage'); for (const [k, v] of sgoKept) if (now - v.at > 6e5) sgoKept.delete(k); if (sgoKept.size > 12) sgoKept.clear(); sgoKept.set(key, x); return send(x, true);
   } catch (err) { return json({ ready: true, error: err.status ? err.message : 'Couldn’t reach SportsGameOdds. Try again soon.' }, 502); }
 }
@@ -217,6 +226,7 @@ const STATS = {
     'rushing yards': [YD], 'rushing attempts': ['rushing.rushingAttempts'], 'longest rush': ['rushing.longRushing'], 'passing + rushing yards': ['passing.passingYards', YD], 'receiving yards': [RY], receptions: ['receiving.receptions'], 'longest reception': ['receiving.longReception'], 'rushing + receiving yards': [YD, RY],
     'field goals made': ['kicking.fieldGoalsMade'], 'extra points made': ['kicking.extraPointsMade'], 'total kicking points': ['kicking.totalKickingPoints'], 'longest field goal': ['kicking.longFieldGoalMade'],
     'tackles + assists': ['defensive.totalTackles'], sacks: ['defensive.sacks'], interceptions: ['interceptions.interceptions'], 'defensive interceptions': ['interceptions.interceptions'] },
+  NHL: { 'shots on goal': ['box.shotsTotal'], points: ['box.points'], goals: ['box.goals'], assists: ['box.assists'], saves: ['box.saves'] },
   NBA: Object.fromEntries(Object.entries({ points: 'points', rebounds: 'rebounds', assists: 'assists', '3-pointers made': 'threePointFieldGoalsMade', steals: 'steals', blocks: 'blocks', 'points + rebounds + assists': 'points rebounds assists', 'points + rebounds': 'points rebounds', 'points + assists': 'points assists', 'rebounds + assists': 'rebounds assists', 'steals + blocks': 'steals blocks' }).map(([k, v]) => [k, v.split(' ').map(x => 'box.' + x)]))
 };
 const PER = { FG: [0, 99], '1H': [0, 2], '2H': [2, 99], '1Q': [0, 1], '2Q': [1, 2], '3Q': [2, 3], '4Q': [3, 4] };
@@ -285,7 +295,7 @@ async function pushTo(env, keys, sub, note) {
 }
 // /api/push tells the app whether alerts are set up. A POST sends a test to your own devices
 async function pushApi(request, env) {
-  if (!env.PUSH_SECRET) return json({ ready: false }); const work = await rpc(env, 'push_work', {}), keys = await pushKeys(env, work.vapid); if (request.method !== 'POST') return json({ ready: true, key: publicKey(keys) });
+  if (!env.PUSH_SECRET) return json({ ready: false }); const work = await rpc(env, 'push_work', {}), keys = await pushKeys(env, work.vapid); if (request.method !== 'POST') return json({ ready: true, key: publicKey(keys), more: await rpc(env, 'push_week', { a: '9999-01-01', z: '9999-01-02' }).then(() => true, () => false) });
   const token = (request.headers.get('authorization') || '').replace(/^Bearer /, ''), w = token && await fetch(SUPABASE[0] + '/auth/v1/user', { headers: { apikey: SUPABASE[1], authorization: 'Bearer ' + token } }); if (!w || !w.ok) return json({ error: 'Log in first.' }, 401);
   const id = (await w.json()).id, mine = work.subs.filter(x => x.u === id); if (!mine.length) return json({ error: 'This phone isn’t signed up yet.' }, 404);
   const got = await Promise.all(mine.map(x => pushTo(env, keys, x, { t: 'Alerts are on', b: 'This is what one looks like.', g: 'test' }).catch(() => 0))); return json({ ok: got.some(x => x >= 200 && x < 300), got });
@@ -312,25 +322,63 @@ function alertsFrom(bets, marks) {
   for (const x of Object.values(rr)) if (x.l.length === x.n) { const w = x.l.filter(y => y === 'won').length; out.push([x.u, 'result', 'r' + x.id, x.id.startsWith('rr-') ? 'Round robin finished' : 'Ladder finished', `${w} of ${x.n} hit`]); }
   return out;
 }
+// Overnight means midnight to 8 AM where that phone is. Anything held is still unsent, so it goes out in the morning if it still matters
+const asleep = (x, now) => { if (!x.p?.quiet) return false; let h; try { h = +new Intl.DateTimeFormat('en-US', { timeZone: x.p.tz || 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(now)); } catch { h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(now)); } return h < 8; };
+const dayPlus = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+// Last week's matchups, with the same pairs and scoring the app shows
+function weekResults(groups, a) {
+  const z = dayPlus(a, 7), out = [], pt = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1); for (const g of groups || []) {
+    const l = (g.people || []).filter(p => p.first && p.first < z).sort((x, y) => String(x.id).localeCompare(String(y.id))); if (l.length < 2) continue; if (l.length % 2) l.push(null);
+    const n = l.length, w = Math.round((Date.parse(a + 'T00:00:00Z') - Date.UTC(2026, 0, 5)) / 6048e5), t = ((w % (n - 1)) + n - 1) % (n - 1), rest = l.slice(1), seats = [l[0], ...rest.slice(t), ...rest.slice(0, t)];
+    const score = p => { const done = g.bets.filter(b => b.u === p.id && b.placed >= a && b.placed < z && !b.bonus && !b.promo && +b.stake > 0).sort((x, y) => x.placed.localeCompare(y.placed) || x.id - y.id).slice(0, 10).filter(b => b.status !== 'Open'); return { n: done.length, pts: done.reduce((t_, b) => t_ + Math.max(-1, Math.min(5, (b.status === 'Push' ? 0 : b.status === 'Lost' ? -b.stake : b.payout - b.stake) / b.stake)), 0) }; };
+    for (let i = 0; i < n / 2; i++) { const x = seats[i], y = seats[n - 1 - i]; if (!x || !y) continue; const A = score(x), B = score(y), okA = A.n >= 3, okB = B.n >= 3; if (!okA && !okB) continue; const win = okA && !okB ? 1 : okB && !okA ? -1 : Math.abs(A.pts - B.pts) < .005 ? 0 : A.pts > B.pts ? 1 : -1;
+      for (const [me_, foe, r, m, f] of [[x, y, win, A, B], [y, x, -win, B, A]]) out.push([me_.id, 'week', 'w' + a, r > 0 ? `You beat ${foe.name} last week` : r < 0 ? `${foe.name} beat you last week` : `You tied ${foe.name} last week`, f.n < 3 || m.n < 3 ? `${m.n < 3 ? 'You' : foe.name} didn’t finish 3 bets. A new matchup starts today.` : `${pt(m.pts)} to ${pt(f.pts)}. A new matchup starts today.`]); } }
+  return out;
+}
+// Friends' new bets, one notice per friend however many they add
+function friendNews(more, work, today) {
+  const out = [], by = {}; for (const b of more.bets || []) if (b.placed >= dayPlus(today, -1)) (by[b.u] ||= []).push(b);
+  for (const [f, l] of Object.entries(by)) for (const u of new Set(work.subs.map(x => x.u))) {
+    if (u === f || !more.groups?.[u] || more.groups[u] !== l[0].grp) continue; const tag = u + 'f' + f.slice(0, 8) + '-', last = Math.max(0, ...(work.sent || []).filter(k => k.startsWith(tag)).map(k => +k.slice(tag.length) || 0)), fresh = l.filter(b => b.id > last); if (!fresh.length) continue;
+    const slips = new Map(fresh.map(b => [b.ladder || b.id, b])), one = [...slips.values()][0], legs = String(one.legs || '').split('\n').filter(Boolean), what = one.ladder ? (one.ladder.startsWith('rr-') ? 'A round robin' : 'A ladder') + (legs[0] ? ` with ${split(legs[0])[0]}` : '') : legs.length > 1 ? `${legs.length}-leg parlay with ${split(legs[0])[0]}` : split(legs[0] || 'A bet')[0];
+    out.push([u, 'friend', 'f' + f.slice(0, 8) + '-' + Math.max(...fresh.map(b => b.id)), slips.size > 1 ? `${l[0].name || 'A friend'} added ${slips.size} bets` : `${l[0].name || 'A friend'} added a bet`, slips.size > 1 ? `Including ${what}` : what + (one.odds && !one.ladder ? ` at ${one.odds > 0 ? '+' : ''}${one.odds}` : '')]); }
+  return out;
+}
+// A posted number that has moved well off where it opened, for players you liked
+function lineMoves(likes, props) {
+  const out = []; for (const { u, p } of likes || []) { const x = p && p.isPlayer && props?.[p.sport]?.[p.game]?.[p.playerId]?.[p.type]; if (!Array.isArray(x) || !Number.isFinite(x[0]) || !Number.isFinite(x[1]) || p.type === 'Anytime TD') continue; const d = x[0] - x[1]; if (Math.abs(d) < Math.max(1, x[1] * .06)) continue; out.push([u, 'move', `v${p.playerId}-${p.game}-${p.type}`, `${p.subject}’s line moved ${d > 0 ? 'up' : 'down'}`, `${p.type.charAt(0).toUpperCase() + p.type.slice(1)} is ${x[0]} now, opened at ${x[1]}. You liked the ${p.side || 'over'}.`]); }
+  return out;
+}
+let extrasOff = 0; // when the add-on hasn't been run in the database, look again in an hour
+async function extras(env, work, now, slot, weekday, hour) {
+  if (now < extrasOff) return []; const wants = k => work.subs.some(x => x.p?.[k]), out = [], today = etDate(now);
+  try {
+    if (wants('friend') || wants('move')) { const more = await rpc(env, 'push_more', {}); if (wants('friend')) out.push(...friendNews(more, work, today)); if (slot % 15 === 4 && more.likes?.length && env.ASSETS) { const r = await env.ASSETS.fetch(new Request('https://app/props.json')); if (r.ok) out.push(...lineMoves(more.likes, await r.json())); } }
+    if (weekday === 'Mon' && hour >= 9 && hour < 21 && slot % 15 === 1 && wants('week')) { const a = dayPlus(today, -7); if (work.subs.some(x => x.p?.week && !(work.sent || []).includes(x.u + 'w' + a))) out.push(...weekResults(await rpc(env, 'push_week', { a, z: today }), a)); }
+  } catch (err) { if (/setup hasn/.test(err.message)) extrasOff = now + 36e5; console.log('extras', err.message); }
+  return out;
+}
 async function alertRun(env, ctx, now) {
   if (!env.PUSH_SECRET) return 0; const work = await rpc(env, 'push_work', {}); if (!work?.subs?.length) return 0;
   const marks = {}, need = new Map(), soon = new Map(), old = work.marks || {}, slot = Math.floor(now / 12e4);
   for (const b of work.bets) { const ladder = !!b.ladder && !b.ladder.startsWith('rr-'); for (const p of picksIn(b)) { const at = Date.parse(p.start), k = mkey(p, ladder); if (old[k]) { marks[k] = old[k]; continue; } if (!at || !/^\d+$/.test(p.game || '') || !PATHS[p.sport] || b.legres?.[p.text]) continue; if (at < now && now - at < 14 * 36e5) (need.get(p.game) || need.set(p.game, { p, l: [] }).get(p.game)).l.push([p, ladder, k]); else if (at > now && at - now < 20 * 36e5 && p.isPlayer) soon.set(p.subject + '|' + p.game + '|' + b.u, [b.u, p]); } }
   // Two games a turn keeps each run small. Every game comes around again within a few minutes
-  const ids = [...need.keys()].sort(), turn = ids.length <= 2 ? ids : [0, 1].map(i => ids[(slot * 2 + i) % ids.length]), out = [];
+  const ids = [...need.keys()].sort(), extra = slot % 3 === 1, turn = extra ? [] : ids.length <= 2 ? ids : [0, 1].map(i => ids[(slot * 2 + i) % ids.length]), out = [];
   if (turn.length) { const { games } = await live(turn.map(id => { const p = need.get(id).p; return [p.sport, id, etDate(p.start).replace(/-/g, '')]; })); for (const id of turn) for (const [p, ladder, k] of need.get(id).l) { const m = legMark(p, games[id], ladder); if (m) marks[k] = m; } }
   out.push(...alertsFrom(work.bets, marks));
   // Every half hour: anyone on an upcoming bet who has been ruled out
-  if (slot % 15 === 0 && soon.size && !turn.length) for (const sp of ['NFL', 'NBA']) { const l = [...soon.values()].filter(x => x[1].sport === sp); if (!l.length) continue; try { const d = await espn(`${BASE}${PATHS[sp]}/injuries`, 300), gone = {}; for (const t of d.injuries || []) for (const i of t.injuries || []) if (/^(out|doubtful|injured reserve)/i.test(i.status || '')) gone[String(i.athlete?.displayName || '').toLowerCase()] = i.status; for (const [u, p] of l) { const s = gone[String(p.subject).toLowerCase()]; if (s) out.push([u, 'out', `o${p.playerId}-${p.game}`, `${p.subject}: ${s}`, `You have ${p.text}`]); } } catch (err) { console.log('injuries', err.message); } }
+  if (slot % 15 === 0 && soon.size && !turn.length) for (const sp of ['NFL', 'NBA', 'NHL']) { const l = [...soon.values()].filter(x => x[1].sport === sp); if (!l.length) continue; try { const d = await espn(`${BASE}${PATHS[sp]}/injuries`, 300), gone = {}; for (const t of d.injuries || []) for (const i of t.injuries || []) if (/^(out|doubtful|injured reserve)/i.test(i.status || '')) gone[String(i.athlete?.displayName || '').toLowerCase()] = i.status; for (const [u, p] of l) { const s = gone[String(p.subject).toLowerCase()]; if (s) out.push([u, 'out', `o${p.playerId}-${p.game}`, `${p.subject}: ${s}`, `You have ${p.text}`]); } } catch (err) { console.log('injuries', err.message); } }
   // Tuesdays, about 90 minutes before the first NBA game
   const et = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', hour12: false }).formatToParts(new Date(now)), part = t => et.find(x => x.type === t)?.value;
   if (part('weekday') === 'Tue' && +part('hour') >= 12 && slot % 5 === 0 && !turn.length && work.subs.some(x => x.p?.king)) try { const d = etDate(now), b = await espn(`${BASE}${PATHS.NBA}/scoreboard?dates=${d.replace(/-/g, '')}`, 600), first = Math.min(...(b.events || []).map(e => Date.parse(e.date))); if (first > now && first - now < 95 * 6e4) for (const u of new Set(work.subs.map(x => x.u))) out.push([u, 'king', 'k' + d, 'King of the Court', 'Opt in at DraftKings before tip-off, if you want in tonight.']); } catch {}
+  // Every third turn looks at friends, matchups and moving lines instead of live games
+  if (extra) out.push(...await extras(env, work, now, slot, part('weekday'), +part('hour') % 24));
   if (JSON.stringify(marks) !== JSON.stringify(old)) await rpc(env, 'push_marks', { m: marks });
   // Each notice goes out once. A pile of results at the same moment becomes one message
-  const done = new Set(work.sent || []), fresh = {}; for (const [u, kind, key, t, b] of out) { if (done.has(u + key) || !work.subs.some(x => x.u === u && x.p?.[kind])) continue; if (await rpc(env, 'push_claim', { u, key })) (fresh[u] ||= []).push([kind, key, t, b]); if (Object.values(fresh).flat().length >= 12) break; }
+  const done = new Set(work.sent || []), fresh = {}; for (const [u, kind, key, t, b] of out) { if (done.has(u + key) || !work.subs.some(x => x.u === u && x.p?.[kind] && !asleep(x, now))) continue; if (await rpc(env, 'push_claim', { u, key })) (fresh[u] ||= []).push([kind, key, t, b]); if (Object.values(fresh).flat().length >= 12) break; }
   let keys, sent = 0;
   for (const [u, l] of Object.entries(fresh)) { const r = l.filter(x => x[0] === 'result'), n = t => r.filter(x => x[2] === t).length, notes = r.length > 3 ? [['result', 'many' + r[0][1], `${r.length} bets finished`, [`${n('Bet won')} won`, `${n('Bet lost')} lost`, n('Bet pushed') ? `${n('Bet pushed')} pushed` : ''].filter(Boolean).join(', ')], ...l.filter(x => x[0] !== 'result')] : l;
-    keys ||= await pushKeys(env, work.vapid); for (const [kind, key, t, b] of notes.slice(0, 5)) for (const x of work.subs.filter(y => y.u === u && y.p?.[kind])) try { const s = await pushTo(env, keys, x, { t, b, g: key }); if (s >= 200 && s < 300) sent++; } catch (err) { console.log('push', err.message); } }
+    keys ||= await pushKeys(env, work.vapid); for (const [kind, key, t, b] of notes.slice(0, 5)) for (const x of work.subs.filter(y => y.u === u && y.p?.[kind] && !asleep(y, now))) try { const s = await pushTo(env, keys, x, { t, b, g: key }); if (s >= 200 && s < 300) sent++; } catch (err) { console.log('push', err.message); } }
   return sent;
 }
 
@@ -354,7 +402,7 @@ export default {
     if (url.pathname === '/api/push') { try { return await pushApi(request, env); } catch (err) { return json({ ready: false, error: err.message }, 502); } }
     if (url.pathname === '/api/injuries') {
       // Passed straight through; the browser picks out the names
-      const sport = url.searchParams.get('sport'); if (sport !== 'NFL' && sport !== 'NBA') return json({ error: 'unknown sport' }, 400);
+      const sport = url.searchParams.get('sport'); if (!['NFL', 'NBA', 'NHL'].includes(sport)) return json({ error: 'unknown sport' }, 400);
       try {
         const r = await fetch(`${BASE}${PATHS[sport]}/injuries`, { headers: { 'User-Agent': 'Mozilla/5.0' }, cf: { cacheTtl: 300, cacheEverything: true } });
         return r.ok ? new Response(r.body, { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300' } }) : json({ error: 'ESPN answered ' + r.status }, 502);
