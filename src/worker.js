@@ -1,7 +1,7 @@
 // Slip Ledger: serves the app, plus /api/live for in-game scores and player stats from ESPN.
 // The browser can't ask ESPN directly, so this small relay does. It only accepts a sport, a game number and a date.
-const PATHS = { NFL: 'football/nfl', NBA: 'basketball/nba', NHL: 'hockey/nhl', NCAAF: 'football/college-football', NCAAB: 'basketball/mens-college-basketball' };
-const PERIODS = { NFL: [4, 900], NBA: [4, 720], NHL: [3, 1200], NCAAF: [4, 900], NCAAB: [2, 1200] };
+const PATHS = { NFL: 'football/nfl', NBA: 'basketball/nba', NHL: 'hockey/nhl', MLB: 'baseball/mlb', NCAAF: 'football/college-football', NCAAB: 'basketball/mens-college-basketball' };
+const PERIODS = { NFL: [4, 900], NBA: [4, 720], NHL: [3, 1200], MLB: [9, 1], NCAAF: [4, 900], NCAAB: [2, 1200] };
 const EXTRA = { NCAAF: '&groups=80&limit=300', NCAAB: '&groups=50&limit=400' };
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports/';
 
@@ -37,6 +37,15 @@ function boxscore(data) {
 function hockeyBox({ players }) {
   const out = {}, seen = new Set(); for (const [id, line] of Object.entries(players)) { const x = out[id] = {}; for (const [k, v] of Object.entries(line)) x['box.' + k.split('.').pop()] = v; if ('box.shotsTotal' in x || 'box.goals' in x) x['box.points'] = (x['box.goals'] || 0) + (x['box.assists'] || 0); for (const k in x) seen.add(k); }
   return { players: out, keys: [...seen].sort() };
+}
+
+// Baseball files hitters and pitchers under the same stat names, so each gets its own. Innings like 6.2 become outs.
+// Total bases and steals aren't in the live box score. The app fills those in from its daily file
+function baseballBox(data) {
+  const players = {}, keys = new Set(); for (const team of data.boxscore?.players || []) for (const cat of team.statistics || []) {
+    const kind = { batting: 'bat', pitching: 'pit' }[cat.type || cat.name]; if (!kind) continue; for (const a of cat.athletes || []) { if (!a.stats?.length || !a.athlete?.id) continue; const line = players[a.athlete.id] ||= {};
+      (cat.keys || []).forEach((k, i) => { const v = String(a.stats[i] ?? ''), n = Number(v); if (v === '' || !Number.isFinite(n)) return; if (/innings/i.test(k)) { line['pit.outs'] = Math.trunc(n) * 3 + Math.round((n % 1) * 10); keys.add('pit.outs'); } else if (/^\w+$/.test(k)) { line[`${kind}.${k}`] = n; keys.add(`${kind}.${k}`); } }); } }
+  return { players, keys: [...keys].sort() };
 }
 
 // Every touchdown with who scored it and how far it went, for the longest-touchdown promos: [team, name, yards, how]
@@ -87,7 +96,7 @@ async function live(wanted) {
       // Points by quarter or half, for period bets
       const parts = c => (c.linescores || []).map(x => Number(x.value ?? x.displayValue) || 0);
       if (away.linescores?.length && home.linescores?.length) Object.assign(game, { aq: parts(away), hq: parts(home) });
-      if ((sport === 'NFL' || sport === 'NBA' || sport === 'NHL') && (type.state === 'in' || done)) { const full = await espn(`${BASE}${path}/summary?event=${id}`, done ? 120 : 15); Object.assign(game, sport === 'NHL' ? hockeyBox(boxscore(full)) : boxscore(full)); if (sport === 'NFL') try { const tds = touchdowns(full); if (tds.length) game.tds = tds; } catch {} }
+      if ((sport === 'NFL' || sport === 'NBA' || sport === 'NHL' || sport === 'MLB') && (type.state === 'in' || done)) { const full = await espn(`${BASE}${path}/summary?event=${id}`, done ? 120 : 15); Object.assign(game, sport === 'NHL' ? hockeyBox(boxscore(full)) : sport === 'MLB' ? baseballBox(full) : boxscore(full)); if (sport === 'NFL') try { const tds = touchdowns(full); if (tds.length) game.tds = tds; } catch {} }
       games[id] = game;
     } catch (err) { failed++; console.log(sport, id, err.message); }
   }));
@@ -217,6 +226,26 @@ async function odds(request, url, env) {
   return json(out);
 }
 
+// Scores: every game on one day, across every sport the app follows. Everyone looking shares one ESPN request every few seconds
+const BOARDS = { NFL: '', NBA: '', NHL: '', MLB: '', NCAAF: '&groups=80&limit=200', NCAAB: '&groups=50&limit=400' };
+function boardGames(sp, data) {
+  const out = []; for (const e of data?.events || []) { try {
+    const c = e.competitions[0], side = Object.fromEntries(c.competitors.map(x => [x.homeAway, x])), st = e.status?.type || {}, odds = c.odds?.[0], name = x => x?.team?.abbreviation || x?.team?.shortDisplayName || ''; if (!name(side.away) || !name(side.home) || /all-star/i.test(e.name || '')) continue;
+    const off = /POSTPONED|CANCELED|SUSPENDED|FORFEIT/.test(st.name || ''), state = off ? 'off' : ['pre', 'in', 'post'].includes(st.state) ? st.state : 'pre', g = { sp, id: String(e.id), start: e.date, away: name(side.away), home: name(side.home), state };
+    if (state !== 'pre') { g.detail = String(st.shortDetail || st.detail || '').slice(0, 24); if (!off) { g.as = +side.away.score || 0; g.hs = +side.home.score || 0; } } else { if (odds?.details) g.line = String(odds.details).slice(0, 20); if (Number.isFinite(odds?.overUnder)) g.total = odds.overUnder; }
+    const tv = (c.broadcasts || []).flatMap(b => b.names || [])[0]; if (tv) g.tv = String(tv).slice(0, 14); out.push(g);
+  } catch {} } return out;
+}
+// One sport at a time keeps each request small
+const scoreboard = async (sp, d) => ({ games: boardGames(sp, await espn(`${BASE}${PATHS[sp]}/scoreboard?dates=${d}${BOARDS[sp]}`, 15)) });
+// A line somebody is waiting for. The app sends the list along with the alert settings: [sport, player, stat, side, number, name]
+function numbersHit(subs, props, now) {
+  const out = []; for (const x of subs) if (x.p?.num !== false) for (const n of Array.isArray(x.p?.nm) ? x.p.nm.slice(0, 20) : []) {
+    if (!Array.isArray(n) || typeof n[2] !== 'string' || !Number.isFinite(+n[4])) continue; for (const [game, l] of Object.entries(props?.[n[0]] || {})) { const row = l?.[n[1]]?.[n[2]], at = Date.parse(props.when?.[game]); if (!Array.isArray(row) || !Number.isFinite(row[0]) || !(at > now)) continue;
+      if (n[3] === 'under' ? row[0] < n[4] : row[0] > n[4]) continue; out.push([x.u, 'num', `vq${n[1]}-${game}-${n[2].replace(/[^a-z0-9]/gi, '').slice(0, 14)}-${n[3] === 'under' ? 'u' : 'o'}${n[4]}`, `${String(n[5]).slice(0, 40)} is at ${row[0]}`, `${n[2].charAt(0).toUpperCase() + n[2].slice(1, 40)}. You wanted the ${n[3] === 'under' ? 'under' : 'over'} at ${n[4]} or ${n[3] === 'under' ? 'higher' : 'lower'}.`]); }
+  } return out;
+}
+
 /* alerts */
 // Phone alerts. The grading rules below are the same ones the app uses. This part only reads bets and sends notices
 const NOBACK = /yards|longest|TD|double/i, TD_TYPES = ['Anytime TD', 'First TD', '2+ TDs'];
@@ -226,6 +255,7 @@ const STATS = {
     'rushing yards': [YD], 'rushing attempts': ['rushing.rushingAttempts'], 'longest rush': ['rushing.longRushing'], 'passing + rushing yards': ['passing.passingYards', YD], 'receiving yards': [RY], receptions: ['receiving.receptions'], 'longest reception': ['receiving.longReception'], 'rushing + receiving yards': [YD, RY],
     'field goals made': ['kicking.fieldGoalsMade'], 'extra points made': ['kicking.extraPointsMade'], 'total kicking points': ['kicking.totalKickingPoints'], 'longest field goal': ['kicking.longFieldGoalMade'],
     'tackles + assists': ['defensive.totalTackles'], sacks: ['defensive.sacks'], interceptions: ['interceptions.interceptions'], 'defensive interceptions': ['interceptions.interceptions'] },
+  MLB: { hits: ['bat.hits'], 'total bases': ['bat.totalBases'], 'home runs': ['bat.homeRuns'], RBIs: ['bat.RBIs'], runs: ['bat.runs'], 'hits + runs + RBIs': ['bat.hits', 'bat.runs', 'bat.RBIs'], 'stolen bases': ['bat.stolenBases'], 'batter strikeouts': ['bat.strikeouts'], 'batter walks': ['bat.walks'], strikeouts: ['pit.strikeouts'], 'outs recorded': ['pit.outs'], 'hits allowed': ['pit.hits'], 'walks allowed': ['pit.walks'], 'earned runs': ['pit.earnedRuns'] },
   NHL: { 'shots on goal': ['box.shotsTotal'], points: ['box.points'], goals: ['box.goals'], assists: ['box.assists'], saves: ['box.saves'] },
   NBA: Object.fromEntries(Object.entries({ points: 'points', rebounds: 'rebounds', assists: 'assists', '3-pointers made': 'threePointFieldGoalsMade', steals: 'steals', blocks: 'blocks', 'points + rebounds + assists': 'points rebounds assists', 'points + rebounds': 'points rebounds', 'points + assists': 'points assists', 'rebounds + assists': 'rebounds assists', 'steals + blocks': 'steals blocks' }).map(([k, v]) => [k, v.split(' ').map(x => 'box.' + x)]))
 };
@@ -380,8 +410,10 @@ async function alertRun(env, ctx, now) {
   if (turn.length) { const { games } = await live(turn.map(id => { const p = need.get(id).p; return [p.sport, id, etDate(p.start).replace(/-/g, '')]; })); for (const id of turn) for (const [p, ladder, k] of need.get(id).l) { const m = legMark(p, games[id], ladder); if (m) marks[k] = m; } }
   out.push(...alertsFrom(work.bets, marks));
   out.push(...boostsEnding(work.subs, now));
+  // Every 20 minutes or so, once the app's own lines file could have changed
+  if (slot % 9 === 1 && !turn.length && env.ASSETS && work.subs.some(x => x.p?.num !== false && x.p?.nm?.length)) try { const r = await env.ASSETS.fetch(new Request('https://app/props.json')); if (r.ok) out.push(...numbersHit(work.subs, await r.json(), now)); } catch (err) { console.log('numbers', err.message); }
   // Every half hour: anyone on an upcoming bet who has been ruled out
-  if (slot % 15 === 0 && soon.size && !turn.length) for (const sp of ['NFL', 'NBA', 'NHL']) { const l = [...soon.values()].filter(x => x[1].sport === sp); if (!l.length) continue; try { const d = await espn(`${BASE}${PATHS[sp]}/injuries`, 300), gone = {}; for (const t of d.injuries || []) for (const i of t.injuries || []) if (/^(out|doubtful|injured reserve)/i.test(i.status || '')) gone[String(i.athlete?.displayName || '').toLowerCase()] = i.status; for (const [u, p] of l) { const s = gone[String(p.subject).toLowerCase()]; if (s) out.push([u, 'out', `o${p.playerId}-${p.game}`, `${p.subject}: ${s}`, `You have ${p.text}`]); } } catch (err) { console.log('injuries', err.message); } }
+  if (slot % 15 === 0 && soon.size && !turn.length) for (const sp of ['NFL', 'NBA', 'NHL', 'MLB']) { const l = [...soon.values()].filter(x => x[1].sport === sp); if (!l.length) continue; try { const d = await espn(`${BASE}${PATHS[sp]}/injuries`, 300), gone = {}; for (const t of d.injuries || []) for (const i of t.injuries || []) if (/^(out|doubtful|injured reserve)/i.test(i.status || '')) gone[String(i.athlete?.displayName || '').toLowerCase()] = i.status; for (const [u, p] of l) { const s = gone[String(p.subject).toLowerCase()]; if (s) out.push([u, 'out', `o${p.playerId}-${p.game}`, `${p.subject}: ${s}`, `You have ${p.text}`]); } } catch (err) { console.log('injuries', err.message); } }
   // Tuesdays, about 90 minutes before the first NBA game
   const et = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', hour12: false }).formatToParts(new Date(now)), part = t => et.find(x => x.type === t)?.value;
   if (part('weekday') === 'Tue' && +part('hour') >= 12 && slot % 5 === 0 && !turn.length && work.subs.some(x => x.p?.king)) try { const d = etDate(now), b = await espn(`${BASE}${PATHS.NBA}/scoreboard?dates=${d.replace(/-/g, '')}`, 600), first = Math.min(...(b.events || []).map(e => Date.parse(e.date))); if (first > now && first - now < 95 * 6e4) for (const u of new Set(work.subs.map(x => x.u))) out.push([u, 'king', 'k' + d, 'King of the Court', 'Opt in at DraftKings before tip-off, if you want in tonight.']); } catch {}
@@ -406,7 +438,7 @@ export default {
     if (Object.hasOwn(ICONS, url.pathname)) return new Response(Uint8Array.from(atob(ICONS[url.pathname]), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'max-age=604800' } });
     if (url.pathname === '/api/news') {
       // Only used if the browser can't reach ESPN itself
-      const path = { ...PATHS, MLB: 'baseball/mlb', WNBA: 'basketball/wnba', Soccer: 'soccer/eng.1', Golf: 'golf/pga', Tennis: 'tennis/atp', UFC: 'mma/ufc', F1: 'racing/f1' }[url.searchParams.get('sport')]; if (!path) return json({ error: 'unknown sport' }, 400);
+      const path = { ...PATHS, WNBA: 'basketball/wnba', Soccer: 'soccer/eng.1', Golf: 'golf/pga', Tennis: 'tennis/atp', UFC: 'mma/ufc', F1: 'racing/f1' }[url.searchParams.get('sport')]; if (!path) return json({ error: 'unknown sport' }, 400);
       try {
         const r = await fetch(`${BASE}${path}/news?limit=40`, { headers: { 'User-Agent': 'Mozilla/5.0' }, cf: { cacheTtl: 300, cacheEverything: true } });
         return r.ok ? new Response(r.body, { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300' } }) : json({ error: 'ESPN answered ' + r.status }, 502);
@@ -414,9 +446,10 @@ export default {
     }
     if (url.pathname === '/api/betnews') { const items = await betNews(); return new Response(JSON.stringify({ items }), { status: items.length ? 200 : 502, headers: { 'content-type': 'application/json', 'cache-control': items.length ? 'max-age=300' : 'no-store' } }); }
     if (url.pathname === '/api/push') { try { return await pushApi(request, env); } catch (err) { return json({ ready: false, error: err.message }, 502); } }
+    if (url.pathname === '/api/scores') { const d = url.searchParams.get('d') || '', sp = url.searchParams.get('s') || ''; if (!/^20\d{6}$/.test(d) || !Object.hasOwn(BOARDS, sp)) return json({ error: 'bad request' }, 400); try { const x = await scoreboard(sp, d); return new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=10' } }); } catch (err) { return json({ error: err.message }, 502); } }
     if (url.pathname === '/api/injuries') {
       // Passed straight through; the browser picks out the names
-      const sport = url.searchParams.get('sport'); if (!['NFL', 'NBA', 'NHL'].includes(sport)) return json({ error: 'unknown sport' }, 400);
+      const sport = url.searchParams.get('sport'); if (!['NFL', 'NBA', 'NHL', 'MLB'].includes(sport)) return json({ error: 'unknown sport' }, 400);
       try {
         const r = await fetch(`${BASE}${PATHS[sport]}/injuries`, { headers: { 'User-Agent': 'Mozilla/5.0' }, cf: { cacheTtl: 300, cacheEverything: true } });
         return r.ok ? new Response(r.body, { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300' } }) : json({ error: 'ESPN answered ' + r.status }, 502);
