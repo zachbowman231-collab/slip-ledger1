@@ -48,6 +48,18 @@ function baseballBox(data) {
   return { players, keys: [...keys].sort() };
 }
 
+// One game's line score, team totals and latest plays. Only fetched when someone opens that game
+const TEAMSTATS = { NFL: ['totalYards', 'netPassingYards', 'rushingYards', 'firstDowns', 'thirdDownEff', 'turnovers', 'sacksYardsLost', 'totalPenaltiesYards', 'possessionTime'], NBA: ['fieldGoalsMade-fieldGoalsAttempted', 'threePointFieldGoalsMade-threePointFieldGoalsAttempted', 'freeThrowsMade-freeThrowsAttempted', 'totalRebounds', 'offensiveRebounds', 'assists', 'steals', 'blocks', 'turnovers', 'pointsInPaint', 'fastBreakPoints', 'largestLead'], NHL: ['shotsTotal', 'powerPlayGoals', 'powerPlayOpportunities', 'faceoffPercent', 'hits', 'blockedShots', 'takeaways', 'giveaways', 'penaltyMinutes'], MLB: [] };
+function gameDetail(data, sport) {
+  const comp = data.header?.competitions?.[0] || {}, sides = comp.competitors || [], away = sides.find(c => c.homeAway === 'away') || {}, home = sides.find(c => c.homeAway === 'home') || {}, abbr = Object.fromEntries(sides.map(c => [String(c.team?.id || c.id), c.team?.abbreviation || '']));
+  const parts = c => (c.linescores || []).map(x => Number(x.displayValue ?? x.value) || 0), want = TEAMSTATS[sport] || [], box = data.boxscore?.teams || [], of = c => box.find(t => String(t.team?.id) === String(c.team?.id || c.id))?.statistics || [], sa = of(away), sh = of(home);
+  const team = want.map(n => [sa.find(x => x.name === n), sh.find(x => x.name === n)]).filter(x => x[0] && x[1]).map(([a, h]) => [String(a.label || a.name).slice(0, 40), String(a.displayValue), String(h.displayValue)]);
+  const drives = data.drives || data.gameInfo?.drives, all = data.plays?.length ? data.plays : [...(drives?.previous || []), ...(drives?.current ? [drives.current] : [])].flatMap(d => (d.plays || []).map(x => ({ ...x, team: x.team || d.team })));
+  const seen = new Set(), row = x => ({ t: String(x.text || '').slice(0, 260), c: x.clock?.displayValue || '', p: x.period?.displayValue || (x.period?.number ? String(x.period.number) : ''), n: x.period?.number || 0, a: Number(x.awayScore) || 0, h: Number(x.homeScore) || 0, s: x.scoringPlay ? 1 : 0, w: abbr[String(x.team?.id)] || x.team?.abbreviation || '' });
+  const plays = all.filter(x => x.text && !(x.id && seen.has(x.id)) && (seen.add(x.id), true)).map(row), scoring = plays.filter(x => x.s);
+  return { away: away.team?.abbreviation || '', home: home.team?.abbreviation || '', as: Number(away.score) || 0, hs: Number(home.score) || 0, detail: comp.status?.type?.shortDetail || '', state: comp.status?.type?.state || '', aq: parts(away), hq: parts(home), team, plays: plays.slice(-50).reverse(), scoring: scoring.slice(-40).reverse(), n: plays.length };
+}
+
 // Every touchdown with who scored it and how far it went, for the longest-touchdown promos: [team, name, yards, how]
 function touchdowns(data) {
   const out = [], how = t => /pass/i.test(t) ? 'Catch' : /rush/i.test(t) ? 'Run' : 'Return';
@@ -447,6 +459,10 @@ export default {
     if (url.pathname === '/api/betnews') { const items = await betNews(); return new Response(JSON.stringify({ items }), { status: items.length ? 200 : 502, headers: { 'content-type': 'application/json', 'cache-control': items.length ? 'max-age=300' : 'no-store' } }); }
     if (url.pathname === '/api/push') { try { return await pushApi(request, env); } catch (err) { return json({ ready: false, error: err.message }, 502); } }
     if (url.pathname === '/api/scores') { const d = url.searchParams.get('d') || '', sp = url.searchParams.get('s') || ''; if (!/^20\d{6}$/.test(d) || !Object.hasOwn(BOARDS, sp)) return json({ error: 'bad request' }, 400); try { const x = await scoreboard(sp, d); return new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=10' } }); } catch (err) { return json({ error: err.message }, 502); } }
+    if (url.pathname === '/api/game') {
+      const sp = url.searchParams.get('s') || '', id = url.searchParams.get('e') || ''; if (!Object.hasOwn(TEAMSTATS, sp) || !/^\d{1,12}$/.test(id)) return json({ error: 'bad request' }, 400);
+      try { return new Response(JSON.stringify(gameDetail(await espn(`${BASE}${PATHS[sp]}/summary?event=${id}`, 15), sp)), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=10' } }); } catch (err) { return json({ error: err.message }, 502); }
+    }
     if (url.pathname === '/api/injuries') {
       // Passed straight through; the browser picks out the names
       const sport = url.searchParams.get('sport'); if (!['NFL', 'NBA', 'NHL', 'MLB'].includes(sport)) return json({ error: 'unknown sport' }, 400);
