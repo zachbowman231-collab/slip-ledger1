@@ -1,0 +1,255 @@
+name: Update baseball
+on:
+  workflow_dispatch:
+  schedule:
+    # March to November only. Run it by hand any other time
+    - cron: '20 10 * 3-11 *'
+    - cron: '25 14,16,18,20,22,23 * 3-11 *'
+concurrency:
+  group: baseball
+permissions:
+  contents: write
+jobs:
+  baseball:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          python3 - <<'PY'
+          # Baseball players, game logs, starting pitchers, injuries and posted lines, kept in their own file so nothing here can touch the other sports
+          import json, os, re, datetime, collections, urllib.request
+          from concurrent.futures import ThreadPoolExecutor
+          now = datetime.datetime.now(datetime.timezone.utc)
+          SITE = 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb'
+          CORE = 'https://sports.core.api.espn.com/v2/sports/baseball/leagues/mlb'
+          LOGS = 'https://site.web.api.espn.com/apis/common/v3/sports/baseball/mlb/athletes/'
+          FILE = 'public/baseball.json'
+          errors = []
+          def get(url):
+              return json.load(urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json'}), timeout=30))
+          def safe(url):
+              for _ in range(2):
+                  try:
+                      return get(url)
+                  except Exception as err:
+                      last = err
+              errors.append(f'{last} {url[:120]}')
+              return {}
+          def when(t):
+              return datetime.datetime.fromisoformat(str(t).replace('Z', '+00:00'))
+          def number(x):
+              if isinstance(x, dict):
+                  x = x.get('value', x.get('displayValue'))
+              try:
+                  return float(str(x).replace('+', '').replace(',', ''))
+              except ValueError:
+                  return None
+          def outs(x): # 6.2 innings is 6 innings and 2 outs, so 20 outs
+              m = re.fullmatch(r'(\d+)(?:\.([012]))?', str(x).strip())
+              return int(m.group(1)) * 3 + int(m.group(2) or 0) if m else None
+          whole = lambda v: int(v) if v is not None and v == int(v) else v
+          try:
+              old = json.load(open(FILE))
+          except (OSError, ValueError):
+              old = {}
+          # The full rebuild runs in the morning, or whenever the file is missing or a day behind. The other runs only refresh lines and injuries
+          try:
+              stale = (now - when(old['logsAt'])).total_seconds() > 20 * 3600
+          except Exception:
+              stale = True
+          full = stale or not old.get('p') or os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch'
+          out = {'v': 1, 'at': now.strftime('%Y-%m-%dT%H:%MZ')}
+          BAT = {'hits': 'hits', 'runs': 'runs', 'RBIs': 'RBIs', 'homeRuns': 'homeRuns', 'walks': 'batBB', 'strikeouts': 'batK', 'stolenBases': 'stolenBases'}
+          PIT = {'hits': 'pitH', 'earnedRuns': 'pitER', 'homeRuns': 'pitHR', 'walks': 'pitBB', 'strikeouts': 'pitK', 'pitches': 'pitches', 'battersFaced': 'bf'}
+          # Until the new season is a few months old, last season's games count too
+          YEAR = now.year if now.month >= 3 else now.year - 1
+          real = lambda e: (e.get('season') or {}).get('type') in (2, 3)
+          def day_board(d):
+              return safe(SITE + '/scoreboard?limit=100&dates=' + d.strftime('%Y%m%d')).get('events', [])
+          def sides(e):
+              return {c['homeAway']: c for c in e['competitions'][0]['competitors']}
+          # The games ahead, or the first two days of next season when there's nothing on
+          today = (now - datetime.timedelta(hours=5)).date()
+          def ahead(days):
+              found = []
+              for e in [e for d in days for e in day_board(d)]:
+                  try:
+                      if real(e) and when(e['date']) > now - datetime.timedelta(hours=5) and not e['status']['type'].get('completed') and e['status']['type'].get('name') not in ('STATUS_POSTPONED', 'STATUS_CANCELED') and len(sides(e)) == 2:
+                          found.append(e)
+                  except (KeyError, IndexError, TypeError, ValueError):
+                      continue
+              return list({e['id']: e for e in found}.values())
+          coming = ahead([today + datetime.timedelta(n) for n in range(3)])
+          if not coming:
+              opening = datetime.date(now.year + (now.month > 9), 3, 15)
+              for n in range(26):
+                  if opening + datetime.timedelta(n) > today and (coming := ahead([opening + datetime.timedelta(n), opening + datetime.timedelta(n + 1)])):
+                      break
+          full = full or not coming
+          out['games'], out['prob'] = [], {}
+          for e in coming:
+              s = sides(e)
+              out['games'].append([e['id'], when(e['date']).strftime('%Y-%m-%dT%H:%MZ')] + [s[k]['team'].get('displayName', '') for k in ('away', 'home')] + [s[k]['team']['abbreviation'] for k in ('away', 'home')])
+              def starter(c):
+                  for p in c.get('probables') or []:
+                      pid = p.get('playerId') or (p.get('athlete') or {}).get('id')
+                      if pid:
+                          return str(pid)
+                  return ''
+              out['prob'][e['id']] = [starter(s['away']), starter(s['home'])]
+          out['games'].sort(key=lambda g: (g[1], g[0]))
+          if not out['games'] and old.get('games'):
+              out['games'], out['prob'] = old['games'], old.get('prob', {})
+          if full:
+              players, named = [], {x for pair in out['prob'].values() for x in pair if x}
+              for t in [t['team'] for t in get(SITE + '/teams?limit=100')['sports'][0]['leagues'][0]['teams']]:
+                  for group in safe(f"{SITE}/teams/{t['id']}/roster").get('athletes', []):
+                      for a in group.get('items', [group]):
+                          pos, hand = (a.get('position') or {}).get('abbreviation', ''), lambda k: (str((a.get(k) or {}).get('abbreviation') or (a.get(k) or {}).get('displayValue') or (a.get(k) or {}).get('type') or 'R') if isinstance(a.get(k), dict) else str(a.get(k) or 'R'))[:1].upper()
+                          if not a.get('id') or pos in ('RP', 'CP', 'CL') and str(a['id']) not in named:
+                              continue
+                          pitcher = pos in ('SP', 'P', 'RP', 'CP', 'CL')
+                          players.append([a.get('displayName') or a.get('fullName'), t['abbreviation'], 'SP' if pitcher else 'BAT', str(a['id']), hand('bats') if hand('bats') in 'LRSB' else 'R', hand('throws') if hand('throws') in 'LR' else 'R'])
+              for p in players:
+                  p[4] = 'B' if p[4] == 'S' else p[4]
+              players = list({p[3]: p for p in players}.values())
+              assert len(players) > 400, f'Only {len(players)} baseball players came back'
+              def log(p):
+                  games, most = {}, 30 if p[2] == 'SP' else 50
+                  for year in (YEAR, YEAR - 1):
+                      d = safe(f'{LOGS}{p[3]}/gamelog?season={year}')
+                      names = d.get('names', [])
+                      # A two-way player's page can come back as the other kind of log
+                      if ('innings' in names) != (p[2] == 'SP'):
+                          continue
+                      for part in d.get('seasonTypes', []):
+                          if re.search('preseason|spring|all-star', str(part.get('displayName', '')).lower()):
+                              continue
+                          for cat in part.get('categories', []):
+                              for e in cat.get('events', []):
+                                  info = (d.get('events') or {}).get(str(e.get('eventId')), {})
+                                  if not info.get('gameDate'):
+                                      continue
+                                  raw = dict(zip(names, e.get('stats', [])))
+                                  s = {k: whole(number(raw.get(n))) for n, k in (PIT if p[2] == 'SP' else BAT).items()}
+                                  n = lambda k: number(raw.get(k)) or 0
+                                  if p[2] == 'SP':
+                                      s['outs'] = outs(raw.get('innings'))
+                                      # Relief outings aren't starts, so they'd drag his numbers down
+                                      if n('battersFaced') < 9:
+                                          continue
+                                  else:
+                                      s['pa'] = int(n('atBats') + n('walks') + n('hitByPitch') + n('sacFlies') + n('sacHits') + n('sacBunts'))
+                                      s['totalBases'] = int(n('hits') + n('doubles') + 2 * n('triples') + 3 * n('homeRuns'))
+                                      if not s['pa']:
+                                          continue
+                                  games[str(e['eventId'])] = [when(info['gameDate']).strftime('%Y-%m-%dT%H:%MZ'), (info.get('opponent') or {}).get('abbreviation', ''), {'@': 'A', 'vs': 'H'}.get(info.get('atVs'), ''), str(e['eventId']), {k: v for k, v in s.items() if v is not None}]
+                      if len(games) >= most:
+                          break
+                  return p[3], sorted(games.values(), key=lambda g: g[0], reverse=True)[:most]
+              with ThreadPoolExecutor(8) as pool:
+                  logs = {k: v for k, v in pool.map(log, players) if v}
+              assert len(logs) > 300, f'Only {len(logs)} baseball game logs came back'
+              cols = sorted({n for l in logs.values() for g in l for n in g[4]})
+              out['cols'], out['p'] = cols, {k: [g[:4] + [g[4].get(c, '') for c in cols] for g in l] for k, l in logs.items()}
+              out['players'], out['logsAt'] = players, out['at']
+              # Every final score this season. Last season's stay until the new one gets going
+              start = datetime.date(YEAR, 3, 18)
+              days = [start + datetime.timedelta(n) for n in range((min(today, datetime.date(YEAR, 11, 8)) - start).days + 1)]
+              with ThreadPoolExecutor(8) as pool:
+                  boards = list(pool.map(day_board, days))
+              finals = {}
+              for e in [e for b in boards for e in b]:
+                  try:
+                      if not real(e) or not e['status']['type'].get('completed') or e['status']['type'].get('name') in ('STATUS_POSTPONED', 'STATUS_CANCELED'):
+                          continue
+                      s = sides(e)
+                      finals[e['id']] = [when(e['date']).strftime('%Y-%m-%dT%H:%MZ'), s['away']['team']['abbreviation'], s['home']['team']['abbreviation'], int(s['away']['score']), int(s['home']['score']), e['id']]
+                  except (KeyError, IndexError, TypeError, ValueError):
+                      continue
+              for g in old.get('scores', []) if len(finals) < 400 else []:
+                  finals.setdefault(g[5], g)
+              out['scores'] = sorted(finals.values(), key=lambda g: g[0])[-2700:]
+              print(len(finals), 'finals')
+              print(len(players), 'players,', len(logs), 'with games. Stats:', cols)
+          else:
+              for k in ('cols', 'p', 'players', 'logsAt', 'scores'):
+                  if k in old:
+                      out[k] = old[k]
+          d = safe(SITE + '/injuries')
+          hurt = {x['athlete']['displayName']: x['status'] for t in d.get('injuries', []) for x in t.get('injuries', []) if x.get('status') and (x.get('athlete') or {}).get('displayName')}
+          out['injuries'] = hurt if d else old.get('injuries', {})
+          # Posted lines: DraftKings, through ESPN's odds feed
+          HIT = {'hits': 'hits', 'bases': 'total bases', 'home runs': 'home runs', 'rbis': 'RBIs', 'runs scored': 'runs', 'runs': 'runs', 'hits + runs + rbis': 'hits + runs + RBIs', 'stolen bases': 'stolen bases', 'strikeouts (batter)': 'batter strikeouts', 'walks (batter)': 'batter walks'}
+          THROW = {'strikeouts': 'strikeouts', 'strikeouts thrown': 'strikeouts', 'strikeouts (pitcher)': 'strikeouts', 'outs recorded': 'outs recorded', 'pitching outs': 'outs recorded', 'hits allowed': 'hits allowed', 'walks allowed': 'walks allowed', 'earned runs allowed': 'earned runs', 'earned runs': 'earned runs'}
+          games, totals = {}, {}
+          for e in coming:
+              if when(e['date']) <= now:
+                  continue
+              games[e['id']], s = e['date'], sides(e)
+              o = ((e['competitions'][0].get('odds') or [{}])[0]) or {}
+              if number(o.get('overUnder')):
+                  fav = 'home' if (o.get('homeTeamOdds') or {}).get('favorite') else 'away' if (o.get('awayTeamOdds') or {}).get('favorite') else ''
+                  totals[e['id']] = [s[fav]['team']['abbreviation'] + ' -1.5' if fav else '', number(o['overUnder'])]
+          known = {p[3]: p[2] for p in out['players']}
+          others = collections.Counter()
+          props, seen = {i: g for i, g in (old.get('props') or {}).items() if i in (old.get('when') or {}) and when(old['when'][i]) > now - datetime.timedelta(days=4)}, collections.Counter()
+          def price(x):
+              n = number(((x.get('odds') or {}).get('american')) or {})
+              return None if not n or abs(n) < 100 else round(100 * (100 / (n + 100) if n > 0 else -n / (-n + 100)))
+          def board(i):
+              rows, page = [], 1
+              while page < 6:
+                  d = safe(f'{CORE}/events/{i}/competitions/{i}/odds/100/propBets?lang=en&region=us&limit=1000&page={page}')
+                  rows += d.get('items', [])
+                  if page >= (d.get('pageCount') or 1):
+                      break
+                  page += 1
+              return i, rows
+          with ThreadPoolExecutor(4) as pool:
+              boards = list(pool.map(board, games))
+          for i, rows in boards:
+              offers = collections.defaultdict(lambda: collections.defaultdict(list))
+              for x in rows:
+                  label = str((x.get('type') or {}).get('name') or '').strip().lower()
+                  pid = re.search(r'/athletes/(\d+)', json.dumps(x.get('athlete') or {}))
+                  # 'Milestones' are one-way "2 or more" bets at every number, so they'd hide the real line
+                  if label == 'home runs milestones' and pid and known.get(pid.group(1)) == 'BAT' and number((x.get('current') or {}).get('target')) == 1:
+                      offers[pid.group(1)]['home runs'].append((.5, price(x))) # one or more is the same bet as over 0.5
+                      continue
+                  if not pid or pid.group(1) not in known or not label.startswith('total '):
+                      others[label] += 1
+                      continue
+                  cat = (THROW if known[pid.group(1)] == 'SP' else HIT).get('bases' if label == 'total bases' else label[6:])
+                  line = number((x.get('current') or {}).get('target'))
+                  if cat and line is not None:
+                      offers[pid.group(1)][cat].append((line, price(x)))
+              if not offers:
+                  continue # not posted yet, so keep whatever was known
+              before, game = props.get(i, {}), {}
+              for pid, cats in offers.items():
+                  for cat, l in cats.items():
+                      n = collections.Counter(x[0] for x in l)
+                      line = min(n, key=lambda v: (-n[v], v)) # the number that comes as an over and under pair
+                      first = ((before.get(pid) or {}).get(cat) or [None, line])[1]
+                      row = [line, first, 1]
+                      if cat == 'home runs' and line == .5 and any(p for _, p in l):
+                          row.append(min(p for _, p in l if p)) # a homer is always the longer side
+                      game.setdefault(pid, {})[cat] = row
+                      seen[cat] += 1
+              props[i] = game
+          out['props'] = props
+          # Total runs and who's favored, once a sportsbook has posted them
+          out['lines'] = {**{i: v for i, v in (old.get('lines') or {}).items() if i in props}, **totals}
+          out['when'] = {**{i: t for i, t in (old.get('when') or {}).items() if i in props}, **games}
+          print(len(out['games']), 'games ahead. Lines:', dict(seen))
+          print('Other bets on the board:', dict(others.most_common(12)))
+          print('failed requests:', len(errors), errors[:4])
+          json.dump(out, open(FILE, 'w'), separators=(',', ':'), sort_keys=True)
+          print('size:', os.path.getsize(FILE))
+          PY
+          git config user.name roster-bot
+          git config user.email roster-bot@users.noreply.github.com
+          git add public/baseball.json
+          git diff --cached --quiet || (git commit -m "Update baseball" && for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep $((i * 4)); done; exit 1) # another job may save at the same moment, so try again
