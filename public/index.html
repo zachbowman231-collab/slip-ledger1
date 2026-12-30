@@ -8278,7 +8278,7 @@ setTimeout(() => { shareGrades(); setInterval(shareGrades, 9e5 + Math.random() *
 const PGROUPS = {
   Bets: [['My bets', ['Bets', 'Saved', 'Futures']], ['Scores', ['Scores']], ['Notepad', ['Notepad']]],
   Add: [['Bet', ['Add bet', 'The TD Bar', 'Ladders']], ['Note', ['Write note', 'Add note']]],
-  Research: [['Players', ['Research']], ['Picks', ['Picks', 'Parlays', 'Record'], ['Spots', 'Tiers', 'Crowns']], ['Matchups', ['Compare', 'Lines', 'Matchups']], ['News & notes', ['News', 'Notes']]],
+  Research: [['Players', ['Research']], ['Picks', ['Picks', 'Record'], ['Spots', 'Tiers', 'Crowns']], ['Parlays', ['Parlays']], ['Matchups', ['Compare', 'Lines', 'Matchups']], ['News', ['News', 'Notes']]],
   Group: [['Board', ['Whiteboard']], ['Picks', ['Pick', 'Bracket']], ['Feed', ['Feed']], ['Standings', ['Leaderboard', 'Versus']]],
   Me: [['Stats', ['My stats'], ['Edge']], ['Money', ['Books', 'Promos', 'Goals']], ['Cards', ['Cards']], ['Account', ['Account']]]
 };
@@ -8286,7 +8286,7 @@ function drawSub(name, subs) {
   let two = $('#subnav2'); if (!two) { $('#subnav').insertAdjacentHTML('afterend', '<nav id="subnav2" class="gl" data-gl="subnav2" aria-label="Views on this page"></nav>'); two = $('#subnav2'); }
   const has = t => subs.includes(t), G = (PGROUPS[name] || []).map(([n, l, d]) => [n, l.filter(has), (d || []).filter(has)]).filter(g => g[1].length), g = G.find(x => x[1].includes(tab) || x[2].includes(tab)), deep = g?.[2].includes(tab); if (g && !deep) lastIn[name + g[0]] = tab;
   paint($('#subnav'), G.length > 1 ? G.map(([n, l]) => subBtn(g && n === g[0] ? (deep ? l[0] : tab) : lastIn[name + n] || l[0], g && n === g[0], esc(n), l.includes('Notes') && newNotes())).join('') : '');
-  paint(two, !g ? '' : deep ? `<button data-nav="${g[1][0]}" class="bk5">← ${esc(LABEL[g[1][0]] || g[1][0])}</button>${g[2].map(x => subBtn(x, x === tab, LABEL[x] || x)).join('')}` : g[1].length > 1 ? g[1].map(x => subBtn(x, x === tab, LABEL[x] || x, x === 'Notes' && newNotes())).join('') : '');
+  paint(two, !g ? '' : deep ? `<button data-nav="${g[1][0]}" class="bk5">← ${esc(LABEL[g[1][0]] || g[1][0])}</button>${g[2].map(x => subBtn(x, x === tab, LABEL[x] || x)).join('')}` : g[1].length > 1 ? g[1].map(x => subBtn(x, x === tab, LABEL[x] || x, x === 'Notes' && newNotes())).join('') + (name === 'Add' && g[0] === 'Bet' ? subBtn('Parlays', false, 'Parlays') : '') : '');
 }
 
 /* Today's picks: the best few of each kind, with the full page one tap away */
