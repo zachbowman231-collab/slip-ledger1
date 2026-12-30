@@ -337,7 +337,7 @@ async function pushTo(env, keys, sub, note) {
 }
 // /api/push tells the app whether alerts are set up. A POST sends a test to your own devices
 async function pushApi(request, env) {
-  if (!env.PUSH_SECRET) return json({ ready: false }); const work = await rpc(env, 'push_work', {}), keys = await pushKeys(env, work.vapid); if (request.method !== 'POST') return json({ ready: true, key: publicKey(keys), more: await rpc(env, 'push_week', { a: '9999-01-01', z: '9999-01-02' }).then(() => true, () => false) });
+  if (!env.PUSH_SECRET) return json({ ready: false }); const work = await rpc(env, 'push_work', {}), keys = await pushKeys(env, work.vapid); if (request.method !== 'POST') return json({ ready: true, key: publicKey(keys), more: await rpc(env, 'push_week', { a: '9999-01-01', z: '9999-01-02' }).then(() => true, () => false), talk: await rpc(env, 'push_talk', { peek: true }).then(() => true, () => false) });
   const token = (request.headers.get('authorization') || '').replace(/^Bearer /, ''), w = token && await fetch(SUPABASE[0] + '/auth/v1/user', { headers: { apikey: SUPABASE[1], authorization: 'Bearer ' + token } }); if (!w || !w.ok) return json({ error: 'Log in first.' }, 401);
   const id = (await w.json()).id, mine = work.subs.filter(x => x.u === id); if (!mine.length) return json({ error: 'This phone isn’t signed up yet.' }, 404);
   const got = await Promise.all(mine.map(x => pushTo(env, keys, x, { t: 'Alerts are on', b: 'This is what one looks like.', g: 'test' }).catch(() => 0))); return json({ ok: got.some(x => x >= 200 && x < 300), got });
@@ -396,6 +396,24 @@ function lineMoves(likes, props) {
   const out = []; for (const { u, p } of likes || []) { const x = p && p.isPlayer && props?.[p.sport]?.[p.game]?.[p.playerId]?.[p.type]; if (!Array.isArray(x) || !Number.isFinite(x[0]) || !Number.isFinite(x[1]) || p.type === 'Anytime TD') continue; const d = x[0] - x[1]; if (Math.abs(d) < Math.max(1, x[1] * .06)) continue; out.push([u, 'move', `v${p.playerId}-${p.game}-${p.type}`, `${p.subject}’s line moved ${d > 0 ? 'up' : 'down'}`, `${p.type.charAt(0).toUpperCase() + p.type.slice(1)} is ${x[0]} now, opened at ${x[1]}. You liked the ${p.side || 'over'}.`]); }
   return out;
 }
+// Replies, tags and comments. One notice for what's new, however many there are. The same name rules as the app
+const nameKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), firstName = n => String(n || '').trim().split(/\s+/)[0] || '';
+function talkNews(d, work, now) {
+  const out = [], people = d.people || [], by = new Map(people.map(p => [p.id, p])), subs = new Set(work.subs.filter(x => x.p?.talk).map(x => x.u)), short = t => { const x = String(t).replace(/\s+/g, ' ').trim(); return x.length > 110 ? x.slice(0, 108) + '…' : x; };
+  for (const u of subs) {
+    const me_ = by.get(u); if (!me_) continue; const mates = people.filter(p => p.grp === me_.grp), same = mates.filter(p => nameKey(firstName(p.name)) === nameKey(firstName(me_.name))).length > 1, mine = nameKey(same ? me_.name : firstName(me_.name)), tagged = t => !!mine && (String(t).match(/@[\p{L}\p{N}_.'’-]+/gu) || []).some(x => nameKey(x) === mine), last = k => Math.max(0, ...(work.sent || []).filter(x => x.startsWith(u + k)).map(x => +x.slice((u + k).length) || 0));
+    const tell = (k, l) => { if (!l.length) return; const top = l.at(-1), who = firstName(by.get(top.u)?.name) || 'A friend', names = [...new Set(l.map(x => firstName(by.get(x.u)?.name) || 'A friend'))]; out.push([u, 'talk', k + Math.max(...l.map(x => x.id)), l.length > 1 ? `${l.length} new from ${names.length > 2 ? 'your group' : names.join(' and ')}` : `${who} ${top.say}`, (l.length > 1 ? `${who}: ` : '') + short(top.text)]); }, friend = x => x.u !== u && by.get(x.u)?.grp === me_.grp;
+    const at = last('yp'), l = []; for (const x of d.posts || []) {
+      if (x.id <= at || !friend(x)) continue; const m = /^(\w+)>([\s\S]+)$/.exec(x.body || '');
+      if (x.board === '~reply') { if (!m || !x.on) continue; const open = ['group', '~research', '~daily', '~talk'].includes(x.on); if (open && tagged(m[2])) l.push({ ...x, say: 'tagged you', text: m[2] }); else if (x.to === u) l.push({ ...x, say: 'replied to you', text: m[2] }); }
+      else if (x.board === '~talk') { if (m && tagged(m[2])) l.push({ ...x, say: 'tagged you in a game', text: m[2] }); }
+      else if (x.board === '~daily') { let b; try { b = JSON.parse(x.body); } catch { continue; } if (tagged(b?.w || '')) l.push({ ...x, say: 'tagged you', text: Date.parse(b.p?.start) > now ? 'It’s in their daily pick. Make yours to see it.' : b.w }); }
+      else if (x.board === 'group' && !/^(poll:|sketch:)/.test(x.body || '') && tagged(x.body)) l.push({ ...x, say: 'tagged you', text: x.body }); }
+    tell('yp', l); const ca = last('yc'); tell('yc', (d.comments || []).filter(x => x.id > ca && friend(x) && (x.to === u || tagged(x.body))).map(x => ({ ...x, say: x.to === u ? 'commented on your bet' : 'tagged you', text: x.body })));
+  } return out;
+}
+let talkOff = 0;
+async function talkRun(env, work, now) { if (now < talkOff || !work.subs.some(x => x.p?.talk)) return []; try { return talkNews(await rpc(env, 'push_talk', { peek: false }) || {}, work, now); } catch (err) { if (/setup hasn/.test(err.message)) talkOff = now + 36e5; console.log('talk', err.message); return []; } }
 let extrasOff = 0; // when the add-on hasn't been run in the database, look again in an hour
 async function extras(env, work, now, slot, weekday, hour) {
   if (now < extrasOff) return []; const wants = k => work.subs.some(x => x.p?.[k]), out = [], today = etDate(now);
@@ -431,6 +449,7 @@ async function alertRun(env, ctx, now) {
   if (part('weekday') === 'Tue' && +part('hour') >= 12 && slot % 5 === 0 && !turn.length && work.subs.some(x => x.p?.king)) try { const d = etDate(now), b = await espn(`${BASE}${PATHS.NBA}/scoreboard?dates=${d.replace(/-/g, '')}`, 600), first = Math.min(...(b.events || []).map(e => Date.parse(e.date))); if (first > now && first - now < 95 * 6e4) for (const u of new Set(work.subs.map(x => x.u))) out.push([u, 'king', 'k' + d, 'King of the Court', 'Opt in at DraftKings before tip-off, if you want in tonight.']); } catch {}
   // Every third turn looks at friends, matchups and moving lines instead of live games
   if (extra) { let five = null; try { five = await benched(work, now, slot); } catch (err) { console.log('starters', err.message); } out.push(...(five || await extras(env, work, now, slot, part('weekday'), +part('hour') % 24))); }
+  if (extra) out.push(...await talkRun(env, work, now));
   if (JSON.stringify(marks) !== JSON.stringify(old)) await rpc(env, 'push_marks', { m: marks });
   // Each notice goes out once. A pile of results at the same moment becomes one message
   const done = new Set(work.sent || []), fresh = {}; for (const [u, kind, key, t, b] of out) { if (done.has(u + key) || !work.subs.some(x => x.u === u && x.p?.[kind] && !asleep(x, now))) continue; if (await rpc(env, 'push_claim', { u, key })) (fresh[u] ||= []).push([kind, key, t, b]); if (Object.values(fresh).flat().length >= 12) break; }
