@@ -37,7 +37,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pk"
           cat > "$RUNNER_TEMP/pk/today.mjs" <<'JS'
           // Works out today's picks the same way the app does, so phones can show them right away
-          import { chromium } from 'playwright-core'; import { createServer } from 'node:http'; import { readFileSync, writeFileSync } from 'node:fs';
+          import { chromium } from 'playwright-core'; import { createServer } from 'node:http'; import { existsSync, readFileSync, writeFileSync } from 'node:fs';
           const TYPE = { html: 'text/html', json: 'application/json', js: 'text/javascript' };
           const site = createServer((q, a) => { const p = q.url.split('?')[0], f = p === '/' ? '/index.html' : p; try { if (!/^\/[\w.-]+\.(html|json|js)$/.test(f) || f === '/today.json') throw 0; const b = readFileSync('public' + f); a.writeHead(200, { 'content-type': TYPE[f.split('.').pop()] }); a.end(b); } catch { a.writeHead(404); a.end(); } });
           await new Promise(r => site.listen(0, r)); const at = `http://localhost:${site.address().port}/`;
@@ -45,10 +45,13 @@ jobs:
           const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }), c = await b.newContext({ timezoneId: 'America/New_York', serviceWorkers: 'block' }), p = await c.newPage(); let code = 0;
           // Only this repo's own files are used. Nothing is asked of any other site, and no account is touched
           await c.route('**/*', r => { const u = r.request().url(); return /supabase/.test(u) ? r.fulfill({ contentType: 'text/javascript', body: stub }) : u.startsWith(at) ? r.continue() : r.abort(); });
+          // Every pick is written down before its game and stays there, right or wrong
+          const old = existsSync('public/record.json') ? JSON.parse(readFileSync('public/record.json', 'utf8')) : null;
           try {
             await p.goto(at, { waitUntil: 'load' });
-            const text = await Promise.race([p.evaluate("(async () => { me = { id: 'build' }; await loadResearchData(); await loadHockey(); return JSON.stringify(await buildToday()); })()"), new Promise((_, no) => setTimeout(() => no(new Error('took too long')), 9e4))]);
-            const d = JSON.parse(text), n = d.picks.spots.length + Object.values(d.best).reduce((a, l) => a + l.length, 0); console.log('picks', n, 'size', text.length); if (n) writeFileSync('public/today.json', text); else console.log('No lines yet, so nothing was written');
+            const text = await Promise.race([p.evaluate("(async () => { me = { id: 'build' }; await loadResearchData(); await loadHockey(); const t = await buildToday(); return JSON.stringify([t, buildRecord(" + JSON.stringify(old) + ", t)]); })()"), new Promise((_, no) => setTimeout(() => no(new Error('took too long')), 9e4))]);
+            const [d, rec] = JSON.parse(text), n = d.picks.spots.length + Object.values(d.best).reduce((a, l) => a + l.length, 0); if (n) writeFileSync('public/today.json', JSON.stringify(d)); else console.log('No lines yet');
+            if (rec.rows.length < (old?.rows?.length || 0) && old.rows.length < 1500) throw new Error('the record got shorter'); writeFileSync('public/record.json', JSON.stringify(rec)); console.log('picks', n, 'on record', rec.rows.length, 'graded', rec.rows.filter(r => r[12]).length);
           } catch (err) { console.log('failed', err.message); code = 1; }
           await b.close(); process.exit(code);
           JS
@@ -57,5 +60,5 @@ jobs:
           node "$RUNNER_TEMP/pk/today.mjs"
           git config user.name roster-bot
           git config user.email roster-bot@users.noreply.github.com
-          [ -f public/today.json ] && git add public/today.json
+          for f in today record; do [ -f public/$f.json ] && git add public/$f.json; done
           git diff --cached --quiet || (git commit -m "Update today's picks" && for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep $((i * 4)); done; exit 1) # another job may save at the same moment, so try again
