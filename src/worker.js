@@ -337,7 +337,7 @@ async function pushTo(env, keys, sub, note) {
 }
 // /api/push tells the app whether alerts are set up. A POST sends a test to your own devices
 async function pushApi(request, env) {
-  if (!env.PUSH_SECRET) return json({ ready: false }); const work = await rpc(env, 'push_work', {}), keys = await pushKeys(env, work.vapid); if (request.method !== 'POST') return json({ ready: true, key: publicKey(keys), more: await rpc(env, 'push_week', { a: '9999-01-01', z: '9999-01-02' }).then(() => true, () => false), talk: await rpc(env, 'push_talk', { peek: true }).then(() => true, () => false) });
+  if (!env.PUSH_SECRET) return json({ ready: false }); const work = await rpc(env, 'push_work', {}), keys = await pushKeys(env, work.vapid); if (request.method !== 'POST') return json({ ready: true, key: publicKey(keys), more: await rpc(env, 'push_week', { a: '9999-01-01', z: '9999-01-02' }).then(() => true, () => false), talk: await rpc(env, 'push_talk', { peek: true }).then(() => true, () => false), settle: await rpc(env, 'push_settle', {}).then(() => true, () => false) });
   const token = (request.headers.get('authorization') || '').replace(/^Bearer /, ''), w = token && await fetch(SUPABASE[0] + '/auth/v1/user', { headers: { apikey: SUPABASE[1], authorization: 'Bearer ' + token } }); if (!w || !w.ok) return json({ error: 'Log in first.' }, 401);
   const id = (await w.json()).id, mine = work.subs.filter(x => x.u === id); if (!mine.length) return json({ error: 'This phone isn’t signed up yet.' }, 404);
   const got = await Promise.all(mine.map(x => pushTo(env, keys, x, { t: 'Alerts are on', b: 'This is what one looks like.', g: 'test' }).catch(() => 0))); return json({ ok: got.some(x => x >= 200 && x < 300), got });
@@ -431,13 +431,40 @@ async function benched(work, now, slot) {
   const ids = Object.keys(by).sort(); if (!ids.length) return null; const id = ids[Math.floor(slot / 3) % ids.length], five = startersIn(await espn(`${BASE}${PATHS.NBA}/summary?event=${id}`, 60)), out = []; if (!five) return out;
   for (const [u, p] of by[id]) if (!five.on.has(String(p.playerId))) out.push([u, 'bench', `n${p.playerId}-${id}`, `${p.subject} isn’t starting`, `${five.all.has(String(p.playerId)) ? 'He’s coming off the bench' : 'He isn’t in the lineup'}. You have ${p.text}.`]); return out;
 }
+// Settling bets while the app is closed. Only clear results count: every game has to be final for 15 minutes and is checked a second time.
+// Anything odd, like a push inside a parlay or a player who sat out, is left for the app
+const SETTLE_WAIT = 9e5;
+function settlePlan(work, marks, now) {
+  const sent = new Set(work.sent || []), by = {}, ask = new Map(), ready = [], prefs = u => work.subs.filter(x => x.u === u && x.p?.settle);
+  for (const b of work.bets) { const p = prefs(b.u); if (!p.length || p.some(x => (x.p.ns || []).map(String).includes(String(b.id)))) continue; (by[b.ladder ? b.u + b.ladder : 'b' + b.id] ||= []).push(b); }
+  for (const l of Object.values(by)) {
+    const done = l.map(b => {
+      const picks = picksIn(b), ladder = !!b.ladder && !b.ladder.startsWith('rr-'), legs = String(b.legs || '').split('\n').filter(Boolean).map(x => { const n = split(x)[0], p = picks.find(y => y.text === n), k = p && mkey(p, ladder), had = b.legres?.[n]; return { n, p, k, ladder, r: had || (k && marks[k]) || null, sure: !!had || !!(k && marks['!' + k]), at: p ? marks['#' + p.game] || 0 : 0 }; });
+      for (const x of legs) if (!x.sure && x.p && /^\d+$/.test(x.p.game || '') && PATHS[x.p.sport] && canGrade(x.p) && Date.parse(x.p.start) < now - (x.at ? 0 : 2 * 36e5) && now - Date.parse(x.p.start) < 4 * 864e5 && (!x.at || now - x.at >= SETTLE_WAIT)) (ask.get(x.p.game) || ask.set(x.p.game, { p: x.p, l: [] }).get(x.p.game)).l.push([x.p, x.ladder, x.k]);
+      const lost = legs.find(x => x.r === 'L' && x.sure), all = legs.every(x => x.r && x.sure), lr = Object.fromEntries([...Object.entries(b.legres || {}), ...legs.filter(x => x.sure && x.r).map(x => [x.n, x.r])]);
+      // A lost parlay waits a while for its other games, so near misses can be counted
+      if (lost && (all || now - (lost.at || now) > 3 * 36e5 || !lost.p)) return { b, st: 'Lost', lr }; if (all && legs.every(x => x.r === 'W')) return { b, st: 'Won', lr }; if (all && legs.length === 1 && legs[0].r === 'V') return { b, st: 'Push', lr }; return null; });
+    if (!done.length || done.some(x => !x)) continue;
+    // The alert about a result goes out first, since it's worked out from open bets
+    const b = l[0], key = b.u + 'r' + (b.ladder || b.id), at = Math.max(0, ...picksIn(b).map(p => marks['#' + p.game] || 0)); if (work.subs.some(x => x.u === b.u && x.p?.result) && !sent.has(key) && now - at < 11 * 36e5) continue; ready.push(...done);
+  }
+  return { ask, ready };
+}
+let settleOff = 0;
+async function settleRun(env, work, marks, now, slot) {
+  if (now < settleOff || !work.subs.some(x => x.p?.settle)) return 0;
+  const { ask, ready } = settlePlan(work, marks, now), ids = [...ask.keys()].sort(), turn = ids.length <= 2 ? ids : [0, 1].map(i => ids[(Math.floor(slot / 3) * 2 + i) % ids.length]); let n = 0;
+  try { for (const { b, st, lr } of ready.slice(0, 10)) if (await rpc(env, 'push_settle', { b: b.id, u: b.u, st, lr })) n++; } catch (err) { if (/setup hasn/.test(err.message)) { settleOff = now + 36e5; return 0; } console.log('settle', err.message); }
+  if (turn.length) { const { games } = await live(turn.map(id => { const p = ask.get(id).p; return [p.sport, id, etDate(p.start).replace(/-/g, '')]; })); for (const id of turn) { const g = games[id]; if (!g?.done) continue; const at = marks['#' + id]; marks['#' + id] = at || now; if (!at || now - at < SETTLE_WAIT) continue; for (const [p, ladder, k] of ask.get(id).l) { const r = gradePick(p, { [id]: g }, ladder); if (r) { marks[k] = r; marks['!' + k] = r; } } } }
+  return n;
+}
 async function alertRun(env, ctx, now) {
   if (!env.PUSH_SECRET) return 0; const work = await rpc(env, 'push_work', {}); if (!work?.subs?.length) return 0;
   const marks = {}, need = new Map(), soon = new Map(), old = work.marks || {}, slot = Math.floor(now / 12e4);
-  for (const b of work.bets) { const ladder = !!b.ladder && !b.ladder.startsWith('rr-'); for (const p of picksIn(b)) { const at = Date.parse(p.start), k = mkey(p, ladder); if (old[k]) { marks[k] = old[k]; continue; } if (!at || !/^\d+$/.test(p.game || '') || !PATHS[p.sport] || b.legres?.[p.text]) continue; if (at < now && now - at < 14 * 36e5) (need.get(p.game) || need.set(p.game, { p, l: [] }).get(p.game)).l.push([p, ladder, k]); else if (at > now && at - now < 20 * 36e5 && p.isPlayer) soon.set(p.subject + '|' + p.game + '|' + b.u, [b.u, p]); } }
+  for (const b of work.bets) { const ladder = !!b.ladder && !b.ladder.startsWith('rr-'); for (const p of picksIn(b)) { const at = Date.parse(p.start), k = mkey(p, ladder); if (old['#' + p.game]) marks['#' + p.game] = old['#' + p.game]; if (old['!' + k]) marks['!' + k] = old['!' + k]; if (old[k]) { marks[k] = old[k]; continue; } if (!at || !/^\d+$/.test(p.game || '') || !PATHS[p.sport] || b.legres?.[p.text]) continue; if (at < now && now - at < 14 * 36e5) (need.get(p.game) || need.set(p.game, { p, l: [] }).get(p.game)).l.push([p, ladder, k]); else if (at > now && at - now < 20 * 36e5 && p.isPlayer) soon.set(p.subject + '|' + p.game + '|' + b.u, [b.u, p]); } }
   // Two games a turn keeps each run small. Every game comes around again within a few minutes
   const ids = [...need.keys()].sort(), extra = slot % 3 === 1, turn = extra ? [] : ids.length <= 2 ? ids : [0, 1].map(i => ids[(slot * 2 + i) % ids.length]), out = [];
-  if (turn.length) { const { games } = await live(turn.map(id => { const p = need.get(id).p; return [p.sport, id, etDate(p.start).replace(/-/g, '')]; })); for (const id of turn) for (const [p, ladder, k] of need.get(id).l) { const m = legMark(p, games[id], ladder); if (m) marks[k] = m; } }
+  if (turn.length) { const { games } = await live(turn.map(id => { const p = need.get(id).p; return [p.sport, id, etDate(p.start).replace(/-/g, '')]; })); for (const id of turn) if (games[id]?.done) marks['#' + id] ||= now; for (const id of turn) for (const [p, ladder, k] of need.get(id).l) { const m = legMark(p, games[id], ladder); if (m) marks[k] = m; } }
   out.push(...alertsFrom(work.bets, marks));
   out.push(...boostsEnding(work.subs, now));
   // Every 20 minutes or so, once the app's own lines file could have changed
@@ -450,6 +477,7 @@ async function alertRun(env, ctx, now) {
   // Every third turn looks at friends, matchups and moving lines instead of live games
   if (extra) { let five = null; try { five = await benched(work, now, slot); } catch (err) { console.log('starters', err.message); } out.push(...(five || await extras(env, work, now, slot, part('weekday'), +part('hour') % 24))); }
   if (extra) out.push(...await talkRun(env, work, now));
+  if (extra) try { await settleRun(env, work, marks, now, slot); } catch (err) { console.log('settle', err.message); }
   if (JSON.stringify(marks) !== JSON.stringify(old)) await rpc(env, 'push_marks', { m: marks });
   // Each notice goes out once. A pile of results at the same moment becomes one message
   const done = new Set(work.sent || []), fresh = {}; for (const [u, kind, key, t, b] of out) { if (done.has(u + key) || !work.subs.some(x => x.u === u && x.p?.[kind] && !asleep(x, now))) continue; if (await rpc(env, 'push_claim', { u, key })) (fresh[u] ||= []).push([kind, key, t, b]); if (Object.values(fresh).flat().length >= 12) break; }
