@@ -2449,9 +2449,9 @@ const profit = b => b.status === 'Open' || b.status === 'Push' ? 0 : b.status ==
 const unitOf = id => +people.find(p => p.id === (id || me?.id))?.unit || 10;
 const money = (n, u = unitOf()) => `${n < 0 ? '-' : '+'}${Math.abs(n / u).toFixed(2)}u ($${Math.abs(n).toFixed(2)})`;
 const cls = n => n > 0 ? 'w' : n < 0 ? 'l' : '';
-// Records and units leave out bonus bets and promos
-function stats(list) {
-  const s = list.filter(b => std(b) && b.status !== 'Open');
+// Records and units leave out bonus bets and promos. Pass true to count everything, which is what a day's result needs: a lost boost is still a loss
+function stats(list, all) {
+  const s = list.filter(b => (all || std(b)) && b.status !== 'Open');
   const net = s.reduce((a, b) => a + profit(b), 0), risk = s.reduce((a, b) => a + (b.bonus ? 0 : +b.stake), 0);
   const n = k => s.filter(b => b.status === k).length;
   return { net, risk, rec: `${n('Won')}-${n('Lost')}-${n('Push')}`, roi: risk ? (100 * net / risk).toFixed(1) + '%' : 'n/a', open: list.filter(b => b.status === 'Open').length };
@@ -2482,7 +2482,7 @@ function formHtml(mine) {
 // Units as up and down columns. The space above and below the line is split by what the numbers need
 function columns(rows, cap = 150) {
   const hi = Math.max(0, ...rows.map(r => r.v)), lo = Math.max(0, ...rows.map(r => -r.v)), all = hi + lo || 1, room = cap - 36, px = v => Math.max(3, room * Math.abs(v) / all), best = hi > 0 && rows.filter(r => r.v === hi).length === 1 && rows.length > 2 ? hi : null;
-  return `<div class="cols3" style="--n:${rows.length};--u:${hi ? Math.round(room * hi / all) + 18 : 4}px;--d:${lo ? Math.round(room * lo / all) + 18 : 4}px">${rows.map(r => `<div class="${r.v === best ? 'bestc' : ''}" ${r.rec ? `role="button" tabindex="0" data-col="${esc([r.full || r.name, signedUnits(r.v, 1), r.rec, `${r.n} bet${r.n === 1 ? '' : 's'}`].join('|'))}"` : ''} title="${esc(r.name)}: ${signedUnits(r.v, 1)}${r.n ? ` from ${r.n} bet${r.n === 1 ? '' : 's'}` : ''}"><span class="u">${r.v > 0 ? `<b>${r.v.toFixed(1)}</b><i style="height:${px(r.v)}px"></i>` : ''}</span><span class="d">${r.v < 0 ? `<i style="height:${px(r.v)}px"></i><b>${(-r.v).toFixed(1)}</b>` : ''}</span><small>${esc(r.name)}</small></div>`).join('')}</div>${rows.some(r => r.rec) ? '<p class="colsay" aria-live="polite">Tap a bar for the details</p>' : ''}`;
+  return `<div class="cols3" style="--n:${rows.length};--u:${hi ? Math.round(room * hi / all) + 18 : 4}px;--d:${lo ? Math.round(room * lo / all) + 18 : 4}px">${rows.map(r => `<div class="${r.v === best ? 'bestc' : ''}" ${r.rec ? `role="button" tabindex="0" data-col="${esc([r.full || r.name, signedUnits(r.v, 1), r.rec, `${r.n} bet${r.n === 1 ? '' : 's'}`].join('|'))}"` : ''} title="${esc(r.name)}: ${signedUnits(r.v, 1)}${r.n ? ` from ${r.n} bet${r.n === 1 ? '' : 's'}` : ''}"><span class="u">${r.v > 0 ? `<b>${r.v.toFixed(1)}</b><i style="height:${px(r.v)}px"></i>` : ''}</span><span class="d">${r.v < 0 ? `<i style="height:${px(r.v)}px"></i><b>−${(-r.v).toFixed(1)}</b>` : ''}</span><small>${esc(r.name)}</small></div>`).join('')}</div>${rows.some(r => r.rec) ? '<p class="colsay" aria-live="polite">Tap a bar for the details</p>' : ''}`;
 }
 const colTap = e => { const c = e.target.closest?.('[data-col]'); if (!c || (e.type === 'keydown' && !['Enter', ' '].includes(e.key))) return; if (e.type === 'keydown') e.preventDefault(); const g = c.parentElement, say_ = g.nextElementSibling, was = c.classList.contains('on'); g.querySelectorAll('.on').forEach(x => x.classList.remove('on')); g.classList.toggle('pick', !was); if (was) { say_.textContent = 'Tap a bar for the details'; return; } c.classList.add('on'); buzz(5); const [n, u, r, k] = c.dataset.col.split('|'); say_.innerHTML = `<b>${esc(n)}</b> <b class="${u.startsWith('+') && !/^\+0\.00/.test(u) ? 'w' : /^[-−]/.test(u) ? 'l' : ''}">${esc(u)}</b> ${esc(r)} · ${esc(k)}`; };
 document.addEventListener('click', colTap); document.addEventListener('keydown', colTap);
@@ -2490,7 +2490,7 @@ function colChart(title, rows, note) {
   if (rows.filter(r => r.n).length < 2) return ''; return `<section><h2>${title}</h2>${columns(rows)}${note ? `<p class="hint">${note}</p>` : ''}</section>`;
 }
 function whenCharts(all, list) {
-  const u = l => { const x = stats(l), n = l.filter(b => std(b) && b.status !== 'Open').length; return { v: x.net / unitOf(), n, rec: n ? x.rec : '' }; }, now = new Date(day() + 'T12:00');
+  const u = l => { const x = stats(l, true), n = l.filter(b => b.status !== 'Open').length; return { v: x.net / unitOf(), n, rec: n ? x.rec : '' }; }, now = new Date(day() + 'T12:00');
   const months = Array.from({ length: 6 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1, 12), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; return { name: d.toLocaleDateString('en-US', { month: 'short' }), full: d.toLocaleDateString('en-US', { month: 'long' }), ...u(all.filter(b => b.placed.startsWith(k))) }; });
   const week = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((name, i) => ({ name, ...u(list.filter(b => new Date(b.placed + 'T12:00').getDay() === i)) })), n = week.reduce((a, r) => a + r.n, 0);
   const first = months.findIndex(m => m.n); return colChart('Units by month', first > 0 ? months.slice(Math.min(first, 3)) : months, '') + (n >= 10 ? colChart('Units by day of the week', week, 'By the day you placed the bet.') : '');
@@ -2526,7 +2526,7 @@ const emptyBox = (icon, text, nav, label) => `<div class="empty">${ic(icon)}<p>$
 // Every bet by day, with the day's result up top
 function historyHtml(mine) {
   if (!mine.length) return '<p class="hint">No bets in this period yet.</p>'; const l = [...mine].sort((a, b) => b.placed.localeCompare(a.placed) || b.id - a.id), days = []; for (const b of histAll ? l : l.slice(0, 40)) { if (days.at(-1)?.[0] !== b.placed) days.push([b.placed, []]); days.at(-1)[1].push(b); }
-  return days.map(([d, x]) => { const s = stats(l.filter(b => b.placed === d)), left = s.open; return `<div class="hday"><h3>${new Date(d + 'T12:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}<small>${s.rec === '0-0-0' ? `${left} open` : s.rec + (left ? `, ${left} open` : '')}</small>${s.rec === '0-0-0' ? '' : `<b class="${cls(s.net)}">${signedUnits(s.net)}</b>`}</h3>${x.map(b => betRow(b, 'y')).join('')}</div>`; }).join('') + (!histAll && l.length > 40 ? `<button class="wide" data-histall="1">Show all ${l.length} bets</button>` : '');
+  return days.map(([d, x]) => { const s = stats(l.filter(b => b.placed === d), true), left = s.open; return `<div class="hday"><h3>${new Date(d + 'T12:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}<small>${s.rec === '0-0-0' ? `${left} open` : s.rec + (left ? `, ${left} open` : '')}</small>${s.rec === '0-0-0' && !s.risk ? '' : `<b class="${cls(s.net)}">${signedUnits(s.net)}</b>`}</h3>${x.map(b => betRow(b, 'y')).join('')}</div>`; }).join('') + (!histAll && l.length > 40 ? `<button class="wide" data-histall="1">Show all ${l.length} bets</button>` : '');
 }
 function drawStats() {
   for (const id of ['#periods', '#periods2']) $(id).innerHTML = periodBtns();
@@ -2815,24 +2815,24 @@ for(const el of [f.bonus,f.promo,f.boost]) el.addEventListener('change',repay);
 f.payout.addEventListener('input',()=>{payoutManuallyEdited=true});
 // Running profit in units, by day. Drag across it to read any day
 let chartNo = 0;
-function runningUnits(list) {
-  const d = {}, u = unitOf(list[0]?.user_id); for (const b of list) if (std(b) && b.status !== 'Open') d[b.placed] = (d[b.placed] || 0) + profit(b) / u;
+function runningUnits(list, all) {
+  const d = {}, u = unitOf(list[0]?.user_id); for (const b of list) if ((all || std(b)) && b.status !== 'Open') d[b.placed] = (d[b.placed] || 0) + profit(b) / u;
   let t = 0; return Object.keys(d).sort().map(k => [k, +(t += d[k]).toFixed(2)]);
 }
 const dayText = new Map(), shortDay = d => { let t = dayText.get(d); if (!t) dayText.set(d, t = new Date(d + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' })); return t; };
 function chart(list) {
-  const pts = runningUnits(list); if (!pts.length) return '<p>Settle a bet to start your chart.</p>';
+  const pts = runningUnits(list, true); if (!pts.length) return '<p>Settle a bet to start your chart.</p>';
   const v = [0, ...pts.map(p => p[1])], W = 340, H = 150, L = 4, Rt = 306, top = 12, bot = 122, hi0 = Math.max(...v), lo0 = Math.min(...v), pad = (hi0 - lo0 || 1) * .08, hi = hi0 + pad, lo = lo0 - pad, y = n => +(top + (hi - n) / (hi - lo) * (bot - top)).toFixed(1), x = i => +(L + i * (Rt - L) / (v.length - 1)).toFixed(1), id = 'c' + chartNo++, zero = y(0), end = v.at(-1);
   const step = [.25, .5, 1, 2, 5, 10, 20, 50, 100, 250, 500, 1000].find(q => (hi - lo) / q <= 4) || 10 ** Math.ceil(Math.log10((hi - lo) / 4)), ticks = []; for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) ticks.push(+t.toFixed(2));
   const d = v.map((n, i) => `${x(i)} ${y(n)}`).join('L'), best = v.indexOf(hi0), worst = v.indexOf(lo0), mark = (i, c, up) => v.length > 6 && i && i < v.length - 1 ? `<circle cx="${x(i)}" cy="${y(v[i])}" r="3.2" class="${c}"/><text class="mk ${c}" text-anchor="${x(i) < 30 ? 'start' : x(i) > 280 ? 'end' : 'middle'}" x="${x(i)}" y="${up ? Math.max(10, y(v[i]) - 6) : y(v[i]) + 13}">${v[i] > 0 ? '+' : ''}${v[i].toFixed(1)}</text>` : '';
   return `<div class="pchart" data-pts="${esc(JSON.stringify([['Start', 0], ...pts]))}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Profit over time, ending at ${signedUnits(end, 1)}"><defs><clipPath id="${id}a"><rect x="0" y="0" width="${W}" height="${zero}"/></clipPath><clipPath id="${id}b"><rect x="0" y="${zero}" width="${W}" height="${H - zero}"/></clipPath></defs>
   ${ticks.map(t => `<path class="grid" d="M${L} ${y(t)}H${Rt}"/><text class="tick" x="${W}" y="${y(t) + 3.5}">${t > 0 ? '+' : ''}${t}</text>`).join('')}
   <path class="up" clip-path="url(#${id}a)" d="M${d}L${x(v.length - 1)} ${zero}L${L} ${zero}Z"/><path class="dn" clip-path="url(#${id}b)" d="M${d}L${x(v.length - 1)} ${zero}L${L} ${zero}Z"/><path class="zero" d="M${L} ${zero}H${Rt}"/>
-  <path class="ln g" pathLength="1" clip-path="url(#${id}a)" d="M${d}"/><path class="ln r" pathLength="1" clip-path="url(#${id}b)" d="M${d}"/>${mark(best, 'w', 1)}${mark(worst, 'l')}<circle class="end ${cls(end)}" cx="${x(v.length - 1)}" cy="${y(end)}" r="4.5"/><text class="tick x" x="${L}" y="144">${shortDay(pts[0][0])}</text>${pts.length > 1 ? `<text class="tick x e" x="${Rt}" y="144">${shortDay(pts.at(-1)[0])}</text>` : ''}<g class="scrub" hidden><path/><circle r="5"/></g></svg><output></output></div>`;
+  <path class="ln g" pathLength="1" clip-path="url(#${id}a)" d="M${d}"/><path class="ln r" pathLength="1" clip-path="url(#${id}b)" d="M${d}"/>${mark(best, 'w', 1)}${mark(worst, 'l')}<circle class="end ${cls(end)}" cx="${x(v.length - 1)}" cy="${y(end)}" r="4.5"/><text class="tick x" x="${L}" y="144">${shortDay(pts[0][0])}</text>${pts.length > 1 ? `<text class="tick x e" x="${Rt}" y="144">${shortDay(pts.at(-1)[0])}</text>` : ''}<g class="scrub" hidden><path/><circle r="5"/></g></svg><output></output></div>${list.some(b => !std(b) && b.status !== 'Open') ? '<p class="hint">The chart counts boosts and promos. Your record and ROI leave them out.</p>' : ''}`;
 }
 // The highs and lows behind the profit line
 function swings(list) {
-  const pts = runningUnits(list); if (pts.length < 4) return ''; let peak = 0, at = 'the start', worst = { v: 0 }, was = 0; const days_ = pts.map(([d, v]) => { const x = [d, v - was]; was = v; return x; });
+  const pts = runningUnits(list, true); if (pts.length < 4) return ''; let peak = 0, at = 'the start', worst = { v: 0 }, was = 0; const days_ = pts.map(([d, v]) => { const x = [d, v - was]; was = v; return x; });
   for (const [d, v] of pts) { if (v > peak) { peak = v; at = d; } if (v - peak < worst.v) worst = { v: v - peak, from: at, to: d }; }
   const now = pts.at(-1)[1], up = days_.reduce((a, b) => b[1] > a[1] ? b : a), dn = days_.reduce((a, b) => b[1] < a[1] ? b : a), u = v => signedUnits(v, 1), day_ = d => d === 'the start' ? d : shortDay(d), cell = (t, v, sub_, c = '') => `<span><small>${t}</small><b class="${c}">${v}</b><small>${sub_}</small></span>`;
   return `<div class="swings">${cell('Peak', u(peak), now >= peak - .005 ? 'You’re there now' : `${(peak - now).toFixed(1)}u above you`)}${worst.v < -.005 ? cell('Worst drop', u(worst.v), `${day_(worst.from)} to ${day_(worst.to)}`, 'loss') : ''}${up[1] > 0 ? cell('Best day', u(up[1]), day_(up[0]), 'win') : ''}${dn[1] < 0 ? cell('Worst day', u(dn[1]), day_(dn[0]), 'loss') : ''}</div>`;
@@ -3232,8 +3232,8 @@ function heat(v, full) {
 function calendar(mine) {
   const [y, m] = month.split('-').map(Number), first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
   const cells = Array.from({ length: days }, (_, i) => {
-    const d = `${month}-${String(i + 1).padStart(2, '0')}`, s = stats(mine.filter(b => b.placed === d));
-    const has = s.rec !== '0-0-0', v = metric === 'ROI' ? parseFloat(s.roi) || 0 : metric === 'Units' ? s.net / unitOf() : s.net;
+    const d = `${month}-${String(i + 1).padStart(2, '0')}`, s = stats(mine.filter(b => b.placed === d), true);
+    const has = s.rec !== '0-0-0' || !!s.risk, v = metric === 'ROI' ? parseFloat(s.roi) || 0 : metric === 'Units' ? s.net / unitOf() : s.net;
     return `<div data-day="${d}" style="${has ? heat(v, { ROI: 100, Units: 5, Dollars: 5 * unitOf() }[metric]) : ''}">${i + 1}<b>${has ? v.toFixed(metric === 'ROI' ? 0 : 1) + { ROI: '%', Units: 'u', Dollars: '$' }[metric] : ''}</b></div>`;
   });
   const keyOf = d => { if (span === 'Monthly') return d.slice(0, 7); if (span === 'Yearly') return d.slice(0, 4); if (span === 'Daily') return d; const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return 'Week of ' + x.toLocaleDateString('en-CA'); };
@@ -3241,7 +3241,7 @@ function calendar(mine) {
   const pick = (id, list, cur) => `<select id="${id}" aria-label="${id}">${list.map(x => `<option ${x === cur ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
   return `<h2>Calendar</h2><nav><button data-month="-1">‹</button><button disabled>${new Date(y, m - 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })}</button><button data-month="1">›</button></nav>${pick('metric2', ['Units', 'ROI', 'Dollars'], metric)}
   <div class="cal">${[...'SMTWTFS'].map(x => `<small>${x}</small>`).join('')}${'<i></i>'.repeat(first)}${cells.join('')}</div>
-  <h2>Breakdown</h2>${pick('span', ['Daily', 'Weekly', 'Monthly', 'Yearly'], span)}${table(HEAD, Object.keys(g).sort().reverse().slice(0, 31).map(k => row(span === 'Daily' ? shortDay(k) : span === 'Weekly' ? 'Week of ' + shortDay(k.slice(8)) : span === 'Monthly' ? new Date(k + '-15').toLocaleDateString([], { month: 'short', year: 'numeric' }) : k, stats(g[k]))))}`;
+  <h2>Breakdown</h2>${pick('span', ['Daily', 'Weekly', 'Monthly', 'Yearly'], span)}${table(HEAD, Object.keys(g).sort().reverse().slice(0, 31).map(k => row(span === 'Daily' ? shortDay(k) : span === 'Weekly' ? 'Week of ' + shortDay(k.slice(8)) : span === 'Monthly' ? new Date(k + '-15').toLocaleDateString([], { month: 'short', year: 'numeric' }) : k, stats(g[k], true))))}`;
 }
 $('#summary').insertAdjacentHTML('afterend', '<section id="cal"></section><div id="levels"></div>');
 document.addEventListener('change', e => {
@@ -3368,13 +3368,13 @@ function viz(all) {
     const max = Math.max(1, ...rows.map(r => Math.abs(r[1].net)));
     return rows.map(([k, x]) => `<div class="hbar"><span>${key === 'sport' ? sportIc(k) : ''} ${esc(k)}</span><div class="dv"><i class="${x.net < 0 ? 'l' : 'w'}" style="width:${Math.max(1.5, 50 * Math.abs(x.net) / max)}%"></i></div><b class="${cls(x.net)}">${(x.net / unitOf()).toFixed(1)}u</b></div>`).join('') || '<p>Settle a bet to see this.</p>';
   };
-  const days = Array.from({ length: 14 }, (_, i) => { const d = day(13 - i); return [d, stats(all.filter(b => b.placed === d)).net / unitOf()]; }), top = Math.max(.5, ...days.map(d => Math.abs(d[1])));
+  const days = Array.from({ length: 14 }, (_, i) => { const d = day(13 - i); return [d, stats(all.filter(b => b.placed === d), true).net / unitOf()]; }), top = Math.max(.5, ...days.map(d => Math.abs(d[1])));
   // Won, lost and pushed as arcs with small gaps
   let at = 0; const arc = (n, c) => { const f_ = n / total, len = Math.max(0, f_ * 100 - (f_ < 1 && f_ ? 1.4 : 0)), out = n ? `<circle class="${c}" r="15.915" cx="21" cy="21" pathLength="100" stroke-dasharray="${len} ${100 - len}" stroke-dashoffset="${-at}"/>` : ''; at += f_ * 100; return out; };
   // How often each price range won, against what it needed
   const bands = [['−200 or shorter', o => o <= -200], ['−199 to −120', o => o > -200 && o <= -120], ['−119 to +110', o => o > -120 && o <= 110], ['+111 to +250', o => o > 110 && o <= 250], ['Longer than +250', o => o > 250]].map(([n, t]) => { const l_ = list.filter(b => std(b) && (b.status === 'Won' || b.status === 'Lost') && t(+b.odds)); return { n, c: l_.length, hit: pct(l_.filter(b => b.status === 'Won').length, l_.length), need: Math.round(mean(l_.map(b => 100 / dec(+b.odds)))) }; }).filter(x => x.c);
   return `<section class="wincard"><h2>Win rate</h2><div class="winrow"><svg class="wring" viewBox="0 0 42 42" role="img" aria-label="${w} won, ${l} lost, ${p} pushed"><circle class="bg" r="15.915" cx="21" cy="21"/>${arc(w, 'w')}${arc(l, 'l')}${arc(p, 'p')}<text x="21" y="23.6">${w + l ? Math.round(100 * w / (w + l)) : 0}%</text></svg><div><p><i class="k w"></i>Won<b>${w}</b></p><p><i class="k l"></i>Lost<b>${l}</b></p><p><i class="k p"></i>Push<b>${p}</b></p><p class="roi">ROI<b class="${cls(s.net)}">${s.roi}</b></p></div></div></section>
-  <section><h2>Last 14 days</h2>${columns(days.map(([d, v]) => { const l = all.filter(b => b.placed === d && std(b) && b.status !== 'Open'); return { name: String(+d.slice(8)), full: shortDay(d), v, n: l.length, rec: l.length ? stats(l).rec : '' }; }))}<p class="hint">Units won above the line, lost below it.</p></section>${whenCharts(all, list)}
+  <section><h2>Last 14 days</h2>${columns(days.map(([d, v]) => { const l = all.filter(b => b.placed === d && b.status !== 'Open'); return { name: String(+d.slice(8)), full: shortDay(d), v, n: l.length, rec: l.length ? stats(l, true).rec : '' }; }))}<p class="hint">Units won above the line, lost below it. Boosts and promos count.</p></section>${whenCharts(all, list)}
   ${bands.length ? `<section><h2>Win rate by odds</h2>${bands.map(x => `<div class="oband ${x.c < 10 ? 'few' : ''}"><span>${x.n}<small>${x.c} bet${x.c === 1 ? '' : 's'}</small></span><i><u class="${x.hit >= x.need ? 'w' : 'l'}" style="width:${x.hit}%"></u><em style="left:${x.need}%"></em></i><b>${x.hit}%<small>needs ${x.need}%</small></b></div>`).join('')}<p class="hint">The marker is the win rate those odds need to break even.</p></section>` : ''}
   <section><h2>Units by sport</h2>${bars('sport')}</section><section><h2>Units by sportsbook</h2>${bars('book')}</section>`;
 }
@@ -3752,7 +3752,7 @@ let dayPick = null;
 function drawDayBox() {
   $('#daybox')?.remove();
   if (!dayPick) return;
-  const list = bets.filter(b => b.user_id === me.id && b.placed === dayPick), s = stats(list);
+  const list = bets.filter(b => b.user_id === me.id && b.placed === dayPick), s = stats(list, true);
   $('#cal .cal').insertAdjacentHTML('afterend', `<div id="daybox"><h3>${new Date(dayPick + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</h3><p>${list.length} bet${list.length === 1 ? '' : 's'} · ${s.rec} · <span class="${cls(s.net)}">${money(s.net)}</span></p>${list.map(card).join('') || '<p>Nothing placed this day.</p>'}<button data-closeday="1">Close day</button></div>`);
   document.querySelector(`[data-day="${dayPick}"]`)?.classList.add('sel');
 }
@@ -4000,7 +4000,7 @@ async function weather(box) {
 }
 
 /* App shell: tab bar, Home, Group feed, account, loading screen, undo */
-const VERSION = 'v42'; const BUILD5 = 'a17e20271b';
+const VERSION = 'v43'; const BUILD5 = 'c93d5e08f4';
 const NAV = [['Home', '🏠', ['Home']], ['Bets', '🎟️', ['Bets', 'Saved', 'Futures', 'Cal', 'Scores', 'Notepad']], ['Add', '＋', ['Add bet', 'The TD Bar', 'Ladders', 'Write note', 'Add note']], ['Research', '🔬', ['Research', 'Picks', 'Spots', 'Tiers', 'Crowns', 'Heat', 'Parlays', 'Record', 'Compare', 'Lines', 'Matchups', 'News', 'Notes']], ['Group', '👥', ['Whiteboard', 'Pick', 'Coop', ...((d => d > '2026-12-25' && d < '2027-03-01' ? ['Bracket'] : []))(new Date().toLocaleDateString('en-CA')), 'Feed', 'Leaderboard', 'Versus']], ['Me', '👤', ['My stats', 'Edge', 'Books', 'Promos', 'Goals', 'Cards', 'Account']]];
 const LABEL = { Cal: 'Calendar', Coop: 'Group parlay', Heat: 'Hot and cold', 'Add bet': 'Bet', 'Write note': 'Research note', 'Add note': 'Like', 'The TD Bar': 'TD Bar', 'My stats': 'Stats', Bets: 'Placed', Saved: 'Likes', Books: 'Balances', Research: 'Players', Spots: 'Standouts', Crowns: 'Jackpots', Tiers: 'Safe/Risky', Matchups: 'Defense', Record: 'Track record', Edge: 'My edge', Pick: 'Daily pick', Whiteboard: 'Board', Picks: 'Today' }, TITLE = { Home: 'Slip Ledger', Add: 'Add' }, lastSub = {}, openRows = new Set();
 // Research pages sit in four groups: the top row picks a group, the row under it picks the page
@@ -4036,14 +4036,14 @@ addEventListener('error', e => noteError(e.message)); addEventListener('unhandle
 let homeList = 'Open';
 // Nothing settled today? Show the week, then the last 30 days, instead of a big zero
 function heroSpan(mine, today) {
-  if (today.rec !== '0-0-0') return ['Today', today]; const wk = new Set(weekDays(0)), week = stats(mine.filter(b => wk.has(b.placed))); if (week.rec !== '0-0-0') return ['This week', week];
-  const from = day(29), month_ = stats(mine.filter(b => b.placed >= from)); return month_.rec !== '0-0-0' ? ['Last 30 days', month_] : ['Today', today];
+  if (today.rec !== '0-0-0' || today.risk) return ['Today', today]; const wk = new Set(weekDays(0)), week = stats(mine.filter(b => wk.has(b.placed)), true); if (week.rec !== '0-0-0' || week.risk) return ['This week', week];
+  const from = day(29), month_ = stats(mine.filter(b => b.placed >= from), true); return month_.rec !== '0-0-0' ? ['Last 30 days', month_] : ['Today', today];
 }
 const folds = new Set();
 const fold = (key, title, sub_, body) => `<details class="fold" data-fold="${key}" ${folds.has(key) ? 'open' : ''}><summary><b>${title}</b><small>${sub_}</small></summary>${body}</details>`;
 document.addEventListener('toggle', e => { const k = e.target.dataset?.fold; if (!k) return; folds[e.target.open ? 'add' : 'delete'](k); if (k === 'desk' && e.target.open && !$('#desk').innerHTML) paint($('#desk'), deskHtml()); }, true);
 function home() {
-  const mine = bets.filter(b => b.user_id === me.id), open = mine.filter(b => b.status === 'Open'), today = stats(mine.filter((d => b => b.placed === d)(day()))), hero_ = heroSpan(mine, today), s = stats(mine.filter(inPeriod)), unit = unitOf();
+  const mine = bets.filter(b => b.user_id === me.id), open = mine.filter(b => b.status === 'Open'), today = stats(mine.filter((d => b => b.placed === d)(day())), true), hero_ = heroSpan(mine, today), s = stats(mine.filter(inPeriod)), unit = unitOf();
   const hotIds = new Set(open.filter(b => b.picks && picksOf(b).some(p => started(p))).map(b => b.id));
   const sum = fn => open.reduce((a, b) => a + fn(b), 0), list = (homeList === 'Open' ? open : mine.filter(b => b.status !== 'Open')).filter(b => homeList !== 'Open' || !hotIds.has(b.id)).map(b => betRow(b, 'h')).filter(Boolean).slice(0, 5).join('');
   const notes = posts.filter(p => p.board === 'group').slice(0, 4);
@@ -5778,7 +5778,7 @@ function nightHtml() {
   const d = day(1); try { if (localStorage.getItem('slip-night-' + me.id) === d) return ''; } catch { return ''; } if (new Date().getHours() < 5) return '';
   const on = b => { const l = b.picks ? picksOf(b).filter(p => p.start) : []; return l.length ? l.some(p => localDay(p.start) === d) && l.every(p => localDay(p.start) <= d) : b.placed === d; }, all_ = bets.filter(b => b.status !== 'Open' && inCrew(b.user_id) && on(b)), mine = all_.filter(b => b.user_id === me.id); if (!mine.length) return '';
   if (!research && mine.some(b => b.status === 'Lost' && b.picks)) loadResearchData().then(() => { const el = $('.nightbox'); if (!el || !research) return; const h = nightHtml(); if (h) el.outerHTML = h; }).catch(() => {});
-  const s = stats(mine), u = b => profit(b) / unitOf(b.user_id), name = b => b.legs.includes('\n') ? `${b.legs.split('\n').length}-leg parlay` : split(b.legs)[0], best = mine.filter(b => profit(b) > 0).sort((a, b) => u(b) - u(a))[0];
+  const s = stats(mine, true), u = b => profit(b) / unitOf(b.user_id), name = b => b.legs.includes('\n') ? `${b.legs.split('\n').length}-leg parlay` : split(b.legs)[0], best = mine.filter(b => profit(b) > 0).sort((a, b) => u(b) - u(a))[0];
   // How close the closest loss came, from the box score
   const near = mine.filter(b => b.status === 'Lost' && b.picks).flatMap(b => picksOf(b).filter(p => p.isPlayer && Number.isFinite(+p.line) && p.line && (b.legs.includes('\n') ? b.legres?.[p.text] === 'L' : true)).map(p => { const keys = CATS[p.sport]?.find(c => c[0] === p.type)?.[1], l = keys && (research?.[p.sport]?.[p.playerId] || []).find(g => Math.abs(new Date(g[0]) - new Date(p.start)) < 6 * 36e5), v = l && values(l, keys); return v == null ? null : { p, v, off: Math.abs(v - p.line) }; })).filter(Boolean).sort((a, b) => a.off / a.p.line - b.off / b.p.line)[0];
   const pals = people.filter(p => p.id !== me.id && inCrew(p.id)).map(p => ({ p, v: all_.filter(b => b.user_id === p.id).reduce((a, b) => a + u(b), 0), n: all_.filter(b => b.user_id === p.id).length })).filter(x => x.n).sort((a, b) => b.v - a.v).slice(0, 3), net = s.net / unitOf(), wins_ = mine.filter(b => profit(b) > 0);
@@ -6227,7 +6227,7 @@ document.addEventListener('click', async e => { const d = e.target.closest?.('bu
 let tickerAsked = false;
 function drawTicker() {
   if (!$('#ticker')) $('header').insertAdjacentHTML('afterend', '<div id="ticker" aria-label="Today at a glance"></div>');
-  const mine = bets.filter(b => b.user_id === me.id), live = mine.filter(b => b.status === 'Open').length, net = stats(mine.filter(b => b.placed === day())).net / unitOf();
+  const mine = bets.filter(b => b.user_id === me.id), live = mine.filter(b => b.status === 'Open').length, net = stats(mine.filter(b => b.placed === day()), true).net / unitOf();
   const games = ['NFL', 'NBA'].flatMap(sp => (rosterFile?.[sp]?.games || []).filter(g => { const t = new Date(g[1]) - Date.now(); return t > -4 * 36e5 && t < 8 * 864e5; }).map(g => [sp, g])).sort((a, b) => a[1][1].localeCompare(b[1][1])).slice(0, 12);
   $('#ticker').innerHTML = `<button class="me ${cls(net)}" data-tick22="live"><small>Today</small><b>${net >= 0 ? '+' : ''}${net.toFixed(2)}u</b></button><button data-tick22="notes"><small>Likes</small><b>♥ ${getSlip().length}</b></button><button data-nav="Scores"><small>All games</small><b>Scores</b></button>` + games.map(([sp, g]) => `<button data-tgame="${g[0]}" data-tsport="${sp}"><small>${sportIc(sp)} ${new Date(g[1]) < Date.now() ? 'Now' : gameWhen(g[1])}</small><b>${esc(g[4])} @ ${esc(g[5])}</b></button>`).join('');
   if (!rosterFile && !tickerAsked) { tickerAsked = true; Promise.resolve(loadSport('NFL')).then(() => me && drawTicker()).catch(() => {}); }
@@ -8937,7 +8937,7 @@ function deepHtml(p, g, cat, line, all, v, keys, proj) {
 
 /* Calendar: a week on Home, a full month under Bets, yours or the group's */
 const CL = { m: '', d: '', who: 'me' }, calRide = () => { const by = {}; for (const b of bets) { if (b.user_id !== me.id || b.status !== 'Open') continue; const t = b.picks ? picksOf(b).map(p => p.start).filter(Boolean).sort()[0] : ''; const d = t ? localDay(t) : b.placed; if (d >= day()) (by[d] ||= []).push(b); } return by; };
-const calNet = (u, d) => { const l = bets.filter(b => b.user_id === u && b.placed === d && b.status !== 'Open'); return l.length ? { n: l.length, v: stats(l).net / unitOf(u) } : null; }, uShort = v => `${v < 0 ? '−' : '+'}${Math.abs(v) >= 9.95 ? Math.abs(v).toFixed(0) : Math.abs(v).toFixed(1)}`;
+const calNet = (u, d) => { const l = bets.filter(b => b.user_id === u && b.placed === d && b.status !== 'Open'); return l.length ? { n: l.length, v: stats(l, true).net / unitOf(u) } : null; }, uShort = v => Math.abs(v) < .005 ? '0.0' : `${v < 0 ? '−' : '+'}${Math.abs(v) >= 9.95 ? Math.abs(v).toFixed(0) : Math.abs(v).toFixed(1)}`;
 function weekStrip() {
   const r = calRide(), t = day(); return `<div class="cwk"><div class="cwg">${weekDays(0).map(d => { const x = calNet(me.id, d), o = r[d]?.length; return `<button type="button" data-calgo="${d}" class="${x ? x.v > .004 ? 'w' : x.v < -.004 ? 'l' : 'z' : ''} ${d === t ? 'now' : ''}" aria-label="${new Date(d + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}${x ? `, ${uShort(x.v)} units` : ''}${o ? `, ${o} open` : ''}"><small>${new Date(d + 'T12:00').toLocaleDateString('en-US', { weekday: 'narrow' })}</small><b>${+d.slice(8)}</b><i>${x ? uShort(x.v) : o ? `${o} on` : ''}</i></button>`; }).join('')}</div><button type="button" class="cwa" data-calgo="">Calendar ${ic('go')}</button></div>`;
 }
@@ -8948,7 +8948,7 @@ function drawCal5() {
   let below = ''; if (grp) { const wins = {}; for (const d of ds) { const l = ppl.map(p => ({ u: p.id, x: calNet(p.id, d) })).filter(z => z.x).sort((a, b) => b.x.v - a.x.v); if (l.length > 1 && l[0].x.v > .004) wins[l[0].u] = (wins[l[0].u] || 0) + 1; } const l = Object.entries(wins).sort((a, b) => b[1] - a[1]); below = `<section><h2>Best days this month</h2>${l.map(([u, k], i) => `<div class="wkst ${u === me.id ? 'me' : ''}"><i>${i + 1}</i>${ava(u)}<b>${u === me.id ? 'You' : who(u)}</b><strong>${k}</strong><small>${k === 1 ? 'day' : 'days'}</small></div>`).join('') || '<p class="hint">Counts days when at least two of you had a bet settle.</p>'}</section>`; }
   else if (mine.length) below = `<section class="calsum"><div class="rectiles">${tile('Best day', uShort(best.x.v) + 'u', sd(best.d), best.x.v > 0 ? 'w' : 'l')}${tile('Worst day', uShort(worst.x.v) + 'u', sd(worst.d), worst.x.v > 0 ? 'w' : 'l')}${tile('Win streak', top, top === 1 ? 'day in a row' : 'days in a row')}</div>${[day().slice(0, 7)].includes(CL.m) ? `<button type="button" class="wide" data-recap="month">${ic('send')} Share this month</button>` : ''}</section>`;
   let dayb = ''; if (CL.d && CL.d.startsWith(CL.m)) { const l = bets.filter(b => (grp ? inCrew(b.user_id) : b.user_id === me.id) && b.placed === CL.d), up = grp ? [] : (ride[CL.d] || []).filter(b => b.placed !== CL.d), all = [...up, ...l], x = calNet(me.id, CL.d), risk = up.concat(l.filter(b => b.status === 'Open' && b.user_id === me.id)).reduce((a, b) => a + (b.bonus ? 0 : +b.stake), 0) / unitOf(); dayb = `<section id="calday"><h2>${new Date(CL.d + 'T12:00').toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</h2><p class="hint">${all.length ? [x && !grp ? `${uShort(x.v)}u settled` : '', risk && !grp ? `${risk.toFixed(2)}u riding` : '', `${all.length} bet${all.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ') : 'Nothing on this day.'}</p><div class="rows">${all.slice(0, 40).map(b => betRow(b, 'c')).join('')}</div></section>`; }
-  paint(box, `${palsOf().length ? `<div class="seg5 calwho" role="group" aria-label="Whose calendar"><button type="button" data-calwho="me" class="${grp ? '' : 'on'}" aria-pressed="${!grp}">Mine</button><button type="button" data-calwho="grp" class="${grp ? 'on' : ''}" aria-pressed="${!!grp}">Group</button></div>` : ''}<section class="cal5"><header><button type="button" class="icb" data-calm="-1" aria-label="Previous month">${ic('go')}</button><span><b>${new Date(y, m - 1).toLocaleString([], { month: 'long', year: 'numeric' })}</b>${grp ? '<small>Who won each day</small>' : mine.length ? `<small class="${tot >= 0 ? 'w' : 'l'}">${uShort(tot)}u this month</small>` : '<small>Nothing settled yet</small>'}</span><button type="button" class="icb" data-calm="1" aria-label="Next month">${ic('go')}</button></header><div class="calg">${[...'SMTWTFS'].map(x => `<small>${x}</small>`).join('')}${'<s></s>'.repeat(first)}${cell}</div></section>${dayb}${below}`);
+  paint(box, `${palsOf().length ? `<div class="seg5 calwho" role="group" aria-label="Whose calendar"><button type="button" data-calwho="me" class="${grp ? '' : 'on'}" aria-pressed="${!grp}">Mine</button><button type="button" data-calwho="grp" class="${grp ? 'on' : ''}" aria-pressed="${!!grp}">Group</button></div>` : ''}<section class="cal5"><header><button type="button" class="icb" data-calm="-1" aria-label="Previous month">${ic('go')}</button><span><b>${new Date(y, m - 1).toLocaleString([], { month: 'long', year: 'numeric' })}</b>${grp ? '<small>Who won each day</small>' : mine.length ? `<small class="${tot >= 0 ? 'w' : 'l'}">${uShort(tot)}u this month</small>` : '<small>Nothing settled yet</small>'}</span><button type="button" class="icb" data-calm="1" aria-label="Next month">${ic('go')}</button></header><div class="calg">${[...'SMTWTFS'].map(x => `<small>${x}</small>`).join('')}${'<s></s>'.repeat(first)}${cell}</div><p class="hint">Every settled bet counts here, boosts and promos too.</p></section>${dayb}${below}`);
 }
 document.addEventListener('click', e => {
   const t = e.target.closest?.('[data-calgo],[data-cald],[data-calm],[data-calwho]'); if (!t) return; const d = t.dataset; buzz(5);
@@ -9189,9 +9189,9 @@ function miniBars(vals, line, under) {
   return `<svg viewBox="0 0 60 23" preserveAspectRatio="none" aria-hidden="true"><path class="y" d="${part(true)}"/><path class="n" d="${part(false)}"/><path class="ln" d="M0 ${(22 - 21 * line / top).toFixed(1)}H60"/></svg>`;
 }
 function heroLine(mine) {
-  let t = 0; const days_ = {}; for (const b of mine) if (std(b) && b.status !== 'Open') days_[b.placed] = (days_[b.placed] || 0) + profit(b);
+  let t = 0; const days_ = {}; for (const b of mine) if (b.status !== 'Open') days_[b.placed] = (days_[b.placed] || 0) + profit(b);
   const v = Array.from({ length: 30 }, (_, i) => t += days_[day(29 - i)] || 0), lo = Math.min(0, ...v), hi = Math.max(0, ...v), y = n => (52 - 46 * (n - lo) / (hi - lo || 1)).toFixed(1), pts = v.map((n, i) => `${(i * 300 / 29).toFixed(1)} ${y(n)}`);
-  return hi === lo ? '' : `<div class="herobox"><svg class="heroline" viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="Your last 30 days"><defs><linearGradient id="hgfill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff9a4d" stop-opacity=".5"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></linearGradient></defs><path class="fill" d="M${pts.join('L')}L300 56L0 56Z"/><path class="zero" d="M0 ${y(0)}H300"/><path class="line" pathLength="1" d="M${pts.join('L')}"/></svg><i class="hdot" style="top:${y(v.at(-1)) / 56 * 100}%"></i></div><small class="herocap">Last 30 days <b>${t >= 0 ? '+' : '−'}${Math.abs(t / unitOf()).toFixed(1)}u</b></small>`;
+  return hi === lo ? '' : `<div class="herobox"><svg class="heroline" viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="Your last 30 days"><defs><linearGradient id="hgfill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff9a4d" stop-opacity=".5"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></linearGradient></defs><path class="fill" d="M${pts.join('L')}L300 ${y(0)}L0 ${y(0)}Z"/><path class="zero" d="M0 ${y(0)}H300"/><path class="line" pathLength="1" d="M${pts.join('L')}"/></svg><i class="hdot" style="top:${y(v.at(-1)) / 56 * 100}%"></i></div><small class="herocap">Last 30 days <b>${t >= 0 ? '+' : '−'}${Math.abs(t / unitOf()).toFixed(1)}u</b></small>`;
 }
 const slider = (id, line, vals, attr = 'rline', min = .5) => { const max = Math.ceil(Math.max(...vals, line) * 1.1) + .5; return `<label class="lslide"><span>Drag to try another line</span><input type="range" data-${attr}="${esc(id)}" min="${min}" max="${max}" step="1" value="${line}" style="--f:${100 * (line - min) / (max - min || 1)}%" aria-label="Line"></label>`; };
 // While you drag, only the numbers and bars of that one player change
