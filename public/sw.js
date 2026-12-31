@@ -1,7 +1,7 @@
 // Slip Ledger: keeps a copy of the app on your phone, so it opens with weak or no signal.
 // The newest version always wins when there is a connection.
 const KEEP = 'slip-app-1';
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(KEEP).then(c => c.addAll(['/', '/supabase-2.45.4.js'])).catch(() => {})); });
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(KEEP).then(c => c.addAll(['/', '/supabase-2.45.4.js', '/fonts/archivo.woff2', '/fonts/marker.woff2'])).catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('slip-app-') && k !== KEEP).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 
 // Ask the network, but fall back to the kept copy if it fails or takes too long
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
   if (e.request.mode === 'navigate') { if (u.pathname === '/' || u.pathname === '/index.html') e.respondWith(fresh(e, '/', 1500, r => type(r, 'text/html') && !r.redirected)); return; }
   if (/^\/[a-z]+\.json$/.test(u.pathname)) return e.respondWith(fresh(e, u.pathname, 12000, r => type(r, 'json')));
   if (u.pathname === '/drill3d.js' || u.pathname === '/games.js') return e.respondWith(fresh(e, u.pathname, 12000, r => type(r, 'javascript')));
-  if (u.pathname === '/supabase-2.45.4.js') e.respondWith(caches.match(u.pathname).then(r => r || fetch(e.request)));
+  if (u.pathname === '/supabase-2.45.4.js' || u.pathname.startsWith('/fonts/')) e.respondWith(caches.match(u.pathname).then(r => r || fetch(e.request)));
 });
 
 // Phone alerts
