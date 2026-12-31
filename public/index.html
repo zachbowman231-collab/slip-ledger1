@@ -2207,14 +2207,14 @@ button{border-radius:8px}.stbtn{min-height:46px;padding:8px 12px}.stbtn small{di
 .wkst:has(.pgr)>small{white-space:nowrap;width:auto;min-width:92px;text-align:right}
 /* One set of buttons: main, regular, chip, icon */
 :root{--b-r:8px;--b-line:color-mix(in srgb,var(--ink) 9%,transparent)}
-#app :is(.go,.betit),#sheet :is(.go,.betit),#postb{border-radius:var(--b-r)!important;background:linear-gradient(color-mix(in srgb,var(--go) 84%,#fff),var(--go))!important;color:var(--ongo)!important;border:0!important;box-shadow:inset 0 1px 0 #ffffff70,0 1px 0 #0003,0 8px 18px -12px var(--go)!important;font-weight:700;letter-spacing:.1px}
+#app :is(.go,.betit),#sheet :is(.go,.betit),#postb{border-radius:var(--b-r)!important;background:var(--go)!important;color:var(--ongo)!important;border:0!important;box-shadow:none!important;font-weight:700;letter-spacing:.1px}
 #app .go.wait,#sheet .go.wait{background:var(--soft)!important;color:var(--mute)!important;box-shadow:inset 0 0 0 1px var(--b-line)!important}
 :is(#app,#sheet) button:is(.wide,.gpbtn,.stbtn,.sharetop,.bxbtn,.lvm,.again5,.crlink,.needbtn):not(.go),:is(#app,#sheet) :is(.acts22,.grade,.qmore,.twin,.tkset,.acts)>button:not(.go):not(.danger){border-radius:var(--b-r)!important;border:0;box-shadow:inset 0 0 0 1px var(--b-line);font-weight:600}
 :is(#app,#sheet) button:is(.wide,.lvm,.again5,.sharetop):not(.go),:is(#app,#sheet) :is(.acts22,.qmore,.tkset)>button:not(.go):not(.danger){background:var(--soft);color:var(--ink)}
-:is(#app,#sheet) :is(.fchips,.rchips,.chipline,.chips,.gsports,#periods,#periods2,#periods3)>button:not(.go){border-radius:99px!important;border:0;background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--b-line);font-weight:600}
+:is(#app,#sheet) :is(.fchips,.rchips,.chipline,.chips,.gsports,#periods,#periods2,#periods3)>button:not(.go){border-radius:var(--b-r)!important;border:0;background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--b-line);font-weight:600}
 :is(#app,#sheet) :is(.fchips,.rchips,.chipline,.chips,.gsports,#periods,#periods2,#periods3)>button.on:not(.go){background:var(--ink);color:var(--card);box-shadow:none}
 .seg5,.rcs,#subnav{border-radius:var(--b-r)!important}:is(.seg5,.rcs,#subnav)>button{border-radius:8px!important}
-:is(#app,#sheet) :is(.icb,.rnd,.heart,.dots):not(.go){border-radius:50%!important}.icb{box-shadow:inset 0 0 0 1px var(--b-line)}
+:is(#app,#sheet) :is(.icb,.rnd,.heart,.dots):not(.go){border-radius:var(--b-r)!important}.icb{box-shadow:inset 0 0 0 1px var(--b-line)}
 button:active{filter:brightness(.94)}button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}button:disabled{filter:saturate(.5)}
 /* Detail level */
 .lvsw{display:flex;align-items:center;gap:12px;margin:8px 0 8px}.lvsw>span{font-size:14px;font-weight:600;color:var(--mute);padding-left:4px}.lvseg{flex:1;margin:0!important}.lvsw .lvseg>button{min-height:36px;font-size:14px}#lvacct{margin:12px 0 4px}#lvacct h3{margin:0 0 8px;font-size:16px}
@@ -2308,6 +2308,30 @@ body[data-pat=Stripes] :is(#app .summary,.crhead,.phead5),body[data-pat=Stripes]
 @media(max-width:350px){.summary .hero5{font-size:56px}header h1{font-size:20px}.cpn b{min-width:0}.cpn span{min-width:0;flex-wrap:wrap}}
 .htl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}#app .htl button{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;min-height:104px;margin:0;padding:12px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);box-shadow:none;text-align:left;white-space:normal;overflow:hidden}.htl .hd{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--mute)}.htl .hd .ic{width:17px;height:17px}.htl b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;line-height:1.22;overflow-wrap:anywhere}.htl b.big_{font:700 28px/1 var(--num)}.htl small{font-size:12px;font-weight:400;color:var(--mute);line-height:1.25}
 #app .htl .tp{background:linear-gradient(120deg,#ffc24a,#ffa91f);border:0;color:#1a1405}.htl .tp :is(.hd,small){color:#3a2a06}#app .htl .tw{background:linear-gradient(180deg,#ffffff80,transparent 40px),var(--paper);color:var(--in);border:0;border-radius:4px 4px 8px 4px}.htl .tw b{font:400 16px/1.3 'Permanent Marker',cursive}.htl .tw :is(.hd,small){color:#33404d}#app .htl .tr{background:repeating-linear-gradient(transparent 0 21px,#7fa8d62e 21px 22px),#fffdf3;color:#1d2a4a;border-color:#eadfb8;border-radius:4px 4px 4px 8px}.htl .tr b{font:400 16px/1.3 'Permanent Marker',cursive}.htl .tr :is(.hd,small){color:#525c6b}
+
+/* ===== The slip and the ledger. Paper is flat, totals are ruled, and the theme's accent means "tap this" ===== */
+header h1{word-spacing:.12em}
+#app h2{font:700 20px/24px "Slip Text",system-ui,sans-serif;text-transform:none;letter-spacing:0}
+#app h3,#sheet h3{font-family:"Slip Text",system-ui,sans-serif;letter-spacing:0}
+.dayhd{font:600 16px/1.25 "Slip Text",system-ui,sans-serif;text-transform:none;letter-spacing:0}.dayhd b{font:700 20px/1.2 var(--num)}
+#app section,.crow,.gcard,.prow,.scard,.rnote,.cbest,.brow,#subnav{box-shadow:none}
+/* The signature: accountants draw a double line under a figure that is final. Settled results get it, open bets never do */
+.summary .hero5,.cwg button:is(.w,.l) i,.cal5 :is(.w,.l) i,.brow:is(.Won,.Lost)>summary em,.dayhd b:is(.win,.loss){text-decoration:underline double 1px;text-underline-offset:.22em}
+/* Three levels, three looks: a filled bar for pages, an underline for parts, chips for filters */
+#subnav button{min-height:44px}
+#subnav2{gap:4px;border-bottom:1px solid var(--line);margin:0 0 12px}#subnav2 button{min-height:44px;border-radius:0;padding:8px 12px}#subnav2:before{top:auto;bottom:0;height:3px;border-radius:0;background:var(--ink)}
+#statparts.seg5{margin-bottom:12px}#statparts.seg5 button{min-height:44px;opacity:1;color:var(--mute);font-weight:600}#statparts.seg5 button.on{color:var(--ink);border-bottom-color:var(--ink)}
+/* Every tap target is at least 44px */
+#mebtn{width:44px;height:44px;min-height:44px;right:8px;top:calc(2px + env(safe-area-inset-top));border-color:transparent}#mebtn .ava{width:32px;height:32px}
+#ticker button,.dots{min-height:44px}.dots{width:44px}
+#tabbar button{color:var(--mute)}
+#tabbar .plus b{box-shadow:none}
+.brow>summary em small{opacity:1;color:var(--mute)}
+/* The sportsbook is a small colored mark, so the pick and the result lead */
+.brow{border-left:1px solid var(--line)}.brow.Won,.brow.Lost{border-left-color:var(--line)}
+.bkpill{background:none;color:inherit;padding:0;font-weight:600}.bkpill:before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:2px;background:var(--bk);box-shadow:0 0 0 1px var(--b-line)}
+/* Lit numbers stay flat */
+.summary .hero5,.summary .hero5.neg,#summary .sumtop .big{text-shadow:none}
 </style>
 
 </head><body class="booting">
@@ -4507,7 +4531,7 @@ document.addEventListener('click', async e => {
 const BOOKC = { FanDuel: '#1493ff', DraftKings: '#53d337', BetMGM: '#b8975a', Caesars: '#0f5c4a', 'theScore Bet': '#e8273c', Fanatics: '#22252e', bet365: '#0a8f5b', BetRivers: '#f2b705', 'Bally Bet': '#d6122f', 'Hard Rock Bet': '#7b2ff7', Fliff: '#00b8a9', Underdog: '#ffd100', PrizePicks: '#9b30ff', Novig: '#2d5bff', ProphetX: '#00a8e8', Sleeper: '#18c5d6', Rebet: '#ff6b00', Kalshi: '#00c98a', Polymarket: '#2e5cff' };
 const bk = b => BOOKC[b] || `hsl(${hue(b)} 55% 45%)`;
 const bkInk = b => ['DraftKings', 'BetRivers', 'Underdog', 'BetMGM', 'Sleeper', 'Kalshi', 'FanDuel'].includes(b) ? '#111' : '#fff';
-const bkPill = b => `<span class="bkpill" style="background:${bk(b)};color:${bkInk(b)}">${esc(b)}</span>`;
+const bkPill = b => `<span class="bkpill" style="--bk:${bk(b)}">${esc(b)}</span>`;
 // Bets under the day they were placed, with how that day went
 // Swipe left or right to move between the pages of a section
 {
@@ -4524,7 +4548,7 @@ const bkPill = b => `<span class="bkpill" style="background:${bk(b)};color:${bkI
 function dayRows(list, prefix, all_ = list) {
   let last = ''; const sums = {}; for (const b of all_) { const t = sums[b.placed] ||= { n: 0, u: 0 }; if (b.status !== 'Open') { t.n++; t.u += (b.status === 'Lost' ? (b.bonus ? 0 : -b.stake) : b.status === 'Push' ? 0 : b.payout - (b.bonus ? 0 : b.stake)) / unitOf(b.user_id); } }
   const name = d => d === day() ? 'Today' : d === day(1) ? 'Yesterday' : new Date(d + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-  return list.map(b => { let h = ''; if (b.placed !== last) { last = b.placed; const t = sums[last], v = Math.abs(t.u) < .005 ? 0 : t.u; h = `<h4 class="dayhd">${name(last)}${t.n ? `<b class="${v > 0 ? 'win' : v < 0 ? 'loss' : ''}">${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(2)}u</b>` : ''}</h4>`; } return h + betRow(b, prefix); }).join('');
+  return list.map(b => { let h = ''; if (b.placed !== last) { last = b.placed; const t = sums[last], v = Math.abs(t.u) < .005 ? 0 : t.u; h = `<h4 class="dayhd">${name(last)}${t.n ? `<b class="${v > 0 ? 'win' : v < 0 ? 'loss' : ''}">${v < 0 ? '−' : v ? '+' : ''}${Math.abs(v).toFixed(2)}u</b>` : ''}</h4>`; } return h + betRow(b, prefix); }).join('');
 }
 function betRow(b, prefix) { try { return betRow_(b, prefix); } catch (err) { console.error(err); noteError(err.message); return `<div class="cpl"><span><b>${esc(String(b?.legs || 'Bet').split('\n')[0])}</b><small>${esc(b?.book || '')} ${esc(String(b?.odds ?? ''))}, ${esc(b?.status || '')}</small></span>${b?.user_id === me.id ? `<button data-sheet="${esc(b.id)}">Edit</button>` : ''}</div>`; } }
 function betRow_(b, prefix) {
