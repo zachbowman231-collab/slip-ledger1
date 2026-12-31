@@ -4008,7 +4008,7 @@ async function weather(box) {
 }
 
 /* App shell: tab bar, Home, Group feed, account, loading screen, undo */
-const VERSION = 'v44'; const BUILD5 = 'c15fa6c28d';
+const VERSION = 'v45'; const BUILD5 = 'fd29aa674b';
 const NAV = [['Home', '🏠', ['Home']], ['Bets', '🎟️', ['Bets', 'Saved', 'Futures', 'Cal', 'Scores', 'Notepad']], ['Add', '＋', ['Add bet', 'The TD Bar', 'Ladders', 'Write note', 'Add note']], ['Research', '🔬', ['Research', 'Picks', 'Spots', 'Tiers', 'Crowns', 'Heat', 'Parlays', 'Record', 'Compare', 'Lines', 'Matchups', 'News', 'Notes']], ['Group', '👥', ['Whiteboard', 'Pick', 'Coop', ...((d => d > '2026-12-25' && d < '2027-03-01' ? ['Bracket'] : []))(new Date().toLocaleDateString('en-CA')), 'Feed', 'Leaderboard', 'Versus']], ['Me', '👤', ['My stats', 'Edge', 'Books', 'Promos', 'Goals', 'Cards', 'Account']]];
 const LABEL = { Cal: 'Calendar', Coop: 'Group parlay', Heat: 'Hot and cold', 'Add bet': 'Bet', 'Write note': 'Research note', 'Add note': 'Like', 'The TD Bar': 'TD Bar', 'My stats': 'Stats', Bets: 'Placed', Saved: 'Likes', Books: 'Balances', Research: 'Players', Spots: 'Standouts', Crowns: 'Jackpots', Tiers: 'Safe/Risky', Matchups: 'Defense', Record: 'Track record', Edge: 'My edge', Pick: 'Daily pick', Whiteboard: 'Board', Picks: 'Today' }, TITLE = { Home: 'Slip Ledger', Add: 'Add' }, lastSub = {}, openRows = new Set();
 // Research pages sit in four groups: the top row picks a group, the row under it picks the page
@@ -4710,7 +4710,7 @@ async function autoGrade() {
   if (!open.length) return;
   grading = true;
   try {
-    if (!results || Date.now() - resultsAt > 3e5) try { results = await getJson('/results.json?t=' + Date.now()); resultsAt = Date.now(); } catch {}
+    if (!results || Date.now() - resultsAt > 3e5) try { results = await getJson('/results.json'); resultsAt = Date.now(); } catch {}
     const games = { ...results, ...settledLive(), ...mbFinals() };
     const list = [];
     for (const b of open) {
@@ -5067,7 +5067,7 @@ const editNotes = fn => { const s = getSlip(); const out = fn(s) || s; putSlip(o
 // Mark notes whose games have finished
 async function gradeNotes() {
   const waiting = getSlip().filter(x => !x.result && isPast(x) && canGrade(x.pick)); if (!waiting.length) return false;
-  if (!results) try { results = await getJson('/results.json?t=' + Date.now()); resultsAt = Date.now(); } catch { return false; }
+  if (!results) try { results = await getJson('/results.json'); resultsAt = Date.now(); } catch { return false; }
   const games = { ...results, ...settledLive() }, marks = new Map(waiting.map(x => [x.id, gradePick(x.pick, games, false)]).filter(x => x[1]));
   if (!marks.size) return false;
   editNotes(s => { s.forEach(x => { if (marks.has(x.id)) x.result = marks.get(x.id); }); });

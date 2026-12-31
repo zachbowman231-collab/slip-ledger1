@@ -1,8 +1,10 @@
 name: Check the app
 on:
   workflow_dispatch:
+  workflow_call: # publish.yml runs this first
   push:
-    paths: ['public/index.html', 'public/sw.js', 'src/**', '.github/workflows/check.yml']
+    branches-ignore: [release]
+    paths: ['public/index.html', 'public/sw.js', 'public/games.js', 'public/drill3d.js', 'src/**', '.github/workflows/check.yml']
 permissions:
   contents: read
 jobs:
@@ -48,12 +50,13 @@ jobs:
           SLIP_END
           cat > check.mjs <<'SLIP_END'
           // Opens the app the way a phone would, with made-up accounts and bets, and fails if anything breaks. It never touches the real site or database.
-          import { chromium, webkit } from 'playwright'; import { createServer } from 'node:http'; import { readFileSync, existsSync } from 'node:fs'; import { join, normalize } from 'node:path';
+          import { chromium, webkit } from 'playwright'; import { createServer } from 'node:http'; import { readFileSync, existsSync, copyFileSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { join, normalize } from 'node:path';
           const root = process.env.SITE || 'public', bad = [], fake = readFileSync('fake.js', 'utf8'), page_ = readFileSync(join(root, 'index.html'), 'utf8');
           const check = (name, ok, more = '') => { console.log((ok ? 'ok    ' : 'BROKEN') + ' ' + name + (more ? ' ' + more : '')); if (!ok) bad.push(name); };
           check('the page is complete', page_.trimEnd().endsWith('</html>') && page_.length > 3e5, page_.length + ' characters');
           for (const f of ['rosters.json', 'research.json', 'matchups.json', 'results.json', 'props.json']) { let ok = true; if (existsSync(join(root, f))) try { JSON.parse(readFileSync(join(root, f), 'utf8')); } catch { ok = false; } check(f + ' can be read', ok); }
           let n = 0; for (const m of page_.matchAll(/<script>([\s\S]*?)<\/script>/g)) { let why = ''; try { new Function('return async()=>{' + m[1] + '\n}'); } catch (e) { why = e.message; } check('script ' + ++n + ' has no typing mistakes', !why, why); }
+          for (const [f, kind] of [['games.js', 'cjs'], ['drill3d.js', 'mjs']]) { let why = ''; try { copyFileSync(join(root, f), 'typing.' + kind); execFileSync(process.execPath, ['--check', 'typing.' + kind], { stdio: 'pipe' }); } catch (e) { why = String(e.stderr || e.message).match(/\w*Error: .*/)?.[0] || 'could not be read'; } check(f + ' has no typing mistakes', !why, why); }
           const site = createServer((q, a) => { const p = join(root, normalize(decodeURIComponent(q.url.split('?')[0])).replace(/^(\.\.[/\\])+/, '')), f = existsSync(p) && !p.endsWith('/') ? p : join(root, 'index.html'); if (q.url.startsWith('/api/')) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'content-type': f.endsWith('.json') ? 'application/json' : f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); a.end(readFileSync(f)); }).listen(8199);
           // Chrome decides pass or fail. Safari's engine, the one iPhones use, only warns until it has proven itself here
           for (const [engine, name_, strict] of [[chromium, 'Chrome', true], [webkit, 'iPhone Safari', false]]) {

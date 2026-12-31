@@ -1,0 +1,27 @@
+name: Check, then publish
+# Put a new version on the "release" branch. It only reaches main, and so the live app, if the check passes
+on:
+  push:
+    branches: [release]
+concurrency:
+  group: publish
+permissions:
+  contents: read
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: |
+          git config user.name release-bot
+          git config user.email release-bot@users.noreply.github.com
+          # The data jobs may have saved to main meanwhile, so bring those in, and try again if one saves at the same moment
+          for i in 1 2 3 4 5; do git fetch origin main && git merge --no-edit origin/main && git push origin HEAD:main && exit 0; sleep $((i * 4)); done; exit 1
