@@ -2377,7 +2377,13 @@ header h1{word-spacing:.12em}
 #app .rvbar button{color:var(--mute)}#app .rvbar button.on{color:var(--ink);border-color:var(--ink)}
 #app .g4b .heart{min-height:44px;height:44px}#app .g4b .betit{min-height:44px}.g4d i.on{background:var(--ink)}
 .mwho small{opacity:1;color:var(--mute)}.mwho button{min-height:44px}#app details:not(.brow)>summary{min-height:44px}
-#app details>button{min-height:44px}.cal5 header small{color:var(--mute)}
+#app details>button{min-height:44px}
+/* Group. The whiteboard keeps its paper, tape and handwriting */
+#app .podium i:not(.ava){background:var(--soft);color:var(--ink);font:700 28px/1.2 var(--num);border-radius:8px 8px 0 0;border-top:3px solid var(--line)}#app .podium .p1 i:not(.ava){border-top-color:var(--ink)}.podium i small{font:400 12px/1.4 "Slip Text",system-ui,sans-serif;color:var(--mute)}.podium-card{border-top:1px solid var(--line)}
+.lrow em,.lrow:is(.n1,.n2,.n3) em{color:var(--ink);opacity:1}.lrow small{opacity:1;color:var(--mute)}.lrow i u,.lrow .lbar u,.lrow u{background:var(--ink)}
+.crhead h2{color:#fff;text-transform:none;font-family:"Slip Text",system-ui,sans-serif;font-size:20px}
+.wreacts button,.note .more{min-height:44px}.note .more{min-width:44px}.wb>button{min-height:44px;border-radius:8px}
+.cups em .ic{width:16px;height:16px;vertical-align:-3px}.alset summary{min-height:44px;padding:12px 0;box-sizing:border-box}.ver{opacity:1!important;color:var(--mute)!important}.cal5 header small{color:var(--mute)}
 </style>
 
 </head><body class="booting">
@@ -3623,7 +3629,7 @@ function paintSketch() { $('#wsvg').innerHTML = (B.strokes.length ? sketchSvg(sk
 const standings = () => people.filter(p => inCrew(p.id)).map(p => ({ p, s: stats(bets.filter(b => b.user_id === p.id && inPeriod(b))) })).map(r => ({ ...r, u: r.s.net / (+r.p.unit || 10) })).sort((a, b) => b.u - a.u);
 function podium() {
   const rows = standings();
-  return `<div class="podium-card"><h2>Leaderboard <small>${period}</small></h2><div class="podium">${[1, 0, 2].map(i => rows[i] ? `<div class="p${i + 1}">${ava(rows[i].p.id)}<b>${esc(rows[i].p.name)}</b><span>${rows[i].u > 0 ? '+' : ''}${rows[i].u.toFixed(2)}u</span><i>${['🥇', '🥈', '🥉'][i]}<small>${rows[i].s.rec}</small></i></div>` : '<div></div>').join('')}</div>${rows.slice(3, 8).map((r, i) => `<p>${i + 4}. ${esc(r.p.name)} <b>${r.u.toFixed(2)}u</b></p>`).join('')}<button data-go="Leaderboard">Full rankings →</button></div>`;
+  return `<div class="podium-card"><h2>Leaderboard <small>${period}</small></h2><div class="podium">${[1, 0, 2].map(i => rows[i] ? `<div class="p${i + 1}">${ava(rows[i].p.id)}<b>${esc(rows[i].p.name)}</b><span>${rows[i].u > 0 ? '+' : ''}${rows[i].u.toFixed(2)}u</span><i>${i + 1}<small>${rows[i].s.rec}</small></i></div>` : '<div></div>').join('')}</div>${rows.slice(3, 8).map((r, i) => `<p>${i + 4}. ${esc(r.p.name)} <b>${r.u.toFixed(2)}u</b></p>`).join('')}<button data-go="Leaderboard">Full rankings →</button></div>`;
 }
 $('#app').insertAdjacentHTML('beforeend', '<aside id="side" aria-label="Group leaderboard and feed"></aside>');
 function side() {
@@ -10000,7 +10006,7 @@ function awards(back) {
 }
 function awardsHtml(short) {
   const l = awards(1), d = weekDays(1); if (!l.length || people.filter(p => inCrew(p.id)).length < 2) return ''; const cups = {}; for (let i = 1; i <= 8; i++) for (const a of awards(i)) if (a[0] !== '💔') cups[a[2]] = (cups[a[2]] || 0) + 1; const case_ = Object.entries(cups).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  return `<section class="awards"><h2>Last week’s awards</h2><p class="hint">${shortDay(d[0])} to ${shortDay(d[6])}</p><div class="aws">${l.map(([i, t, id, big, sub]) => `<div><i>${i}</i><small>${t}</small><b>${id === me.id ? 'You' : who(id)}</b><strong>${esc(big)}</strong><small class="s">${esc(sub)}</small></div>`).join('')}</div>${short || !case_.length ? '' : `<h3>Trophy case <small>last 8 weeks</small></h3><div class="cups">${case_.map(([id, n]) => `<span>${ava(id)}<b>${id === me.id ? 'You' : who(id)}</b><em>🏆 ${n}</em></span>`).join('')}</div>`}</section>`;
+  return `<section class="awards"><h2>Last week’s awards</h2><p class="hint">${shortDay(d[0])} to ${shortDay(d[6])}</p><div class="aws">${l.map(([i, t, id, big, sub]) => `<div><i>${ic({ '🎯': 'target', '💔': 'down', '🔥': 'flame', '🧠': 'research', '🐶': 'star' }[i])}</i><small>${t}</small><b>${id === me.id ? 'You' : who(id)}</b><strong>${esc(big)}</strong><small class="s">${esc(sub)}</small></div>`).join('')}</div>${short || !case_.length ? '' : `<h3>Trophy case <small>last 8 weeks</small></h3><div class="cups">${case_.map(([id, n]) => `<span>${ava(id)}<b>${id === me.id ? 'You' : who(id)}</b><em>${ic('trophy')} ${n}</em></span>`).join('')}</div>`}</section>`;
 }
 // Everything a game needs: the overlay, four readouts, a canvas, a message line and buttons
 // Sounds are made on the spot, so there's nothing to download. Off until you turn them on
