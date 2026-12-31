@@ -2387,6 +2387,8 @@ function fill(data) {
     else el.value = v;
   }
   setLegs(legs);
+  // Editing a saved bet starts from what it really paid. Cash-outs, boosts and voided legs don't follow the odds
+  if (editing && data.payout != null && data.payout !== '') { f.payout.value = data.payout; payoutManuallyEdited = true; calc(); }
   sync();
   if (data.status && data.status !== 'Open' || data.notes || data.promo) f.querySelector('details.card13').open = true;
 }
@@ -2416,7 +2418,7 @@ const row = (label, s, u = unitOf()) => `<tr><td>${esc(label)}<td class="rc">${s
 const HEAD = ['', 'W-L-P', 'Staked', 'Profit', 'ROI'];
 // Profit by group as bars around a zero line, best to worst
 function barList(groups, u = unitOf()) {
-  const l = groups.map(([k, s]) => ({ k, s, v: s.net / u })).filter(x => x.s.rec !== '0-0-0').sort((a, b) => b.v - a.v); if (!l.length) return '<p class="hint">No settled bets in this period yet.</p>';
+  const l = groups.map(([k, s]) => ({ k, s, v: s.net / u })).filter(x => x.s.rec !== '0-0-0' || x.s.risk).sort((a, b) => b.v - a.v); if (!l.length) return '<p class="hint">No settled bets in this period yet.</p>';
   const lo = Math.min(0, ...l.map(x => x.v)), hi = Math.max(0, ...l.map(x => x.v)), W = hi - lo || 1, zero = -lo / W * 100, line = x => { const w = Math.max(1, Math.abs(x.v) / W * 100), few = x.s.rec.split('-').slice(0, 2).reduce((a, n) => a + +n, 0) < 10; return `<div class="blr ${few ? 'thin' : ''}"><span><b>${esc(x.k)}</b><small>${x.s.rec} · ROI ${x.s.roi}</small></span><strong class="${cls(x.v)}">${signedUnits(x.v, 1)}</strong><i><u class="${x.v < 0 ? 'dn' : 'up'}" style="left:${x.v < 0 ? zero - w : zero}%;width:${w}%"></u><em style="left:${zero}%"></em></i></div>`; };
   const n = l.length > 9 ? 4 : 99, top = l.slice(0, n), rest = l.length > 9 ? l.slice(n, -4) : [], low = l.length > 9 ? l.slice(-4) : [];
   return `<div class="barl">${top.map(line).join('')}${rest.length ? `<details><summary>${rest.length} more in between</summary>${rest.map(line).join('')}</details>` : ''}${low.map(line).join('')}</div>${l.some(x => x.s.rec.split('-').slice(0, 2).reduce((a, n) => a + +n, 0) < 10) ? '<p class="hint">Lighter rows have fewer than 10 settled bets, so they can swing fast.</p>' : ''}`;
@@ -2604,7 +2606,7 @@ async function load() {
   if (trash) { bets = bets.filter(b => !trash.ids.includes(b.id)); render(); }
   if (research) settleTrades(); try { awayNote(); } catch {} syncNotes(); autoGrade(); pollLive(); setTimeout(() => checkChanges(true), 2500);
 }
-function reset() { editing = null; f.reset(); f.placed.value = day(); setLegs(['']); f.classList.remove('allbooks'); f.querySelectorAll('.verify').forEach(el => el.classList.remove('verify')); }
+function reset() { editing = null; payoutManuallyEdited = false; f.reset(); f.placed.value = day(); setLegs(['']); f.classList.remove('allbooks'); f.querySelectorAll('.verify').forEach(el => el.classList.remove('verify')); }
 $('#addleg').onclick = () => addLeg();
 f.addEventListener('change', e => { if (e.target.name === 'type') { while (parlay() && $('#legs').children.length < 2) addLeg(); showLegs(); } });
 $('#clear').onclick = reset;
@@ -2755,13 +2757,16 @@ function addBook(n) {
 function calc() {
   const o=Number(f.odds.value), stake=Number(f.stake.value);
   if(!payoutManuallyEdited && Number.isFinite(o) && o!==0 && stake>0){
-    const profit=Math.abs(o)>=100?stake*(o>0?o/100:100/Math.abs(o)):0;
-    f.payout.value=(stake+profit).toFixed(2); // total payout = stake + winnings
+    const free=f.bonus.checked||f.promo.value==='Bonus bet', up=/^(Profit|Percentage)/.test(f.promo.value)?Math.max(0,+f.boost.value||0):0;
+    const profit=Math.abs(o)>=100?stake*(o>0?o/100:100/Math.abs(o))*(1+up/100):0;
+    f.payout.value=((free?0:stake)+profit).toFixed(2); // stake + winnings. A bonus bet never returns its stake
   }
   drawQuick();
 }
-f.odds.addEventListener('input',()=>{payoutManuallyEdited=false;calc()});
-f.stake.addEventListener('input',()=>{payoutManuallyEdited=false;calc()});
+// What you took on a cash-out is a fact, so new odds or a new stake never change it
+const repay=()=>{ if(!(f.status.value==='Cashed out'&&f.payout.value!=='')) payoutManuallyEdited=false; calc(); };
+for(const el of [f.odds,f.stake]) el.addEventListener('input',repay);
+for(const el of [f.bonus,f.promo,f.boost]) el.addEventListener('change',repay);
 f.payout.addEventListener('input',()=>{payoutManuallyEdited=true});
 // Running profit in units, by day. Drag across it to read any day
 let chartNo = 0;
@@ -3100,8 +3105,10 @@ async function markLeg(id, i, k) {
   else if (all.every(Boolean) && confirm('All legs are graded. Settle the parlay?')) {
     up.status = all.includes('W') ? 'Won' : 'Push';
     if (up.status === 'Won' && all.includes('V')) {
-      const live = legs.filter((l, j) => all[j] === 'W'), auto = b.type === 'Parlay' && live.every(l => split(l)[1]);
-      const pay = auto ? b.stake * live.reduce((a, l) => a * dec(+split(l)[1]), 1) - (b.bonus ? b.stake : 0) : +prompt('A leg was voided. Enter the payout your sportsbook shows:', b.payout);
+      const live = legs.filter((l, j) => all[j] === 'W'), priced = b.type === 'Parlay' && live.every(l => split(l)[1]), up_ = /^(Profit|Percentage)/.test(b.promo) ? +b.boost || 0 : 0;
+      // Some books drop a boost when a leg is voided, so a promo bet asks, with the likely amount filled in
+      const worth = priced ? b.stake * ((live.reduce((a, l) => a * dec(+split(l)[1]), 1) - 1) * (1 + up_ / 100) + (b.bonus ? 0 : 1)) : +b.payout;
+      const pay = priced && !b.promo ? worth : +prompt('A leg was voided. Enter the payout your sportsbook shows:', worth.toFixed(2));
       if (!(pay > 0)) return say('Not settled: enter a valid payout.');
       up.payout = +pay.toFixed(2);
     }
@@ -5237,7 +5244,7 @@ document.addEventListener('click', async e => {
 
 /* Screenshot reader: turns the text on a sportsbook slip into a bet.
    Works from what every slip has in common (names, lines, odds, dollar amounts), not from one book's layout. */
-const SLIP_BOOKS = [['FanDuel', /fan\s?duel|bet id:?\s*O\/\d|\bpts pending|rewards points awarded|my bets\s+racing/i], ['DraftKings', /draft\s?kings|\bDK\d{6,}/i], ['BetMGM', /bet\s?mgm/i], ['Caesars', /caesars/i], ['Fanatics', /fanatics/i], ['BetRivers', /bet\s?rivers/i], ['bet365', /bet\s?365/i], ['theScore Bet', /the\s?score|plainridge/i], ['Hard Rock Bet', /hard\s?rock/i], ['Bally Bet', /bally/i], ['Fliff', /\bfliff/i], ['PrizePicks', /prize\s?picks/i], ['Underdog', /underdog/i], ['Sleeper', /\bsleeper/i], ['Novig', /\bnovig/i], ['ProphetX', /prophet\s?x/i], ['Rebet', /\brebet\b/i], ['Kalshi', /kalshi/i], ['Polymarket', /polymarket/i]];
+const SLIP_BOOKS = [['FanDuel', /fan\s?duel|bet id:?\s*O\/\d|\bpts pending|rewards points awarded|my bets\s+racing/i], ['DraftKings', /draft\s?kings|\bDK\d{6,}/i], ['BetMGM', /bet\s?mgm/i], ['Caesars', /caesars/i], ['Fanatics', /fanatics/i], ['BetRivers', /bet\s?rivers/i], ['bet365', /bet\s?365/i], ['theScore Bet', /the\s?score|plainridge|same game total/i], ['Hard Rock Bet', /hard\s?rock/i], ['Bally Bet', /bally/i], ['Fliff', /\bfliff/i], ['PrizePicks', /prize\s?picks/i], ['Underdog', /underdog/i], ['Sleeper', /\bsleeper/i], ['Novig', /\bnovig/i], ['ProphetX', /prophet\s?x/i], ['Rebet', /\brebet\b/i], ['Kalshi', /kalshi/i], ['Polymarket', /polymarket/i]];
 const letters = v => String(v).normalize('NFD').toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, '').replace(/[^a-z]/g, '');
 let nameIndex = null;
 function slipNames() {
@@ -5283,6 +5290,8 @@ function slipTeams(line) {
   if (!hits.length || / @ | at | vs? /.test(t)) for (const x of slipNames().teams) if (x.abbr.length > 1 && !x.sport.startsWith('NCAA') && !hits.some(h => h.sport === x.sport && h.name === x.name)) { const m = line.match(new RegExp(`(?:^|[\\s(])${x.abbr}(?=\\s*(?:@|vs|at\\s|[+-]\\d|ML|Money|$|\\)))`)) || line.match(new RegExp(`(?:@|vs\\.?|at)\\s*${x.abbr}\\b`)); if (m) hits.push({ ...x, at: m.index }); }
   return hits.sort((a, b) => a.at - b.at);
 }
+// The price often shares its line with a Cash out button, so only the button is skipped there
+const priceRow = r => { const t = r.replace(/cash\s?out(?!ed)/i, ' '); return SKIP_LINE.test(t) || /cash\s?out(?!ed)/i.test(r) && /[$§]/.test(r) ? '' : t; }, GROUP_ROW = /^\W*(?:\S{1,4}\s)?\W*same game (?:total|parlay)\b[^a-z]*$/i;
 const SKIP_LINE = /bet\s?id|ticket|receipt|placed|\bID[:#\s]|reference|responsib|gambl|21\+|\bhelp\b|cash\s?out|share|settled on/i;
 function slipFacts(raw) {
   const line = raw.replace(/([+-])\s+(\d)/g, '$1$2'), low = line.toLowerCase(), x = { raw: raw.trim() };
@@ -5313,6 +5322,7 @@ function slipLegs(rows) {
   const full = c => !!c && (c.players ? !!typeOf(c) && (c.line != null || NO_LINE(typeOf(c))) : c.team ? c.spread != null || c.ml : c.line != null && !!c.total);
   const close = () => { if (cur && (full(cur) || cur.players || cur.line != null || (cur.team && cur.odds))) legs.push(cur); cur = null; };
   for (const x of rows) {
+    if (x.group) { close(); lastGame = null; continue; } // "Same Game Total +130" is the price of a group, never of the pick above it
     if (x.game) {
       // A line naming both teams belongs to the leg above it
       if (cur && !cur.game) cur.game = x.game;
@@ -5383,6 +5393,8 @@ function joinLines(rows) {
 function slipMoney(rows) {
   const amounts = l => [...l.matchAll(/[$§]\s?([\d,]+(?:\.\d{1,2})?)|\bS(\d[\d,]*\.\d{2})\b/g)].map(m => +(m[1] || m[2]).replace(/,/g, '')).filter(Number.isFinite);
   const KINDS = [['stake', /total wager|total stake|total bet|bet amount|wager(?:ed)?|\bstake\b|risk(?:ing)?|entry fee|entry|\bbet:/i], ['payout', /total payout|potential payout|est(?:imated|\.)? payout|payout|to pay|total return|potential returns?|returned|returns|\bpaid\b|won on|collect/i], ['profit', /to win|potential win(?:nings)?|winnings|total profit|\bprofit\b(?! boost)/i]];
+  // A crossed-out price reads as "$13-80"
+  rows = rows.map(r => r.replace(/[$§£]\s?(\d{1,5})-:?(\d{2})\b/g, '$$$1.$2'));
   const out = {};
   rows.forEach((l, i) => {
     const labels = KINDS.map(([k, re]) => [k, l.search(re)]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]); if (!labels.length) return;
@@ -5393,11 +5405,13 @@ function slipMoney(rows) {
     labels.forEach(([k], n) => { if (list[n] != null && out[k] == null) out[k] = list[n]; });
   });
   // "$2.50 $13.66 $16.45" over "BET  POTENTIAL PAYOUT": the bet comes first, the boosted payout last
-  const foot = rows.findIndex(l => /^bet\b.*payout/i.test(l)), sums = foot > 0 ? amounts(rows[foot - 1]) : [];
+  const foot = rows.findIndex(l => /^bet\b.*payout/i.test(l)), near_ = foot < 0 ? [] : [rows[foot - 1], rows[foot + 1]].map(r => amounts(r || '')), sums = near_.find(l => l.length > 1) || [];
   if (sums.length >= 2) { out.stake = sums[0]; out.payout = sums[sums.length - 1]; if (sums.length === 3 && sums[1] > sums[0] && sums[1] < sums[2]) out.before = sums[1]; }
   // Caesars: "Wager $2.50 Pays $12.50 >> $15.00"
   const pays = rows.find(l => /\bwager\b.*\bpays\b/i.test(l)), both = pays ? amounts(pays) : [];
   if (both.length >= 2) { out.stake = both[0]; out.payout = both[both.length - 1]; if (both.length === 3 && both[1] > both[0] && both[1] < both[2]) out.before = both[1]; }
+  // theScore prints only the numbers: "$2.50 $13.80 $17.19" is the bet, the payout before a boost, and the payout
+  if (out.stake == null && out.payout == null && out.profit == null) { const bare = rows.map(amounts).filter(l => l.length > 1 && l.length < 4 && l[0] > 0 && l[l.length - 1] > l[0]); if (bare.length === 1) { const l = bare[0]; out.stake = l[0]; out.payout = l[l.length - 1]; if (l.length === 3) out.before = l[1]; } }
   // "$3.00 $1713": this book prints cents, so the second one lost its dot
   const cents = v => rows.some(r => [...r.matchAll(/[$§]\s?([\d,]+\.\d{2})\b/g)].some(m => +m[1].replace(/,/g, '') === v)), whole = v => v >= 100 && Number.isInteger(v) && !cents(v);
   for (const k of ['payout', 'profit']) if (out.stake > 0 && cents(out.stake) && out[k] != null && whole(out[k]) && (k === 'profit' || out[k] / 100 > out.stake)) out[k] = +(out[k] / 100).toFixed(2);
@@ -5425,13 +5439,13 @@ function slipPromo(rows, m, stake, payout) {
 function parseSlip(text, today, more = '') {
   const rows = text.replace(/[–—−]/g, '-').replace(/[“”]/g, '"').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(l => l.length > 1), all = rows.join('\n'), warn = [];
   const also = more.replace(/[–—−]/g, '-').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(l => l.length > 1);
-  const out = { book: SLIP_BOOKS.find(([, re]) => re.test(all))?.[0] || SLIP_BOOKS.find(([, re]) => re.test(also.join('\n')))?.[0] || (/same game total/i.test(all) && /potential payout/i.test(all) ? 'theScore Bet' : ''), legs: [], warn };
+  const out = { book: SLIP_BOOKS.find(([, re]) => re.test(all))?.[0] || SLIP_BOOKS.find(([, re]) => re.test(also.join('\n')))?.[0] || '', legs: [], warn };
   // Money, then odds that agree with it
   const m = slipMoney(rows.filter(r => !/cash\s?out(?!ed)/i.test(r))); let { stake, payout, profit } = m;
   if (payout == null && profit != null && stake != null) payout = +(stake + profit).toFixed(2);
-  const facts = joinLines(rows).map(r => SKIP_LINE.test(r) ? { raw: r, stats: {}, teams: [] } : slipFacts(r)), found = slipLegs(facts);
-  const seen = [...new Set(rows.flatMap(r => SKIP_LINE.test(r) ? [] : [...r.replace(/([+-])\s+(\d)/g, '$1$2').matchAll(/(?:^|[^\d.])([+-]\d{3,6})(?![\d.%])/g)].map(x => +x[1])))].filter(o => Math.abs(o) >= 100);
-  const oddsIn = l => l.flatMap(r => SKIP_LINE.test(r) ? [] : [...r.matchAll(/(?:^|[^\d.])([+-]\d{3,6})(?![\d.%])/g)].map(x => +x[1])).filter(o => Math.abs(o) >= 100), extra = oddsIn(also);
+  const facts = joinLines(rows).map(r => GROUP_ROW.test(r) ? { raw: r, stats: {}, teams: [], group: true } : SKIP_LINE.test(r) ? { raw: r, stats: {}, teams: [] } : slipFacts(r)), found = slipLegs(facts);
+  const seen = [...new Set(rows.flatMap(r => [...priceRow(r).replace(/([+-])\s+(\d)/g, '$1$2').matchAll(/(?:^|[^\d.])([+-]\d{3,6})(?![\d.%])/g)].map(x => +x[1])))].filter(o => Math.abs(o) >= 100);
+  const oddsIn = l => l.flatMap(r => [...priceRow(r).matchAll(/(?:^|[^\d.])([+-]\d{3,6})(?![\d.%])/g)].map(x => +x[1])).filter(o => Math.abs(o) >= 100), extra = oddsIn(also);
   const pays = o => stake * dec(o), lost = /\blost\b|\bloss\b/i.test(all) && !/\bwon\b/i.test(all), won = /\bwon\b|\bpaid\b|winner/i.test(all) && !/to win|not won/i.test(all.match(/.*\bwon\b.*/i)?.[0] || '');
   const near = stake > 0 && payout > stake ? [...new Set([...seen, ...extra])].map(o => [o, Math.abs(pays(o) / payout - 1)]).sort((a, b) => a[1] - b[1])[0] : null;
   if (near && near[1] < .02) out.odds = near[0];
@@ -5460,7 +5474,7 @@ function parseSlip(text, today, more = '') {
   if (deal) {
     out.promo = deal.promo; if (deal.odds) out.odds = deal.odds;
     // A profit boost keeps the price from before it, so the boost is only counted once
-    if (deal.promo === 'Profit boost') { out.pct = deal.pct; const base = m.before && stake > 0 ? m.before / stake : stake > 0 && payout > stake ? 1 + (payout / stake - 1) / (1 + deal.pct / 100) : 0; out.boosted = stake > 0 && payout > stake ? amer(payout / stake) : null; const match = base > 1 && [...seen, ...extra].find(o => Math.abs(dec(o) / base - 1) < .025); if (match) out.odds = match; else if (base > 1) out.odds = amer(base); }
+    if (deal.promo === 'Profit boost') { out.pct = deal.pct; const base = m.before && stake > 0 ? m.before / stake : stake > 0 && payout > stake ? 1 + (payout / stake - 1) / (1 + deal.pct / 100) : 0; out.boosted = stake > 0 && payout > stake ? amer(payout / stake) : null; const match = base > 1 && [...seen, ...extra].filter(o => Math.abs(dec(o) / base - 1) < .025).sort((a, b) => Math.abs(dec(a) - base) - Math.abs(dec(b) - base))[0]; if (match) out.odds = match; else if (base > 1) out.odds = amer(base); }
   }
   // Dates: 12/27/2026, Dec 27 2026, 2026-12-27
   const placedRow = rows.findIndex(r => /placed|date/i.test(r)), dated = placedRow >= 0 ? rows.slice(placedRow, placedRow + 2).join(' ') : '';
@@ -5498,7 +5512,9 @@ function parseSlip(text, today, more = '') {
   const sports = [...new Set(out.legs.map(l => l.sport).filter(Boolean))]; out.sport = sports.length > 1 ? 'Multiple' : sports[0] || '';
   // Every leg from one matchup can only be a same game parlay
   const sides = [...new Set(out.legs.map(l => l.team))], oneGame = out.legs.length > 1 && sides.every(Boolean) && sports.length === 1 && (rosterFile?.[sports[0]]?.games || []).some(g => sides.every(t => t === g[4] || t === g[5]));
-  out.sgp = oneGame || /same\s?game|\bsgp\b/i.test(all) && !/sgp\s?\+|same game parlay\s?\+/i.test(all);
+  // Two same game groups from different games are one ordinary parlay
+  const spread_ = sides.every(Boolean) && sports.length === 1 && !oneGame && sides.length > 2;
+  out.sgp = oneGame || !spread_ && /same\s?game|\bsgp\b/i.test(all) && !/sgp\s?\+|same game parlay\s?\+/i.test(all);
   out.type = out.legs.length > 1 || said > 1 ? (out.sgp ? 'Same game parlay' : 'Parlay') : 'Straight';
   if (rows.filter(r => /total wager|^wager:|bet amount/i.test(r)).length > 1) warn.push('many');
   out.score = (out.book ? 1 : 0) + (out.stake != null ? 2 : 0) + (out.payout != null ? 1 : 0) + (out.odds ? 1 : 0) + out.legs.filter(l => l.sure).length * 1.5 - out.legs.filter(l => !l.sure).length - (warn.includes('legs') ? 2 : 0) - (warn.includes('odds') ? 1 : 0);
@@ -5584,7 +5600,7 @@ function evenImage(img) {
   x.putImageData(d, 0, 0); return c;
 }
 async function parseShot(file) {
-  const [img] = await Promise.all([createImageBitmap(file), loadSport('NFL')]);
+  const [img] = await Promise.all([createImageBitmap(file), loadSport('NFL')]); await Promise.race([Promise.allSettled([loadHockey(), typeof loadBaseball === 'function' && loadBaseball()]), new Promise(r => setTimeout(r, 6000))]); // hockey and baseball names come from their own files
   // Up to four looks at the picture, each prepared differently. Stop at the first one with nothing missing
   const shaky = b => b.warn.length || !b.book || !b.odds || b.worked && !b.promo || b.legs.some(l => !l.sure), texts = [];
   let best = null;
@@ -5592,7 +5608,9 @@ async function parseShot(file) {
     texts.push(await look());
     // What one look missed (a boost, the price, the sportsbook) can come from another
     for (const t of texts) { const got = parseSlip(t, day(), texts.filter(o => o !== t).join('\n')); if (!best || got.score > best.score || got.score === best.score && got.promo && !best.promo) best = got; }
-    if (!shaky(best)) break;
+    // A boost tag is often white on a colored patch that the first look can't see, so an open parlay gets one more
+    const cut_ = manySlips(texts), tag = texts.length < 2 && !best.promo && !best.bonus && best.status === 'Open' && best.legs.length > 1;
+    if (!tag && !shaky(best) || cut_.length && cut_.every(s => !shaky(s))) break;
   }
   const many = manySlips(texts); if (many.length === 1) best = many[0]; try { giveMarks(many.length ? many : [best], legMarks(img)); } catch {} if (many.length > 1) best.many = many;
   if (!many.length && !best.legs.length && best.stake == null && !best.odds) throw new Error('I couldn’t find a bet in that picture. Try a full, uncropped screenshot of one slip.');
