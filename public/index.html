@@ -2262,10 +2262,10 @@ body[data-pat=Stripes] :is(#app .summary,.crhead,.phead5),body[data-pat=Stripes]
 .wb .rkli{position:relative;display:flex;align-items:center;gap:9px;width:100%;min-height:46px;padding:5px 0;margin:0;border:0;border-radius:0;background:none;box-shadow:none;color:#1d2a4a;text-align:left;white-space:normal}
 .rkli i.n{position:absolute;left:-34px;width:26px;text-align:center;font:400 20px 'Permanent Marker',cursive;color:#c0182b;font-style:normal}.rkli:is(.first) i.n{font-size:25px}
 .rkli span{flex:1;min-width:0}.rkli span b{display:block;font:400 15.5px/1.3 'Permanent Marker',cursive;overflow-wrap:anywhere}.first span b{font-size:18px}.rkli span small{display:block;font:500 12.5px/1.35 Outfit,system-ui,sans-serif;color:#525c6b}
-.rkli.W span b{color:#0a7a3d}.rkli.L span b{color:#7d8592;text-decoration:line-through #c0182b 2px}.rkli.V span b{color:#7d8592}
+.rkli.W span b{color:#0a7a3d}.rkli.L span b{color:#7d8592;text-decoration-line:line-through;text-decoration-color:#c0182b;text-decoration-thickness:2px}.rkli.V span b{color:#7d8592}
 .rkli em{flex:none;font:400 20px 'Permanent Marker',cursive}.rkli.W em{color:#0a7a3d}.rkli.L em{color:#c0182b}
 .rkbars{display:inline-flex;align-items:flex-end;gap:2.5px;height:16px;flex:none}.rkbars u{width:5px;border-radius:2px;background:#1d2a4a26;text-decoration:none}.rkbars u:nth-child(1){height:7px}.rkbars u:nth-child(2){height:11px}.rkbars u:nth-child(3){height:16px}.rkbars.c1 u:nth-child(-n+1),.rkbars.c2 u:nth-child(-n+2),.rkbars.c3 u{background:#e0851a}
-.rkp footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;font:500 12.5px Outfit,system-ui,sans-serif;color:#525c6b}.wb .rkp footer button{min-height:40px;padding:4px 14px;font-size:13.5px;background:#1b2a8a;color:#fff;border:0;border-radius:10px;flex:none}
+.rkp footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;font:500 12.5px Outfit,system-ui,sans-serif;color:#525c6b}.rkfb{display:flex;gap:7px;margin-left:auto}.wb .rkp footer [data-rktext]{background:#1b2a8a14!important;color:#1b2a8a!important}.wb .rkp footer button{min-height:40px;padding:4px 14px;font-size:13.5px;background:#1b2a8a;color:#fff;border:0;border-radius:10px;flex:none}
 .wb .rkp.blank0{padding-bottom:16px}.rkp.blank0 p{margin:2px 0 10px;font:400 17px/1.35 'Permanent Marker',cursive}.wb .rkp .rkgo{width:100%;min-height:46px;background:#1b2a8a;color:#fff;font-size:15px;border:0;border-radius:12px}
 /* Ranking them */
 #rk h4{margin:18px 0 6px;font-size:14px}.rkr{display:flex;align-items:center;gap:7px;min-height:58px;padding:5px 0;border-bottom:1px solid var(--line);background:var(--card)}.rkr.drag{position:relative;z-index:2;box-shadow:0 10px 24px #0004;border-radius:12px;border-color:transparent}
@@ -5273,7 +5273,7 @@ $('#app').insertAdjacentHTML('beforeend', '<div data-tab="Notepad" hidden><div i
 document.addEventListener('input', e => {
   if (e.target.id === 'padtext') { const l = getPads(), p = l.find(x => x.id === openPad); if (p) { p.text = e.target.value; p.t = Date.now(); } else if (e.target.value.trim()) l.push({ id: openPad, text: e.target.value, t: Date.now() }); putPads(l); }
   if (e.target.id === 'padfind') { padFind = e.target.value; listPads(); }
-  if (e.target.id === 'qnote') { jotDraft = e.target.value; }
+  if (e.target.id === 'qnote') { jotDraft = e.target.value; e.target.style.height = 'auto'; e.target.style.height = Math.min(180, e.target.scrollHeight + 2) + 'px'; }
 });
 document.addEventListener('click', async e => {
   const d = e.target.closest('button')?.dataset; if (!d) return;
@@ -5663,24 +5663,24 @@ async function parseShot(file) {
     const cut_ = manySlips(texts), tag = texts.length < 2 && !best.promo && !best.bonus && best.status === 'Open' && best.legs.length > 1;
     if (!tag && !shaky(best) || cut_.length && cut_.every(s => !shaky(s))) break;
   }
-  const many = manySlips(texts); if (many.length === 1) best = many[0]; try { giveMarks(many.length ? many : [best], legMarks(img)); } catch {} if (many.length > 1) best.many = many;
+  const many = manySlips(texts); if (many.length === 1) best = many[0]; try { giveMarks(many.length ? many : [best], legMarks(img)); } catch {} if (many.length > 1) best.many = many; best.cut = !!many.partial;
   if (!many.length && !best.legs.length && best.stake == null && !best.odds) throw new Error('I couldn’t find a bet in that picture. Try a full, uncropped screenshot of one slip.');
   return best;
 }
 async function scanSlips(files) {
   if (scanning || !files.length) return; scanning = true; slipQueue = []; slipCount = 0; drawFast();
-  let quick = false, failed = 0, why = ''; const box = $('#reader-status'), found = [];
+  let quick = false, failed = 0, why = '', cut = false; const box = $('#reader-status'), found = [];
   if (!editing) { FB.form = true; drawFast(); }
   try {
     for (const [i, file] of files.entries()) {
       box.innerHTML = `<p>Reading ${files.length > 1 ? `slip ${i + 1} of ${files.length}` : 'your slip'}…</p><div class="scantrack"><i id="scanbar"></i></div>`;
-      try { const got = await parseShot(file); found.push(...(got.many || [got])); } catch (err) { failed++; why = friendly(err.message || String(err)); }
+      try { const got = await parseShot(file); cut ||= got.cut; found.push(...(got.many || [got])); } catch (err) { failed++; why = friendly(err.message || String(err)); }
     }
     const only = ST.only, did = settleFrom(found); ST.only = false; if (did && !found.length) { box.innerHTML = ''; quick = null; return; } if (only && !did) say('I didn’t find an open bet that matches. Check it below to add it as a new one.');
     // A picture with no picks in it can only go to the full form, so it can't wait in the queue
     const usable = files.length > 1 || found.length > 1 ? found.filter(b => b.legs.length) : found; failed += found.length - usable.length;
     if (!usable.length) box.innerHTML = `<p class="l">${esc(why || 'I couldn’t find a pick in those pictures.')}</p>`;
-    else { slipCount = usable.length; slipQueue = usable.slice(1); quick = useSlip(usable[0]); if (failed) say(`${failed} picture${failed > 1 ? 's' : ''} didn’t read.`); }
+    else { slipCount = usable.length; slipQueue = usable.slice(1); quick = useSlip(usable[0]); if (failed) say(`${failed} picture${failed > 1 ? 's' : ''} didn’t read.`); else if (cut && quick) say('The next bet was cut off at the bottom, so I left it out. Scan another picture for that one.'); }
   } finally {
     scanning = false; shotInput.value = '';
     if (quick === null) { FB.form = false; if (tab === 'Add bet') drawFast(); } else if (quick) showScan(); else if (tab === 'Add bet' && !legEls().some(el => el.value.trim())) { FB.form = true; drawFast(); }
@@ -9151,7 +9151,7 @@ function addSheet() {
 /* Pull a sheet down to close it */
 (() => {
   const sh = $('#sheet'); let y0 = null, dy = 0;
-  sh.addEventListener('touchstart', e => { y0 = sh.scrollTop <= 0 && !e.target.closest('input,textarea,select,.sharepick,.scroll') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  sh.addEventListener('touchstart', e => { y0 = sh.scrollTop <= 0 && !e.target.closest('input,textarea,select,.sharepick,.scroll,[data-rkg]') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
   sh.addEventListener('touchmove', e => { if (y0 === null) return; dy = e.touches[0].clientY - y0; if (dy > 0 && sh.scrollTop <= 0) { sh.style.transition = 'none'; sh.style.transform = `translateY(${dy}px)`; } }, { passive: true });
   const end = () => { if (y0 === null) return; y0 = null; sh.style.transition = ''; if (dy > 90) closeSheet(); else sh.style.transform = ''; };
   sh.addEventListener('touchend', end); sh.addEventListener('touchcancel', end);
@@ -11098,7 +11098,7 @@ function rkAlso(r, uid, ids) { const out = []; if (r.keys.length > 1) return '';
 function rkPaper(uid, ids) {
   const own = uid === me.id, l = rkList(uid), all = rkAll()[uid];
   if (!l.length) return own ? `<article class="rkp blank0"><div class="rkh">${ava(uid)}<b>My top bets</b></div><p>What do you like most tonight?</p><button class="rkgo" data-rkedit="1">Rank my bets</button></article>` : '';
-  return `<article class="rkp"><div class="rkh">${ava(uid)}<b>${own ? 'My' : who(uid) + '’s'} top bets</b><small>${agoText(all.at)}</small></div><ol>${l.map((r, i) => `<li><button class="rkli ${r.res} ${i ? '' : 'first'}" data-rkopen="${esc(uid)}|${i}"><i class="n">${i + 1}</i><span><b>${esc(r.text)}</b><small>${esc(r.sub)}${rkAlso(r, uid, ids)}</small></span>${r.res ? `<em>${{ W: '✓', L: '✗', V: '–' }[r.res]}</em>` : rkBars(r.x.c)}</button></li>`).join('')}</ol><footer><span>${rkRec(all.h)}</span>${own ? '<button data-rkedit="1">Edit</button>' : ''}</footer></article>`;
+  return `<article class="rkp"><div class="rkh">${ava(uid)}<b>${own ? 'My' : who(uid) + '’s'} top bets</b><small>${agoText(all.at)}</small></div><ol>${l.map((r, i) => `<li><button class="rkli ${r.res} ${i ? '' : 'first'}" data-rkopen="${esc(uid)}|${i}"><i class="n">${i + 1}</i><span><b>${esc(r.text)}</b><small>${esc(r.sub)}${rkAlso(r, uid, ids)}</small></span>${r.res ? `<em>${{ W: '✓', L: '✗', V: '–' }[r.res]}</em>` : rkBars(r.x.c)}</button></li>`).join('')}</ol><footer><span>${rkRec(all.h)}</span>${own ? '<span class="rkfb"><button data-rktext="1" aria-label="Send my top bets as a text">Text it</button><button data-rkedit="1">Edit</button></span>' : ''}</footer></article>`;
 }
 function drawRank() {
   const box = $('#wbrank'); if (!box || !me) return; const ids = rkIds(B.at), html = ids.map(id => rkPaper(id, ids)).join(''); paint(box, html ? `<div class="rkrow">${html}</div>` : ''); setTimeout(rkTidy, 5000);
@@ -11135,6 +11135,7 @@ function drawRk() {
 document.addEventListener('click', async e => {
   const b = e.target.closest?.('button'), d = b?.dataset; if (!d || !me) return;
   if (d.shclose) RK.l = null;
+  if (d.rktext) { const l = rkList(me.id), text = `My top bets\n${l.map((r, i) => `${i + 1}. ${r.text}${r.b ? ` (${signed(r.b.odds)})` : r.x.o ? ` (${signed(r.x.o)})` : ''}${{ W: ' ✅', L: ' ❌', V: '' }[r.res] || ''}`).join('\n')}`; if (l.length) try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); say('Copied. Paste it anywhere.'); } } catch {} return; }
   if (d.rkedit) return rkEdit(); if (d.rkadd) return rkEdit({ b: +d.rkadd, c: 2 });
   if (d.rkopen) { const [u, i] = d.rkopen.split('|'), r = rkList(u)[+i]; if (!r) return; if (r.b) { openSheet(`<div class="rksh">${card(r.b)}</div>`); return; } return openSheet(`<h3>${esc(r.text)}</h3><p class="hint">${u === me.id ? 'On your list' : `${who(u)} has this at #${+i + 1}`}. ${esc(r.sub)}.</p>${r.p && !started(r.p) ? `<button class="go wide" data-rkbetit="${esc(u)}|${+i}">Bet it</button><button class="wide" data-rkkeep="${esc(u)}|${+i}">Save as a like</button>` : ''}`); }
   if (d.rkbetit || d.rkkeep) { const [u, i] = (d.rkbetit || d.rkkeep).split('|'), r = rkList(u)[+i]; if (!r?.p) return; if (d.rkbetit) return quickBet(r.p, r.x.o || ''); addNotes([{ id: 'rk' + r.p.game + legSig(r.text), note: u === me.id ? '' : `From ${people.find(p => p.id === u)?.name || 'a friend'}’s top bets`, stats: 'From the whiteboard', on: true, odds: r.x.o || '', pick: r.p }]); closeSheet(); return say('Saved to your likes.'); }
