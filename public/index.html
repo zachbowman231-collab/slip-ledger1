@@ -2251,6 +2251,34 @@ body[data-pat=Stripes] :is(#app .summary,.crhead,.phead5),body[data-pat=Stripes]
 .heroline .line{stroke:var(--hot)}.heroline .fill{fill:color-mix(in srgb,var(--hot) 22%,transparent)}.hdot{background:var(--hot)!important}
 :is(#app,#sheet) :is(.fchips,.rchips,.chipline,.chips,.gsports,#periods,#periods2,#periods3)>button.on:not(.go),.rcs button.on{background:var(--fill);color:var(--onfill)}
 #nvbar{position:fixed;left:50%;transform:translateX(-50%);z-index:39;box-shadow:0 10px 24px -8px #000a}#obar{display:block;width:100%;margin:0 0 12px;min-height:46px;padding:0 16px;border:1.5px solid var(--go);border-radius:14px;background:var(--card);color:var(--ink,inherit);font-size:15px;font-weight:700;text-align:left}#obar:after{content:'See';float:right;color:var(--felt)}#nvbar{top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px;border-radius:16px;background:var(--deep);color:#fff;border:1px solid #ffffff2e;font-weight:600;font-size:15px;white-space:nowrap}#nvbar button{min-height:42px;border-radius:11px;padding:0 14px}#nvbar .go{background:var(--go);color:var(--ongo);border:0}#nvbar button:last-child{background:none;border:0;color:#fff;padding:0 12px}
+/* Top bets: a sheet of paper taped to the whiteboard */
+#wbrank{margin:12px -4px 4px}#wbrank:empty{display:none}
+.rkrow{display:flex;align-items:flex-start;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 6px 14px;scrollbar-width:none}.rkrow::-webkit-scrollbar{display:none}
+.rkp{position:relative;flex:0 0 100%;min-width:0;box-sizing:border-box;scroll-snap-align:center;padding:26px 12px 10px 40px;color:#1d2a4a;border-radius:3px 3px 3px 26px/3px 3px 3px 16px;box-shadow:0 1px 1px #0b2a4033,0 12px 18px -9px #0b2a4070;transform:rotate(-.5deg);background:linear-gradient(90deg,transparent 30px,#e98b9199 30px 31.5px,transparent 31.5px),repeating-linear-gradient(transparent 0 25px,#7fa8d62e 25px 26px),#fffdf3}
+.rkrow>.rkp:not(:only-child){flex-basis:90%}.rkp:nth-child(even){transform:rotate(.6deg)}
+.rkp:before{content:"";position:absolute;left:50%;top:-9px;width:92px;height:24px;margin-left:-46px;background:#f3dd9ccc;box-shadow:0 1px 2px #0002;transform:rotate(-2deg);clip-path:polygon(0 0,3% 20%,0 40%,3% 60%,0 80%,3% 100%,97% 100%,100% 80%,97% 60%,100% 40%,97% 20%,100% 0)}
+.rkp .rkh{display:flex;align-items:center;gap:8px;margin:0 0 4px}.rkp .rkh .ava{width:26px!important;height:26px!important;font-size:10px!important;flex:none}.rkp .rkh b{flex:1;min-width:0;font:400 19px/1.2 'Permanent Marker',cursive;color:#1b2a8a}.rkp .rkh small{font:500 12px Outfit,system-ui,sans-serif;color:#5b6472}
+.rkp ol{list-style:none;margin:0;padding:0}
+.wb .rkli{position:relative;display:flex;align-items:center;gap:9px;width:100%;min-height:46px;padding:5px 0;margin:0;border:0;border-radius:0;background:none;box-shadow:none;color:#1d2a4a;text-align:left;white-space:normal}
+.rkli i.n{position:absolute;left:-34px;width:26px;text-align:center;font:400 20px 'Permanent Marker',cursive;color:#c0182b;font-style:normal}.rkli:is(.first) i.n{font-size:25px}
+.rkli span{flex:1;min-width:0}.rkli span b{display:block;font:400 15.5px/1.3 'Permanent Marker',cursive;overflow-wrap:anywhere}.first span b{font-size:18px}.rkli span small{display:block;font:500 12.5px/1.35 Outfit,system-ui,sans-serif;color:#525c6b}
+.rkli.W span b{color:#0a7a3d}.rkli.L span b{color:#7d8592;text-decoration:line-through #c0182b 2px}.rkli.V span b{color:#7d8592}
+.rkli em{flex:none;font:400 20px 'Permanent Marker',cursive}.rkli.W em{color:#0a7a3d}.rkli.L em{color:#c0182b}
+.rkbars{display:inline-flex;align-items:flex-end;gap:2.5px;height:16px;flex:none}.rkbars u{width:5px;border-radius:2px;background:#1d2a4a26;text-decoration:none}.rkbars u:nth-child(1){height:7px}.rkbars u:nth-child(2){height:11px}.rkbars u:nth-child(3){height:16px}.rkbars.c1 u:nth-child(-n+1),.rkbars.c2 u:nth-child(-n+2),.rkbars.c3 u{background:#e0851a}
+.rkp footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;font:500 12.5px Outfit,system-ui,sans-serif;color:#525c6b}.wb .rkp footer button{min-height:40px;padding:4px 14px;font-size:13.5px;background:#1b2a8a;color:#fff;border:0;border-radius:10px;flex:none}
+.wb .rkp.blank0{padding-bottom:16px}.rkp.blank0 p{margin:2px 0 10px;font:400 17px/1.35 'Permanent Marker',cursive}.wb .rkp .rkgo{width:100%;min-height:46px;background:#1b2a8a;color:#fff;font-size:15px;border:0;border-radius:12px}
+/* Ranking them */
+#rk h4{margin:18px 0 6px;font-size:14px}.rkr{display:flex;align-items:center;gap:7px;min-height:58px;padding:5px 0;border-bottom:1px solid var(--line);background:var(--card)}.rkr.drag{position:relative;z-index:2;box-shadow:0 10px 24px #0004;border-radius:12px;border-color:transparent}
+.rkr>i{width:20px;text-align:center;font:700 22px var(--num);font-style:normal;flex:none}.rkr>span{flex:1;min-width:0}.rkr>span b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:14.5px;line-height:1.25;overflow-wrap:anywhere}.rkr>span small{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rk .rkr button{min-height:44px;padding:0;margin:0;flex:none;box-shadow:none}#rk .rkg{width:26px;border:0;background:none;touch-action:none;cursor:grab;color:var(--mute);font-size:19px}#rk .rkcf{width:50px;border-radius:10px;display:grid;place-items:center;gap:1px;padding:5px 0!important;background:var(--soft);border:0;color:var(--ink)}.rkcf small{font-size:11.5px;font-weight:600}#rk .rkcf .rkbars u{background:color-mix(in srgb,var(--ink) 20%,transparent)}#rk .rkcf .rkbars.c1 u:nth-child(-n+1),#rk .rkcf .rkbars.c2 u:nth-child(-n+2),#rk .rkcf .rkbars.c3 u{background:#ef9a22}#rk .rkup,#rk .rkx{width:34px;border:0;background:none;color:var(--ink)}#rk .rkup:disabled{opacity:.25}
+#rk .rkadd{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;margin:0 0 6px;padding:7px 12px;text-align:left;white-space:normal;box-shadow:none}.rkadd span{flex:1;min-width:0}.rkadd b{display:block;font-size:14.5px;overflow-wrap:anywhere}.rkadd small{display:block;font-weight:500;color:var(--mute);font-size:12.5px}.rkadd strong{font-size:22px;font-weight:500}
+.rksave{position:sticky;bottom:0;padding:10px 0 4px;background:var(--card)}
+/* Quick note: one box, two places to put it */
+#app .qnt{display:grid;gap:9px;padding:12px;border-radius:14px;background:var(--card);border:1px solid var(--line);margin:0 0 14px}.qnt .qah{display:flex;gap:6px}
+#app .qnt .qah button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;margin:0;padding:0 6px;border-radius:11px;border:1.5px solid transparent;background:var(--soft);box-shadow:none;font-size:14.5px;color:var(--mute)}#app .qnt .qah button .ic{width:17px;height:17px}#app .qnt .qah button.on{background:var(--qp);border-color:var(--qb);color:#1f2a37}
+.qnt .qar{display:flex;gap:8px;align-items:flex-end}#app .qnt textarea{flex:1;min-width:0;min-height:46px;max-height:180px;resize:none;margin:0;padding:11px 13px;border-radius:11px;border:1px solid var(--qb);background:var(--qp);color:#1f2a37;font-size:16px;line-height:1.35;field-sizing:content}#app .qnt textarea::placeholder{color:#525c6b}#app .qnt.to-board textarea{font-family:'Permanent Marker',cursive}
+#app .qnt .qar button{min-height:46px;margin:0;padding:0 17px;flex:none}.qnt .qaf{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--mute)}#app .qnt .qaf button{min-height:32px;font-size:12.5px;padding:0}
+.qnt.to-board{--qp:#e9f0ff;--qb:#b9cbf2}.qnt.to-pad{--qp:#fff8dc;--qb:#e6d48f}
 </style>
 
 </head><body class="booting">
@@ -3477,9 +3505,9 @@ function drawBoards() {
   const list = boardList(); if (!list.some(b => b[0] === B.at)) B.at = 'group'; const mine = B.at === 'u:' + me.id, can = !B.at.startsWith('u:') || mine;
   $('#boardsel').value = mine ? '' : can ? B.at : 'group'; const comp = $('#wcomp'); comp.hidden = !can; if (can) drawComposer();
   const typing_ = document.activeElement?.id === 'wreply' && $('#wreply').value, q = B.q.toLowerCase(), all = onBoardOf(B.at), hits = all.filter(p => !q || (plainNote(p) + ' ' + (people.find(x => x.id === p.user_id)?.name || '')).toLowerCase().includes(q)), l = [...hits.filter(p => tagsOf(p.id).pin.length), ...hits.filter(p => !tagsOf(p.id).pin.length)];
-  if (!$('#wbnotes')) paint($('#posts'), '<div id="wbtabs" class="chipline"></div><section id="askbox" hidden></section><div class="wb"><div class="wbhead"><h2 id="wbname"></h2><input type="search" id="wbfind" placeholder="Search" aria-label="Search this board"></div><div class="notes" id="wbnotes"></div><button id="wbmore" data-wbmore="1" hidden>Show more</button><button data-shareboard="1">Share board</button></div>');
+  if (!$('#wbnotes')) paint($('#posts'), '<div id="wbtabs" class="chipline"></div><section id="askbox" hidden></section><div class="wb"><div class="wbhead"><h2 id="wbname"></h2><input type="search" id="wbfind" placeholder="Search" aria-label="Search this board"></div><div id="wbrank"></div><div class="notes" id="wbnotes"></div><button id="wbmore" data-wbmore="1" hidden>Show more</button><button data-shareboard="1">Share board</button></div>');
   paint($('#wbtabs'), list.map(([k, n]) => `<button data-wbat="${esc(k)}" class="${k === B.at ? 'on' : ''}">${esc(n)}</button>`).join('')); paint($('#wbname'), `${esc(list.find(b => b[0] === B.at)[1])} <small>${all.length} note${all.length === 1 ? '' : 's'}</small>`);
-  $('#wbfind').hidden = all.length < 6; $('#wbmore').hidden = l.length <= B.max;
+  drawRank(); $('#wbfind').hidden = all.length < 6; $('#wbmore').hidden = l.length <= B.max;
   patchList($('#wbnotes'), l.length ? l.slice(0, B.max).map(p => [p.id, note(p)]) : [['none', `<p class="blank">${q ? 'Nothing matches.' : can ? 'Blank for now. Write, draw or start a poll above.' : 'Blank for now.'}</p>`]], B.at + q);
   if (typing_ && $('#wreply')) { $('#wreply').value = typing_; $('#wreply').focus(); } requestAnimationFrame(drawStrings);
 }
@@ -4002,7 +4030,7 @@ function home() {
   const hotIds = new Set(open.filter(b => b.picks && picksOf(b).some(p => started(p))).map(b => b.id));
   const sum = fn => open.reduce((a, b) => a + fn(b), 0), list = (homeList === 'Open' ? open : mine.filter(b => b.status !== 'Open')).filter(b => homeList !== 'Open' || !hotIds.has(b.id)).map(b => betRow(b, 'h')).filter(Boolean).slice(0, 5).join('');
   const notes = posts.filter(p => p.board === 'group').slice(0, 4);
-  const writing = document.activeElement?.id === 'qnote' && document.activeElement, caret = writing && [writing.selectionStart, writing.selectionEnd], pads = sortedPads().slice(0, 2);
+  const writing = document.activeElement?.id === 'qnote' && document.activeElement, caret = writing && [writing.selectionStart, writing.selectionEnd];
   const more = (homeList === 'Open' ? open.filter(b => !b.ladder?.startsWith('rr-') || rrGroup(b.ladder).find(x => x.status === 'Open')?.id === b.id).filter(b => !hotIds.has(b.id)) : mine.filter(b => b.status !== 'Open')).length - 5;
   // While one of your games is on, your live bets come first
   const hotNow = tryH(liveHome), needBtn = (l => { const n = l.reduce((a, g) => a + g.rows.length, 0); return (homeList === 'Open' || hotNow) && n > 0 ? `<button class="needbtn" data-needs="1">${ic('ticket')}<span><b>What you need</b><small>${n} ${n === 1 ? 'thing' : 'things'} to root for in ${l.length === 1 ? 'one game' : l.length + ' games'}${l.some(g => g.rows.some(x => x.bad)) ? ' · some work against each other' : ''}</small></span>${ic('go')}</button>` : ''; })(needList());
@@ -4010,7 +4038,7 @@ function home() {
   ${(([t, x]) => `<small>${t}${x.rec === '0-0-0' ? '' : ` · ${x.rec}`}</small><div class="hero5 ${x.net < 0 ? 'neg' : ''}">${x.net >= 0 ? '+' : '−'}${Math.abs(x.net / unit).toFixed(2)}u</div>`)(hero_)}${hero_[0] === 'Last 30 days' ? heroLine(mine).replace(/<small class="herocap">.*<\/small>$/, '') : heroLine(mine)}
   ${sum(() => 1) ? `<div class="trio"><span>At stake<b>${(sum(b => b.bonus ? 0 : +b.stake) / unit).toFixed(2)}u</b></span><span>To win<b>${(sum(b => b.payout - (b.bonus ? 0 : b.stake)) / unit).toFixed(2)}u</b></span></div>` : ''}</div>
   ${hotNow ? `<div id="livenow" class="first">${hotNow}</div>${needBtn}` : ''}${mine.length ? tryH(weekStrip) : ''}
-  ${hotNow ? '' : tryH(guide) + tryH(leadHtml) + tryH(nightHtml) + tryH(nextHtml) + tryH(yearCard) + (tryH(weekCard) || tryH(recapCard))}<div id="hub">${tryH(() => hotNow ? hubHtml() : hubHtml().replace(hubPick(), ''))}</div><section id="tonight" class="tonight" hidden></section>
+  ${hotNow ? '' : tryH(guide) + tryH(leadHtml) + tryH(nightHtml) + tryH(nextHtml) + tryH(yearCard) + (tryH(weekCard) || tryH(recapCard))}<div id="hub">${tryH(() => hotNow ? hubHtml() : hubHtml().replace(hubPick(), ''))}</div>${tryH(jotCard)}<section id="tonight" class="tonight" hidden></section>
   ${Q.legs.length ? `<button class="needbtn" data-nav="Add bet">${ic('ticket')}<span><b>Finish your slip</b><small>${Q.legs.length} leg${Q.legs.length > 1 ? 's' : ''}: ${esc(Q.legs[0].text)}${Q.legs.length > 1 ? ' and more' : ''}</small></span>${ic('go')}</button>` : ''}
   <div class="twin"><button data-nav="Add bet"><i>${ic('ticket')}</i><b>Add a bet</b><small>Search or scan a slip</small></button><button class="b" data-nav="Write note"><i>${ic('note')}</i><b>Research note</b><small>Share what you found</small></button></div>
   ${hotNow ? '' : tryH(newsHtml)}<div id="headlines">${tryH(headlinesHtml)}</div><div id="whatnew"></div>
@@ -4019,7 +4047,6 @@ function home() {
   ${hotNow ? '' : '<div id="livenow"></div>'}
   <div class="rows">${list || (homeList === 'Open' && hotIds.size ? '<p class="hint">All your open bets are playing now. They’re up top.</p>' : '') || `<div class="empty">${ic('ticket')}<p>${homeList === 'Open' ? (hotIds.size ? 'All your open bets are playing now, up top.' : 'No live bets right now.') : 'Nothing settled yet.'}</p><button class="go" data-go="Add bet">Add a bet</button></div>`}</div>${more > 0 ? `<button class="wide" data-homeall="1">See ${more} more →</button>` : ''}
   ${fold('desk', 'Research desk', 'Soft matchups', `<div id="desk">${folds.has('desk') ? deskHtml() : ''}</div>`)}
-  <section class="jot ${jotDraft || jotOpen ? 'open' : ''}"><textarea id="qnote" rows="1" maxlength="2000" placeholder="📓 Jot down an idea…" aria-label="Jot down an idea">${esc(jotDraft)}</textarea><div class="jotbtns"><button class="go" data-jotsave="1">📓 Save for me</button><button id="qpost">📝 Post to group</button></div>${pads.length ? `<div class="jotpads">${pads.map(padCard).join('')}</div><button class="link" data-nav="Notepad">Open notepad (${getPads().length}) →</button>` : ''}</section>
   ${fold('perf', 'Performance', `${money(s.net)} · ${s.rec}`, `<section class="perf5"><h2>Performance</h2><button class="weekbtn" data-recap="${new Date().getDay() === 1 ? 1 : 0}">${ic('send')}<span><b>${new Date().getDay() === 1 ? 'Last week' : 'This week'} in one picture</b><small>Your record, best hit and more, ready to share</small></span>${ic('go')}</button>${(m => m === 11 || m === 0 ? `<button class="weekbtn year" data-recap="year">${ic('trophy')}<span><b>Your ${recapSpan('year').title} in one picture</b><small>Month by month, best hit and longest streak</small></span>${ic('go')}</button>` : '')(new Date().getMonth())}${seasonCard()}<nav id="periods3">${periodBtns()}</nav><div class="big ${cls(s.net)}">${money(s.net)}</div>${s.rec} · ROI ${s.roi}${chart(mine.filter(inPeriod))}<button data-go="My stats">All stats →</button></section>`)}
   <div class="duo">${podium()}</div>${playHtml()}`;
   try { homeArrange(); } catch (err) { console.error(err); }
@@ -4507,7 +4534,7 @@ function betSheet(id) {
   const rr = b.ladder?.startsWith('rr-'), open = b.status === 'Open', act = (a, label, cl = '') => `<button class="${cl}" data-act22="${a}" data-bid="${b.id}">${label}</button>`;
   openSheet(`<h3>${bkPill(b.book)} ${esc(rr ? b.subcategory || 'Round robin' : slipName(b) || b.legs.split('\n').map(l => split(l)[0]).join(' + '))}</h3>
   ${open && !rr ? `<div class="grade">${['Won', 'Lost', 'Push'].map(s => act(s, s, s)).join('')}</div><div class="cashrow"><input id="cashamt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Cash-out amount $" aria-label="Cash-out amount">${act('cash', ic('wallet') + 'Cash out')}</div>${b.bonus ? '' : `<details class="hedge"><summary>Hedge calculator</summary><p class="hint">Bet the other side and see what you’d end up with either way.</p><div class="hgrow"><label>Odds on the other side<input data-hg="o" type="text" inputmode="text" placeholder="-110"></label><label>Amount to bet $<input data-hg="s" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Even split"></label></div><div class="hgout" data-hgbet="${b.id}"></div></details>`}` : ''}
-  ${b.promo === 'No-Sweat' && b.status === 'Lost' ? `<div class="cashrow"><input id="backamt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Refund you got back $" value="${+b.promoval || ''}" aria-label="Refund amount">${act('refund', 'Save refund')}</div>` : ''}<div class="acts22">${rr ? '' : act('edit', ic('pencil') + 'Edit') + act('copy', ic('swap') + 'Place again')}${!open && !rr ? act('Open', ic('undo') + 'Reopen') : ''}${act('note', ic('heart5') + 'Save as like')}${rr ? '' : `<button data-sharebet="${b.id}">${ic('send')}Text it</button>`}${act('del', ic('bin') + (rr ? 'Delete round robin' : 'Delete'), 'danger')}</div>`);
+  ${b.promo === 'No-Sweat' && b.status === 'Lost' ? `<div class="cashrow"><input id="backamt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Refund you got back $" value="${+b.promoval || ''}" aria-label="Refund amount">${act('refund', 'Save refund')}</div>` : ''}<div class="acts22">${rr ? '' : act('edit', ic('pencil') + 'Edit') + act('copy', ic('swap') + 'Place again')}${open && !b.ladder ? `<button data-rkadd="${b.id}">${ic('trophy')}Rank it</button>` : ''}${!open && !rr ? act('Open', ic('undo') + 'Reopen') : ''}${act('note', ic('heart5') + 'Save as like')}${rr ? '' : `<button data-sharebet="${b.id}">${ic('send')}Text it</button>`}${act('del', ic('bin') + (rr ? 'Delete round robin' : 'Delete'), 'danger')}</div>`);
 }
 
 // The same picks for each player's or team's next game. Lines and prices move, so it opens on the slip to check first
@@ -5031,7 +5058,7 @@ function drawSaved() {
   const next = shown.filter(x => !isPast(x)).sort((a, b) => isTyped(a) - isTyped(b) || (isTyped(a) ? 0 : a.pick.start.localeCompare(b.pick.start))), past = shown.filter(isPast).sort((a, b) => b.pick.start.localeCompare(a.pick.start)), on = onNotes();
   const groups = {}; next.forEach(x => (groups[isTyped(x) ? 'Your own' : dayName(x.pick.start)] ||= []).push(x));
   const w = s.filter(x => x.result === 'W').length, l = s.filter(x => x.result === 'L').length, pastOpen = $('#pastnotes')?.open, at = $('#nfind') === document.activeElement;
-  $('#saved5').innerHTML = `<div class="nhead"><button class="go" data-nav="Add note">＋ New like</button>${w + l ? `<span class="nrec">Your likes<b>${w}-${l}</b></span>` : ''}</div>
+  $('#saved5').innerHTML = `<div class="nhead"><button class="go" data-nav="Add note">＋ New like</button><button data-rkedit="1">Rank my bets</button>${w + l ? `<span class="nrec">Your likes<b>${w}-${l}</b></span>` : ''}</div>
   <p class="syncrow"><span id="syncline">${syncLine()}</span><button data-syncnow="1" aria-label="Sync now">↻</button></p>
   ${removedNotes.length ? `<p class="syncrow">Removed ${removedNotes.length > 1 ? removedNotes.length + ' likes' : 'a like'}. <button data-noteundo="1">Undo</button></p>` : ''}
   ${numHtml()}${s.length > 4 ? `<input type="search" id="nfind" placeholder="🔍 Find a like" aria-label="Find a like" value="${esc(NF.q)}">` : ''}${sports.length > 1 ? `<div class="fchips">${['All', ...sports].map(x => `<button data-nfsport="${esc(x)}" class="${x === NF.sport ? 'on' : ''}">${sportIc(x)} ${esc(x)}</button>`).join('')}</div>` : ''}` +
@@ -7668,7 +7695,7 @@ function hubPick() {
   return `<button class="hubpick ${mine ? 'in' : left ? '' : 'idle'} ${r === 'W' ? 'won' : r === 'L' ? 'lost' : ''}" data-nav="Pick"><i>${ic(mine ? 'lock' : 'target')}</i><span><small>Daily pick${row && row.w + row.l ? ` · you’re ${row.w}–${row.l}${rank === 0 && t.length > 1 ? ', in first' : ''}${run ? `, ${run}` : ''}` : ''}</small><b>${title}</b><small>${sub}</small></span>${mine ? '' : `<span class="hubfaces">${today.slice(0, 4).map(x => ava(x.u)).join('')}</span>`}${ic('go')}</button>${mine || !left ? '' : hubIdea()}`;
 }
 function hubHtml() {
-  if (!me) return ''; const pals = palsOf(), bd = boardNew(), n = bd.top, poll = n && pollOf(n.body), at = n ? INK.indexOf(n.color) : 0, k = at < 0 ? hue(n.user_id) % 4 : at, feed = feedLines(3);
+  if (!me) return ''; const pals = palsOf(), bd = boardNew(), n = bd.top, poll = n && pollOf(n.body), at = n ? INK.indexOf(n.color) : 0, k = at < 0 ? hue(n.user_id) % 4 : at, top_ = tryH(rkLine), feed = [top_, ...feedLines(top_ ? 2 : 3)].filter(Boolean);
   if (!pals.length && !bd.l.length) return `<section class="hub"><h2>Your group</h2>${hubPick()}<button class="hubinv" data-invite="1">${ic('group')}<span><b>Bring your friends in</b><small>See each other’s picks and share notes. Takes a minute</small></span>${ic('go')}</button></section>`;
   return `<section class="hub"><h2>Your group${pals.length ? `<span class="hubfaces">${pals.slice(0, 5).map(p => ava(p.id)).join('')}</span>` : ''}</h2>${fmHome()}${hubPick()}
   <div class="hubwb" style="--paper:${PAPER[k]};color:${INK[k]}"><button data-nav="Whiteboard">${n ? `<b>${esc((poll ? '📊 ' + poll.q : isSketch(n.body) ? '✏️ New drawing' : n.body).slice(0, 140))}</b><small>${who(n.user_id)} · ${agoText(n.created_at)}${bd.fresh > 1 ? ` · ${bd.fresh} new notes` : bd.fresh ? ' · new' : ''}</small>` : '<b>The board is empty</b><small>Write the first note for the group</small>'}</button><button class="hubpen" data-hubnote="1" aria-label="Write on the whiteboard">${ic('note')}</button></div>
@@ -8296,7 +8323,7 @@ function resCard() {
 }
 
 /* Choose what's on Home */
-const HOMES = [['nums', 'Your numbers'], ['group', 'Your group'], ['tonight', 'Tonight'], ['add', 'Add a bet and research note'], ['news', 'Headlines'], ['bets', 'Your bets'], ['desk', 'Research desk'], ['jot', 'Quick notepad'], ['perf', 'Performance'], ['board', 'Leaderboard'], ['play', 'Games to play']], HOMENEW = ['desk', 'jot', 'perf', 'play'], HM = { o: null, h: null };
+const HOMES = [['nums', 'Your numbers'], ['group', 'Your group'], ['jot', 'Quick note'], ['tonight', 'Tonight'], ['add', 'Add a bet and research note'], ['news', 'Headlines'], ['bets', 'Your bets'], ['desk', 'Research desk'], ['perf', 'Performance'], ['board', 'Leaderboard'], ['play', 'Games to play']], HOMENEW = ['desk', 'perf', 'play'], HM = { o: null, h: null };
 const homeKey = c => c.classList.contains('summary') ? 'nums' : c.id === 'hub' || c.id === 'lead' ? 'group' : c.id === 'tonight' ? 'tonight' : c.classList.contains('twin') ? 'add' : c.id === 'headlines' ? 'news' : c.matches('.seg5, .rows, [data-homeall]') ? 'bets' : c.dataset.fold === 'desk' ? 'desk' : c.classList.contains('jot') ? 'jot' : c.dataset.fold === 'perf' ? 'perf' : c.classList.contains('duo') ? 'board' : c.classList.contains('play') ? 'play' : '';
 function homePrefs() {
   const all = HOMES.map(x => x[0]), p = gd?.home; if (p && Array.isArray(p.o)) { const o = p.o.filter(k => all.includes(k)); return { o: [...new Set([...o, ...all])], h: (Array.isArray(p.h) ? p.h : []).filter(k => all.includes(k)), set: true }; }
@@ -8347,7 +8374,7 @@ grant execute on function push_talk(text, boolean) to anon;`;
 function alFit(p) { const max = AL.talk ? 3900 : 590, size = x => { const s = JSON.stringify(x); return s.length + (s.match(/[:,]/g) || []).length; }, o = { ...p, nm: [...p.nm || []] }; while (o.nm.length && size(o) > max) o.nm.shift(); return o; }
 
 /* A season of group history. The newest posts load as before; picks, votes and results older than that are fetched once and kept */
-const HXB = ['~coop', '~grade', '~daily', '~research', '~ask', '~vote', '~graded', '~bracket', '~game', '~match', '~beat', '~trade', '~side'], HX = { uid: '', hi: 0, lo: 0, rows: [], plainLo: 0, plain: [], wait: null, bad: 0 };
+const HXB = ['~coop', '~grade', '~daily', '~research', '~ask', '~vote', '~graded', '~bracket', '~game', '~match', '~beat', '~trade', '~side', '~rank'], HX = { uid: '', hi: 0, lo: 0, rows: [], plainLo: 0, plain: [], wait: null, bad: 0 };
 async function hxPages(q) { const out = []; for (let i = 0; i < 20000; i += 1000) { const { data, error } = await within(q().order('id').range(i, i + 999)); if (error) throw error; out.push(...data || []); if ((data || []).length < 1000) break; } return out; }
 function hxLoad(lo, plainLo) {
   if (HX.wait || Date.now() - HX.bad < 6e4) return; const uid = me?.id; if (!uid) return; if (HX.uid !== uid) Object.assign(HX, { uid, lo: 0, rows: [], plainLo: 0, plain: [] });
@@ -11003,4 +11030,95 @@ document.addEventListener('click', e => {
   if (d.sq) { if (!squad.includes(d.sq) && squad.length === 3) return say('Your squad is full. Take a card out first.'); squad = squad.includes(d.sq) ? squad.filter(x => x !== d.sq) : [...squad, d.sq]; duelOut = null; keepSquad(); closeSheet(); say(squad.includes(d.sq) ? 'Added to your squad.' : 'Taken out of your squad.'); drawCards(); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'fxbuzz') { FX.buzz = e.target.checked; keepFx(); } });
+
+/* Top bets: your open bets and ideas in order of confidence, on a sheet of paper taped to the group's whiteboard.
+   Each person has one hidden post holding a list, so it needs nothing new in the database. A bet is stored by its number, so its result shows by itself */
+const RKB = '~rank', RKMAX = 8, RKSAY = ['', 'Lean', 'Like', 'Love'], RK = { l: null, busy: false, drag: null, tidied: '' };
+let rkMemo = { from: null, by: {} };
+const rkClean = x => !x || typeof x !== 'object' ? null : +x.b > 0 ? { b: +x.b, c: Math.max(1, Math.min(3, +x.c || 2)) } : typeof x.t === 'string' && x.t.trim() ? { t: x.t.trim().slice(0, 100), s: SPORTS.includes(x.s) ? x.s : 'Other', o: Math.abs(+x.o) >= 100 && Math.abs(+x.o) < 1e6 ? Math.round(+x.o) : 0, g: /^\d{1,14}$/.test(x.g || '') ? x.g : '', at: Number.isFinite(Date.parse(x.at)) ? x.at : '', d: /^\d{4}-\d\d-\d\d$/.test(x.d || '') ? x.d : day(), c: Math.max(1, Math.min(3, +x.c || 2)) } : null;
+function rkAll() {
+  if (rkMemo.from === posts) return rkMemo.by; const by = {};
+  for (const p of posts) { if (p.board !== RKB || +p.id <= (by[p.user_id]?.id || 0)) continue; try { const d = JSON.parse(p.body); by[p.user_id] = { id: +p.id, at: p.created_at, l: (Array.isArray(d.l) ? d.l : []).map(rkClean).filter(Boolean).slice(0, RKMAX), h: [0, 1, 2, 3].map(i => [0, 1].map(k => Math.max(0, Math.round(+d.h?.[i]?.[k]) || 0))) }; } catch {} }
+  rkMemo = { from: posts, by }; return by;
+}
+const rkPickMemo = new Map();
+// The full pick behind a saved idea, worked out from its wording so the list stays small
+function rkPick(x) { if (!x.g || !rosterFile?.[x.s]) return null; const k = [x.s, x.d, x.t, x.g, rosterFile[x.s].games?.length].join('|'); if (!rkPickMemo.has(k)) { let p = null; try { p = readLeg({ sport: x.s, placed: x.d }, x.t)?.pick || null; } catch {} rkPickMemo.set(k, p?.game === x.g ? p : null); } return rkPickMemo.get(k); }
+function rkRead(x, uid) {
+  if (x.b) { const b = bets.find(y => y.id === x.b && y.user_id === uid); if (!b) return null; const legs = b.legs.split('\n'), starts = picksOf(b).map(p => p.start).filter(Boolean).sort();
+    return { x, b, text: legs.length > 1 ? slipName(b) || `${legs.length}-leg parlay` : split(legs[0])[0], sub: `${legs.length > 1 ? `${legs.length} legs · ` : ''}${signed(b.odds)} · ${b.book}`, res: { Won: 'W', Lost: 'L', Push: 'V', 'Cashed out': 'V' }[b.status] || '', end: starts.at(-1) || b.placed + 'T23:00', keys: legs.map(l => legSig(split(l)[0])) }; }
+  const p = rkPick(x), r = p ? noteResult({ pick: p }) : null;
+  return { x, p, text: x.t, sub: [x.o ? signed(x.o) : '', x.at ? new Date(x.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '', 'not bet yet'].filter(Boolean).join(' · '), res: r || '', end: x.at || x.d + 'T23:00', keys: [legSig(x.t)] };
+}
+const rkList = uid => (rkAll()[uid]?.l || []).map(x => rkRead(x, uid)).filter(Boolean);
+const rkBars = c => `<em class="rkbars c${c}" role="img" aria-label="${RKSAY[c]} it">${'<u></u>'.repeat(3)}</em>`;
+const rkRec = h => { const one = h[0], all = h.reduce((a, r) => [a[0] + r[0], a[1] + r[1]], [0, 0]); return all[0] + all[1] ? `${one[0] + one[1] ? `#1 bets ${one[0]}–${one[1]} · ` : ''}All ${all[0]}–${all[1]}` : ''; };
+// Who else has the same pick on their paper
+function rkAlso(r, uid, ids) { const out = []; if (r.keys.length > 1) return ''; for (const id of ids) { if (id === uid) continue; const at = rkList(id).findIndex(y => y.keys.length === 1 && y.keys[0] === r.keys[0]); if (at >= 0) out.push(`${id === me.id ? 'your' : who(id) + '’s'} #${at + 1}`); } return out.length ? ` · also ${out.slice(0, 2).join(', ')}` : ''; }
+function rkPaper(uid, ids) {
+  const own = uid === me.id, l = rkList(uid), all = rkAll()[uid];
+  if (!l.length) return own ? `<article class="rkp blank0"><div class="rkh">${ava(uid)}<b>My top bets</b></div><p>What do you like most tonight?</p><button class="rkgo" data-rkedit="1">Rank my bets</button></article>` : '';
+  return `<article class="rkp"><div class="rkh">${ava(uid)}<b>${own ? 'My' : who(uid) + '’s'} top bets</b><small>${agoText(all.at)}</small></div><ol>${l.map((r, i) => `<li><button class="rkli ${r.res} ${i ? '' : 'first'}" data-rkopen="${esc(uid)}|${i}"><i class="n">${i + 1}</i><span><b>${esc(r.text)}</b><small>${esc(r.sub)}${rkAlso(r, uid, ids)}</small></span>${r.res ? `<em>${{ W: '✓', L: '✗', V: '–' }[r.res]}</em>` : rkBars(r.x.c)}</button></li>`).join('')}</ol><footer><span>${rkRec(all.h)}</span>${own ? '<button data-rkedit="1">Edit</button>' : ''}</footer></article>`;
+}
+function drawRank() {
+  const box = $('#wbrank'); if (!box || !me) return; const at = B.at, crew_ = crews.find(c => String(c.id) === at), one = at.startsWith('u:') ? at.slice(2) : '';
+  const ids = one ? [one] : [me.id, ...people.filter(p => p.id !== me.id && (crew_ ? crew_.members.includes(p.id) : inCrew(p.id)) && rkAll()[p.id]?.l.length).sort((a, b) => rkAll()[b.id].id - rkAll()[a.id].id).map(p => p.id)];
+  const html = ids.map(id => rkPaper(id, ids)).join(''); paint(box, html ? `<div class="rkrow">${html}</div>` : ''); setTimeout(rkTidy, 5000);
+}
+async function rkSave(l, h) {
+  const clean = l.map(rkClean).filter(Boolean).slice(0, RKMAX), body = JSON.stringify({ l: clean, h }), old = posts.filter(p => p.board === RKB && p.user_id === me.id).map(p => p.id); let error;
+  try { ({ error } = await within(sb.from('posts').insert({ board: RKB, body, color: '' }))); } catch (err) { error = err; } if (error) return error;
+  // The new list is safely in before the old one goes
+  if (old.length) try { await within(sb.from('posts').delete().in('id', old)); } catch {} hxReset(); const p = await getPosts(); if (p && me) posts = p; return null;
+}
+// Results from finished days move into your record, so the paper is ready for the next slate. Only your own list, once a visit
+async function rkTidy() {
+  if (!me || RK.busy || RK.l || RK.tidied === me.id + day() || typing()) return; const all = rkAll()[me.id]; if (!all?.l.length || !results || Date.now() - loadedAt > 6e5) return; RK.tidied = me.id + day();
+  const h = all.h.map(r => [...r]), keep = []; let moved = 0; all.l.forEach((x, i) => { const r = rkRead(x, me.id), age = r ? Date.now() - Date.parse(r.end) : 0; if (!r) { moved++; return; } if (r.res && age > 14 * 36e5) { if (r.res !== 'V') h[Math.min(3, i)][r.res === 'W' ? 0 : 1]++; moved++; } else if (!x.b && age > 40 * 36e5) moved++; else keep.push(x); });
+  if (moved && !await rkSave(keep, h) && tab === 'Whiteboard' && !typing()) render();
+}
+/* Ranking them: drag, or tap the arrow */
+const rkFrom = i => { const p = i.pick; return { t: p.text, s: p.sport, o: toAmerican(String(i.odds || '').replace(/^\+/, '')) || 0, g: String(p.game || ''), at: isTyped(i) ? '' : p.start, d: isTyped(i) || !p.start ? day() : ymd(new Date(p.start)), c: 2 }; };
+const rkOpenBets = () => bets.filter(b => b.user_id === me.id && b.status === 'Open' && !b.ladder && !RK.l.some(x => x.b === b.id)).sort((a, b) => b.id - a.id);
+const rkLikes = () => getSlip().filter(x => !isPast(x) && !RK.l.some(y => y.t === x.pick.text)).slice(0, 12);
+function rkEdit(add) { if (!me) return; RK.l = (rkAll()[me.id]?.l || []).filter(x => rkRead(x, me.id)).map(x => ({ ...x })); if (add && !RK.l.some(x => x.b === add.b && x.t === add.t)) { if (RK.l.length >= RKMAX) say(`Your list holds ${RKMAX}. Take one off first.`); else RK.l.push(add); } openSheet('<div id="rk"></div>'); drawRk(); if (!rosterFile) loadSport('NFL').then(() => $('#rk') && !RK.drag && drawRk()).catch(() => {}); }
+function drawRk() {
+  const box = $('#rk'); if (!box || !RK.l) return; const y = $('#sheet').scrollTop, typed = $('#rktype')?.value || '', open_ = rkOpenBets(), likes = rkLikes(), full = RK.l.length >= RKMAX, had = !!rkAll()[me.id]?.l.length, add = (attr, t, s) => `<button class="rkadd" ${attr} ${full ? 'disabled' : ''}><span><b>${esc(t)}</b><small>${esc(s)}</small></span><strong aria-hidden="true">+</strong></button>`;
+  box.innerHTML = `<h3>Rank your bets</h3><p class="hint">Most confident first. Your group sees this on the whiteboard.</p><div class="rkl">${RK.l.map((x, i) => { const r = rkRead(x, me.id); return r ? `<div class="rkr"><button class="rkg" data-rkg="1" aria-label="Drag to move">⠿</button><i>${i + 1}</i><span><b>${esc(r.text)}</b><small>${esc(r.sub)}</small></span><button class="rkcf" data-rkc="${i}" aria-label="How sure: ${RKSAY[x.c]}. Tap to change">${rkBars(x.c)}<small>${RKSAY[x.c]}</small></button><button class="rkup" data-rkup="${i}" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button class="rkx" data-rkx="${i}" aria-label="Take off the list">✕</button></div>` : ''; }).join('') || '<p class="hint">Nothing ranked yet. Add your first one below.</p>'}</div>
+  ${full ? `<p class="hint">That’s the most it holds, ${RKMAX}.</p>` : ''}${open_.length ? `<h4>Your open bets</h4>${open_.slice(0, 10).map(b => { const r = rkRead({ b: b.id, c: 2 }, me.id); return add(`data-rkbet="${b.id}"`, r.text, r.sub); }).join('')}` : ''}${likes.length ? `<h4>Your likes</h4>${likes.map(x => add(`data-rklike="${esc(x.id)}"`, x.pick.text, x.odds ? signed(+String(x.odds).replace(/^\+/, '')) : 'Not bet yet')).join('')}` : ''}
+  <h4>Or type one</h4><div class="write"><input id="rktype" maxlength="100" placeholder="Celtics to win" aria-label="Type a pick" ${full ? 'disabled' : ''}><button data-rktyped="1" ${full ? 'disabled' : ''}>Add</button></div>
+  <div class="rksave"><button class="go wide" data-rksave="1" ${!RK.l.length && !had ? 'disabled' : ''}>${RK.l.length || !had ? 'Pin to the whiteboard' : 'Take my list down'}</button></div>`;
+  $('#rktype').value = typed; $('#sheet').scrollTop = y;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest?.('button'), d = b?.dataset; if (!d || !me) return;
+  if (d.shclose) RK.l = null;
+  if (d.rkedit) return rkEdit(); if (d.rkadd) return rkEdit({ b: +d.rkadd, c: 2 });
+  if (d.rkopen) { const [u, i] = d.rkopen.split('|'), r = rkList(u)[+i]; if (!r) return; if (r.b) { openSheet(`<div class="rksh">${card(r.b)}</div>`); return; } return openSheet(`<h3>${esc(r.text)}</h3><p class="hint">${u === me.id ? 'On your list' : `${who(u)} has this at #${+i + 1}`}. ${esc(r.sub)}.</p>${r.p && !started(r.p) ? `<button class="go wide" data-rkbetit="${esc(u)}|${+i}">Bet it</button><button class="wide" data-rkkeep="${esc(u)}|${+i}">Save as a like</button>` : ''}`); }
+  if (d.rkbetit || d.rkkeep) { const [u, i] = (d.rkbetit || d.rkkeep).split('|'), r = rkList(u)[+i]; if (!r?.p) return; if (d.rkbetit) return quickBet(r.p, r.x.o || ''); addNotes([{ id: 'rk' + r.p.game + legSig(r.text), note: u === me.id ? '' : `From ${people.find(p => p.id === u)?.name || 'a friend'}’s top bets`, stats: 'From the whiteboard', on: true, odds: r.x.o || '', pick: r.p }]); closeSheet(); return say('Saved to your likes.'); }
+  if (!RK.l || !$('#rk')) return;
+  if (d.rkc) { const x = RK.l[+d.rkc]; if (x) x.c = x.c % 3 + 1; buzz(5); return drawRk(); }
+  if (d.rkup) { const i = +d.rkup; if (i > 0) [RK.l[i - 1], RK.l[i]] = [RK.l[i], RK.l[i - 1]]; buzz(5); return drawRk(); }
+  if (d.rkx) { RK.l.splice(+d.rkx, 1); return drawRk(); }
+  if (d.rkbet) { RK.l.push({ b: +d.rkbet, c: 2 }); buzz(5); return drawRk(); }
+  if (d.rklike) { const x = getSlip().find(y => y.id === d.rklike); if (x) RK.l.push(rkFrom(x)); buzz(5); return drawRk(); }
+  if (d.rktyped) { const t = $('#rktype').value.trim(); if (!t) return $('#rktype').focus(); RK.l.push({ t: t.slice(0, 100), s: 'Other', o: 0, g: '', at: '', d: day(), c: 2 }); $('#rktype').value = ''; return drawRk(); }
+  if (d.rksave && !RK.busy) { RK.busy = true; b.disabled = true; b.textContent = 'Saving…'; const none = !RK.l.length, bad = await rkSave(RK.l, rkAll()[me.id]?.h || [[0, 0], [0, 0], [0, 0], [0, 0]]).catch(err => err); RK.busy = false; if (bad) { drawRk(); return say(friendly(bad.message || String(bad))); } RK.l = null; closeSheet(); buzz(); if (tab === 'Whiteboard' || tab === 'Home') render(); say(none ? 'Your list is off the whiteboard.' : 'Pinned to the whiteboard.'); }
+});
+$('#shade').addEventListener('click', () => { RK.l = null; });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'rktype') { e.preventDefault(); document.querySelector('[data-rktyped]')?.click(); } });
+document.addEventListener('pointerdown', e => { const g = e.target.closest?.('[data-rkg]'); if (!g || !RK.l) return; e.preventDefault(); const row_ = g.closest('.rkr'); RK.drag = { row: row_, y: e.clientY }; try { g.setPointerCapture(e.pointerId); } catch {} row_.classList.add('drag'); });
+document.addEventListener('pointermove', e => {
+  const g = RK.drag; if (!g) return; const at = [...g.row.parentElement.children].indexOf(g.row), dy = e.clientY - g.y, to = dy < 0 ? g.row.previousElementSibling : g.row.nextElementSibling;
+  if (to && Math.abs(dy) > to.offsetHeight / 2) { const n = dy < 0 ? -1 : 1; n < 0 ? to.before(g.row) : to.after(g.row); g.y += n * to.offsetHeight; [RK.l[at], RK.l[at + n]] = [RK.l[at + n], RK.l[at]]; buzz(5); g.row.parentElement.querySelectorAll('.rkr>i').forEach((el, i) => { el.textContent = i + 1; }); }
+  g.row.style.transform = `translateY(${e.clientY - g.y}px)`;
+});
+for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, () => { if (RK.drag) { RK.drag = null; drawRk(); } });
+// A friend's newest top bet, as one line in the group box on Home
+function rkLine() { const by = rkAll(), p = palsOf().filter(p => by[p.id]?.l.length && Date.now() - new Date(by[p.id].at) < 20 * 36e5).sort((a, b) => by[b.id].id - by[a.id].id)[0], r = p && rkList(p.id)[0]; return r ? `<button class="hfl" data-nav="Whiteboard">${ava(p.id)}<span><b>${who(p.id)}’s</b> #1: ${esc(r.text)}</span>${rkBars(r.x.c)}</button>` : ''; }
+
+/* Quick note on Home: one box that goes to the group's whiteboard or to your own notepad */
+let jotTo = 'board'; try { jotTo = localStorage.getItem('slip-jot-to') === 'pad' ? 'pad' : 'board'; } catch {}
+const jotCard = () => { const b = jotTo === 'board', n = getPads().length, k = posts.filter(p => p.board === 'group').length; return `<section class="jot qnt to-${jotTo}"><div class="qah" role="group" aria-label="Where it goes"><button data-jotto="board" class="${b ? 'on' : ''}" aria-pressed="${b}">${ic('group')}Whiteboard</button><button data-jotto="pad" class="${b ? '' : 'on'}" aria-pressed="${!b}">${ic('lock')}My notepad</button></div><div class="qar"><textarea id="qnote" rows="1" maxlength="2000" placeholder="${b ? 'Write on the board' : 'Jot it down'}" aria-label="${b ? 'Write on the group whiteboard' : 'Write in your notepad'}">${esc(jotDraft)}</textarea><button class="go" ${b ? 'id="qpost"' : 'data-jotsave="1"'}>${b ? 'Post' : 'Save'}</button></div><div class="qaf"><span>${b ? 'Your whole group sees this' : 'Only you see this'}</span><button class="link" data-nav="${b ? 'Whiteboard' : 'Notepad'}">${b ? `Open board${k ? ` (${k})` : ''}` : `Open notepad${n ? ` (${n})` : ''}`}</button></div></section>`; };
+document.addEventListener('click', e => { const k = e.target.closest?.('button')?.dataset.jotto; if (!k) return; const box = $('#qnote'), had = document.activeElement === box; jotTo = k; try { localStorage.setItem('slip-jot-to', k); } catch {} jotDraft = box?.value || ''; const s = e.target.closest('.qnt'); if (s) s.outerHTML = jotCard(); if (had) $('#qnote')?.focus(); });
 </script></body></html>
