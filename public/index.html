@@ -2332,6 +2332,30 @@ header h1{word-spacing:.12em}
 .bkpill{background:none;color:inherit;padding:0;font-weight:600}.bkpill:before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:2px;background:var(--bk);box-shadow:0 0 0 1px var(--b-line)}
 /* Lit numbers stay flat */
 .summary .hero5,.summary .hero5.neg,#summary .sumtop .big{text-shadow:none}
+:is(#app,#sheet) :is(.fchips,.rchips,.chipline,.chips,.gsports,.seg5,.rcs,#periods,#periods2,#periods3)>button{min-height:44px;min-width:44px}
+:is(#app,#sheet) :is(.betit,.heart){min-height:44px}.heart{min-width:44px}
+#statparts.seg5 button{border-radius:0!important}
+/* Home */
+.who5 small{font-size:14px;opacity:1;color:#ffffffc4}
+.summary .hero5{color:#5fe0a8;margin-bottom:8px}.summary .hero5.neg{color:#ff9aab}.summary .hero5.zero{color:#fff;text-decoration:none}
+.heroline .line{stroke:#ffffffe0;filter:none}.heroline .fill{fill:#ffffff1f}.hdot{background:#fff!important;box-shadow:none!important}.herocap{opacity:1!important}
+#ticker{gap:0}#ticker button{background:none!important;color:var(--ink)!important;border:0;border-right:1px solid var(--line);border-radius:0;box-shadow:none}#ticker .me{padding-left:0}#ticker button *{color:inherit}
+.potd{position:relative;overflow:hidden;gap:8px;padding:16px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.potd .pth b .ic,.potd .ptn strong{color:inherit}.potd .pth b .ic{width:20px;height:20px}.potd em{padding:0;background:none;font-size:14px;font-weight:400;color:var(--mute)}
+.potd :is(.ptn i,.pte,.ptw small){color:var(--mute);font-size:14px;font-weight:400}.potd .ptl{background:var(--soft)}.potd .ptl.y u{color:var(--good)}.potd .ptl.n u{color:var(--bad)}
+.potd .ptgo{position:relative;height:48px;margin-top:20px;font-weight:600}.potd .ptgo:before{content:"";position:absolute;left:0;right:0;top:-15px;border-top:2px dashed var(--line)}
+.potd:before,.potd:after{content:"";position:absolute;bottom:69px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:1px solid var(--line);box-sizing:border-box}.potd:before{left:-9px}.potd:after{right:-9px}
+.potd.won{border-color:var(--good)}.potd.lost{border-color:var(--line)}.potd.lost .ptgo,.potd.won .ptgo{background:var(--soft);color:var(--ink)}
+.cwk{padding:12px 0 0;overflow:hidden}.cwg{gap:0}.cwg button{border-right:1px solid var(--line);border-radius:0;padding:4px 0 12px;gap:2px;min-height:72px}.cwg button:last-child{border-right:0}.cwg button:is(.w,.l,.z){background:none}.cwg .now{box-shadow:inset 0 3px var(--ink)}.cwg i{font:700 16px/20px var(--num)}.cwg .w i{color:var(--win)}.cwg .l i{color:var(--loss)}
+.cwa{min-height:44px;border-top:1px solid var(--line);border-radius:0;color:var(--ink)}
+.hubpick,.hubpick:not(.in,.idle),.hubpick.in,.hubpick.idle{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none}.hubpick:not(.in,.idle) small,.hubpick.in small,.hubpick.idle small{color:var(--mute);opacity:1}
+.hubpick>i,.hubpick.in>i,.hubpick.idle>i{background:var(--soft);color:var(--ink)}.hubpick.won>i{background:var(--good-bg);color:var(--good)}.hubpick.lost>i{background:var(--bad-bg);color:var(--bad)}#home .lead .hubpick>i{width:44px;height:44px}#home .lead .hubpick b{font-size:16px}
+#app .yrc{background:var(--card);color:var(--ink);border:1px solid var(--line)}.yrc small{color:var(--mute)}#app .yrc h2{color:inherit;margin:0 0 12px}.yrc .nx{color:inherit}.yrn{gap:0;padding:8px 0;border-top:1px solid var(--line);border-bottom:3px double var(--ink)}.yrn>*{flex:1}.yrn b{color:inherit;line-height:32px}.yrb button:not(.go){background:var(--soft);color:inherit;border-color:var(--line)}
+/* What's new: three plain rows to a page, swipe for the rest */
+.newsrow{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,auto);grid-auto-columns:88%;gap:0 16px}.newsrow button,.newsrow button:nth-child(n){grid-template-columns:24px 1fr;column-gap:12px;align-content:center;min-height:64px;padding:8px 0;border-radius:0;border-top:1px solid var(--line);background:none;color:var(--ink)}.newsrow button:nth-child(3n+1){border-top:0}.newsrow i{grid-row:span 2;align-self:center;width:24px;height:24px;margin:0;background:none}.newsrow small{color:var(--mute);opacity:1}
+#app :is(.hubfeed .link,.qnt .qaf button){min-height:44px}
+#app .htl .tp{background:var(--card);color:var(--ink);border:1px solid var(--line)}.htl .tp :is(.hd,small){color:var(--mute)}
+#app .duo h2 small{color:var(--mute)}
 </style>
 
 </head><body class="booting">
@@ -4089,8 +4113,8 @@ function home() {
   const more = (homeList === 'Open' ? open.filter(b => !b.ladder?.startsWith('rr-') || rrGroup(b.ladder).find(x => x.status === 'Open')?.id === b.id).filter(b => !hotIds.has(b.id)) : mine.filter(b => b.status !== 'Open')).length - 5;
   // While one of your games is on, your live bets come first
   const hotNow = tryH(liveHome), needBtn = (l => { const n = l.reduce((a, g) => a + g.rows.length, 0); return (homeList === 'Open' || hotNow) && n > 0 ? `<button class="needbtn" data-needs="1">${ic('ticket')}<span><b>What you need</b><small>${n} ${n === 1 ? 'thing' : 'things'} to root for in ${l.length === 1 ? 'one game' : l.length + ' games'}${l.some(g => g.rows.some(x => x.bad)) ? ' · some work against each other' : ''}</small></span>${ic('go')}</button>` : ''; })(needList());
-  $('#home').innerHTML = `<div class="summary ${hotNow ? 'slim' : ''} ${mine.length ? '' : 'first1'}"><div class="who5"><label title="Change your photo">${ava(me.id)}<input type="file" id="avafile" accept="image/*" hidden></label><span>Hi, ${who(me.id)}<small>${new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</small></span></div>
-  ${(([t, x]) => `<small>${t}${x.rec === '0-0-0' ? '' : ` · ${x.rec}`}</small><div class="hero5 ${x.net < 0 ? 'neg' : ''}">${x.net >= 0 ? '+' : '−'}${Math.abs(x.net / unit).toFixed(2)}u</div>`)(hero_)}${hero_[0] === 'Last 30 days' ? heroLine(mine).replace(/<small class="herocap">.*<\/small>$/, '') : heroLine(mine)}
+  $('#home').innerHTML = `<div class="summary ${hotNow ? 'slim' : ''} ${mine.length ? '' : 'first1'}"><div class="who5"><label title="Change your photo">${ava(me.id)}<input type="file" id="avafile" accept="image/*" hidden></label><span>${mine.length ? '' : `Hi, ${who(me.id)}`}<small>${new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</small></span></div>
+  ${(([t, x]) => `<small>${t}${x.rec === '0-0-0' ? '' : ` · ${x.rec}`}</small><div class="hero5 ${x.net < 0 ? 'neg' : x.net ? '' : 'zero'}">${x.net > 0 ? '+' : x.net ? '−' : ''}${Math.abs(x.net / unit).toFixed(2)}u</div>`)(hero_)}${hero_[0] === 'Last 30 days' ? heroLine(mine).replace(/<small class="herocap">.*<\/small>$/, '') : heroLine(mine)}
   ${sum(() => 1) ? `<div class="trio"><span>At stake<b>${(sum(b => b.bonus ? 0 : +b.stake) / unit).toFixed(2)}u</b></span><span>To win<b>${(sum(b => b.payout - (b.bonus ? 0 : b.stake)) / unit).toFixed(2)}u</b></span></div>` : ''}</div>
   ${hotNow ? `<div id="livenow" class="first">${hotNow}</div>${needBtn}` : ''}<div id="potd">${tryH(potdHtml)}</div>${mine.length ? tryH(weekStrip) : ''}
   ${tryH(payAsk)}${hotNow ? '' : tryH(guide) + tryH(leadHtml) + tryH(nightHtml) + tryH(nextHtml) + tryH(yearCard) + (tryH(weekCard) || tryH(recapCard))}<div id="hub">${tryH(() => hotNow ? hubHtml() : hubHtml().replace(hubPick(), ''))}</div>${tryH(jotCard)}<section id="tonight" class="tonight" hidden></section>
