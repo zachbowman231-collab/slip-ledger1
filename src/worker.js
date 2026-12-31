@@ -337,7 +337,7 @@ async function pushTo(env, keys, sub, note) {
 }
 // /api/push tells the app whether alerts are set up. A POST sends a test to your own devices
 async function pushApi(request, env) {
-  if (!env.PUSH_SECRET) return json({ ready: false }); const work = await rpc(env, 'push_work', {}), keys = await pushKeys(env, work.vapid); if (request.method !== 'POST') return json({ ready: true, key: publicKey(keys), more: await rpc(env, 'push_week', { a: '9999-01-01', z: '9999-01-02' }).then(() => true, () => false), talk: await rpc(env, 'push_talk', { peek: true }).then(() => true, () => false), settle: await rpc(env, 'push_settle', {}).then(() => true, () => false) });
+  if (!env.PUSH_SECRET) return json({ ready: false }); const work = await rpc(env, 'push_work', {}), keys = await pushKeys(env, work.vapid); if (request.method !== 'POST') return json({ ready: true, key: publicKey(keys), more: await rpc(env, 'push_week', { a: '9999-01-01', z: '9999-01-02' }).then(() => true, () => false), talk: await rpc(env, 'push_talk', { peek: true }).then(() => true, () => false), coop: await rpc(env, 'push_coop', {}).then(() => true, () => false), settle: await rpc(env, 'push_settle', {}).then(() => true, () => false) });
   const token = (request.headers.get('authorization') || '').replace(/^Bearer /, ''), w = token && await fetch(SUPABASE[0] + '/auth/v1/user', { headers: { apikey: SUPABASE[1], authorization: 'Bearer ' + token } }); if (!w || !w.ok) return json({ error: 'Log in first.' }, 401);
   const id = (await w.json()).id, mine = work.subs.filter(x => x.u === id); if (!mine.length) return json({ error: 'This phone isn’t signed up yet.' }, 404);
   const got = await Promise.all(mine.map(x => pushTo(env, keys, x, { t: 'Alerts are on', b: 'This is what one looks like.', g: 'test' }).catch(() => 0))); return json({ ok: got.some(x => x >= 200 && x < 300), got });
@@ -414,6 +414,21 @@ function talkNews(d, work, now) {
 }
 let talkOff = 0;
 async function talkRun(env, work, now) { if (now < talkOff || !work.subs.some(x => x.p?.talk)) return []; try { return talkNews(await rpc(env, 'push_talk', { peek: false }) || {}, work, now); } catch (err) { if (/setup hasn/.test(err.message)) talkOff = now + 36e5; console.log('talk', err.message); return []; } }
+// The group parlay locks when its first leg's game starts. Anyone still out hears about it once, in the last half hour. Same leg rules as cpRead in the app
+const coopDay = t => etDate(Date.parse(t) - 4 * 36e5);
+function coopNews(d, work, now) {
+  const out = [], people = d.people || [], subs = new Set(work.subs.filter(x => x.p?.coop).map(x => x.u)), grp = new Map(people.map(p => [p.id, p.grp])), posts = [...d.posts || []].sort((a, b) => a.id - b.id).flatMap(r => { try { const x = JSON.parse(r.body); return x && typeof x.d === 'string' ? [{ u: r.u, at: Date.parse(r.at), x }] : []; } catch { return []; } });
+  for (const g of new Set([...subs].map(u => grp.get(u)).filter(Boolean))) for (const day of new Set(posts.map(r => r.x.d))) {
+    const by = new Map(), lock = () => Math.min(Infinity, ...by.values());
+    for (const { u, at, x } of posts) {
+      if (x.d !== day || grp.get(u) !== g || at >= lock()) continue; if (x.t === 'x') by.delete(u); if (x.t !== 'l') continue;
+      const p = x.p, start = Date.parse(p?.start); if (PATHS[p?.sport] && ['text', 'subject', 'game', 'type'].every(k => typeof p[k] === 'string') && (p.line === null || Number.isFinite(p.line)) && start > at && coopDay(p.start) === day) by.set(u, start); }
+    const left = lock() - now; if (!(left > 0 && left <= 18e5)) continue; const m = Math.max(1, Math.round(left / 6e4));
+    for (const u of subs) if (grp.get(u) === g && !by.has(u)) out.push([u, 'coop', 'cp' + day, 'The group parlay locks soon', `${by.size === 1 ? '1 leg is' : by.size + ' legs are'} in and yours isn’t. About ${m} minute${m === 1 ? '' : 's'} left.`]);
+  } return out;
+}
+let coopOff = 0;
+async function coopRun(env, work, now) { if (now < coopOff || !work.subs.some(x => x.p?.coop)) return []; try { return coopNews(await rpc(env, 'push_coop', {}) || {}, work, now); } catch (err) { if (/setup hasn/.test(err.message)) coopOff = now + 36e5; console.log('coop', err.message); return []; } }
 let extrasOff = 0; // when the add-on hasn't been run in the database, look again in an hour
 async function extras(env, work, now, slot, weekday, hour) {
   if (now < extrasOff) return []; const wants = k => work.subs.some(x => x.p?.[k]), out = [], today = etDate(now);
@@ -476,7 +491,7 @@ async function alertRun(env, ctx, now) {
   if (part('weekday') === 'Tue' && +part('hour') >= 12 && slot % 5 === 0 && !turn.length && work.subs.some(x => x.p?.king)) try { const d = etDate(now), b = await espn(`${BASE}${PATHS.NBA}/scoreboard?dates=${d.replace(/-/g, '')}`, 600), first = Math.min(...(b.events || []).map(e => Date.parse(e.date))); if (first > now && first - now < 95 * 6e4) for (const u of new Set(work.subs.map(x => x.u))) out.push([u, 'king', 'k' + d, 'King of the Court', 'Opt in at DraftKings before tip-off, if you want in tonight.']); } catch {}
   // Every third turn looks at friends, matchups and moving lines instead of live games
   if (extra) { let five = null; try { five = await benched(work, now, slot); } catch (err) { console.log('starters', err.message); } out.push(...(five || await extras(env, work, now, slot, part('weekday'), +part('hour') % 24))); }
-  if (extra) out.push(...await talkRun(env, work, now));
+  if (extra) out.push(...await talkRun(env, work, now), ...await coopRun(env, work, now));
   if (extra) try { await settleRun(env, work, marks, now, slot); } catch (err) { console.log('settle', err.message); }
   if (JSON.stringify(marks) !== JSON.stringify(old)) await rpc(env, 'push_marks', { m: marks });
   // Each notice goes out once. A pile of results at the same moment becomes one message. Past five for one person, the rest stay unclaimed for a later turn
