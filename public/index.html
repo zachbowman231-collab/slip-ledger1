@@ -2277,6 +2277,7 @@ body[data-pat=Stripes] :is(#app .summary,.crhead,.phead5),body[data-pat=Stripes]
 #ticker button{align-items:center}
 .wb .wmin button{align-items:flex-start}
 #app .scbt>.tkb:only-child{box-shadow:none!important;border-radius:0!important;border-top:1px solid var(--line)!important}
+.qleg small .rest{white-space:normal;display:inline-block;max-width:100%}
 /* Quick note: one box, two places to put it */
 #app .qnt{display:grid;gap:9px;padding:12px;border-radius:14px;background:var(--card);border:1px solid var(--line);margin:0 0 14px}.qnt .qah{display:flex;gap:6px}
 #app .qnt .qah button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;margin:0;padding:0 6px;border-radius:11px;border:1.5px solid transparent;background:var(--soft);box-shadow:none;font-size:14.5px;color:var(--mute)}#app .qnt .qah button .ic{width:17px;height:17px}#app .qnt .qah button.on{background:var(--qp);border-color:var(--qb);color:#1f2a37}
@@ -4914,13 +4915,19 @@ const STAT_WORDS = {
 };
 const partOf = t => { const n = '(1st|2nd|3rd|4th|first|second|third|fourth|[1-4])', m = t.match(new RegExp(`\\b${n}\\s*(half|quarter|qtr|h|q)\\b|\\b([hq])([1-4])\\b`)); if (!m) return null; const i = parseInt(m[1] || m[4]) || { first: 1, second: 2, third: 3, fourth: 4 }[m[1]], half_ = /^h/.test(m[2] || m[3]); return half_ && i > 2 ? null : [i + (half_ ? 'H' : 'Q'), m[0]]; };
 const PART_GAME = /half|quarter|\b[1-4]q\b|\bq[1-4]\b|\b[12]h\b|1st (drive|inning|period)|period/;
+// A bet that's already settled belongs to a game that's been played, not to that team's next one
+function pastGame(b, abbr) {
+  const on = (a, h) => a === abbr || h === abbr, l = Object.entries(results || {}).filter(([, r]) => r.sport === b.sport && on(r.away, r.home)).map(([id, r]) => [id, r.date, r.away, r.home, r.away, r.home, {}]);
+  for (const g of rosterFile?.[b.sport]?.games || []) if (on(g[4], g[5]) && Date.now() - new Date(g[1]) > 2 * 36e5 && !l.some(x => x[0] === g[0])) l.push(g);
+  l.sort((x, y) => x[1].localeCompare(y[1])); if (!b.dated) return l.filter(g => Date.now() - new Date(g[1]) < 8 * 864e5).at(-1); const from = String(b.placed).replace(/-/g, ''); return l.find(g => etDay(g[1]) >= from);
+}
 function readLeg(b, name) {
   // Like norm(), but keeps decimal points: "over 1.5" must not turn into "over 15"
   const part = ['NFL', 'NBA'].includes(b.sport) && partOf(name.toLowerCase());
   if (part) { const x = readLeg(b, name.toLowerCase().replace(part[1], ' ').replace(/\s+/g, ' ')); return x && !x.pick.isPlayer ? { ...x, pick: { ...x.pick, period: part[0], text: name } } : null; }
   const clean = v => v.toLowerCase().replace(/['’]|\.(?!\d)/g, ''), text = clean(name), data = rosterFile?.[b.sport]; if (!data || PART_GAME.test(text) || b.sport === 'MLB' && /inning|\bf5\b|first (five|5)|1st (five|5)/.test(text)) return null;
   const from = String(b.placed).replace(/-/g, ''), until = etDay(new Date(b.placed + 'T12:00:00Z').getTime() + 8 * 864e5);
-  const nextGame = abbr => data.games.filter(g => (g[4] === abbr || g[5] === abbr) && etDay(g[1]) >= from && etDay(g[1]) <= until).sort((a, c) => a[1].localeCompare(c[1]))[0];
+  const nextGame = abbr => b.done ? pastGame(b, abbr) : data.games.filter(g => (g[4] === abbr || g[5] === abbr) && etDay(g[1]) >= from && etDay(g[1]) <= until).sort((a, c) => a[1].localeCompare(c[1]))[0];
   const number = re => { const m = text.match(re); return m ? +m[1] : null; };
   const side = /\bunder\b|\bu\s?\d/.test(text) ? 'under' : 'over';
   const over = number(/\b(?:over|under|o|u)\s?(\d+(?:\.\d+)?)/), plus = number(/(\d+(?:\.\d+)?)\+/);
@@ -5644,7 +5651,7 @@ function evenImage(img) {
   x.putImageData(d, 0, 0); return c;
 }
 async function parseShot(file) {
-  const [img] = await Promise.all([createImageBitmap(file), loadSport('NFL')]); await Promise.race([Promise.allSettled([loadHockey(), typeof loadBaseball === 'function' && loadBaseball()]), new Promise(r => setTimeout(r, 6000))]); // hockey and baseball names come from their own files
+  const [img] = await Promise.all([createImageBitmap(file), loadSport('NFL')]); await Promise.race([Promise.allSettled([results ? 0 : getJson('/results.json').then(d => { results = d; resultsAt = Date.now(); }), loadHockey(), typeof loadBaseball === 'function' && loadBaseball()]), new Promise(r => setTimeout(r, 6000))]); // hockey and baseball names come from their own files
   // Up to four looks at the picture, each prepared differently. Stop at the first one with nothing missing
   const shaky = b => b.warn.length || !b.book || !b.odds || b.worked && !b.promo || b.legs.some(l => !l.sure), texts = [];
   let best = null;
@@ -5687,10 +5694,10 @@ function quickScan(s) {
   if (editing || !s.legs.length || s.status === 'Cashed out' && !(s.payout > 0)) return false;
   const placed = s.placed || day();
   const legs = s.legs.map((l, i) => {
-    const n = l.need, hit = (l.sure || n) && l.sport ? readLeg({ sport: l.sport, placed }, n ? `${n.name} ${n.type} over 1.5` : l.text) : null;
+    const n = l.need, hit = (l.sure || n) && l.sport ? readLeg({ sport: l.sport, placed, done: s.status !== 'Open', dated: !!s.placed }, n ? `${n.name} ${n.type} over 1.5` : l.text) : null, mk = s.status !== 'Open' && l.mark ? { mk: l.mark } : {};
     if (hit && n) return { ...hit.pick, line: null, need: true, text: `${n.name} ${n.type}`, odds: null };
-    if (hit) return { ...hit.pick, odds: l.odds || null };
-    return { typed: true, text: l.text, subject: l.text, sport: l.sport || 'Other', game: 'n' + Date.now() + i, type: 'Other', side: '', line: null, isPlayer: false, odds: l.odds || null };
+    if (hit) return { ...hit.pick, ...mk, odds: l.odds || null };
+    return { typed: true, text: l.text, subject: l.text, sport: l.sport || 'Other', game: 'n' + Date.now() + i, type: 'Other', side: '', line: null, isPlayer: false, ...mk, odds: l.odds || null };
   });
   reset(); qReset(); dropDraft(); Object.assign(FB, { q: '', sel: null, form: false });
   const unsure = new Set(s.warn), check = [!s.book && 'the sportsbook', (!s.odds || unsure.has('odds')) && 'the odds', (s.stake == null || unsure.has('stake')) && 'the stake', unsure.has('legs') && s.said && `the picks (the slip says ${s.said}, I found ${legs.length})`, legs.some(p => p.typed) && 'any pick that won’t track', unsure.has('many') && 'that this is only one bet'].filter(Boolean).join(', ');
@@ -10097,6 +10104,7 @@ function qBtn() {
   if (mode === 'rr' && Q.legs.length > rrMax) return `Remove ${Q.legs.length - rrMax} to make a round robin`; if (mode === 'rr' && !rrCombos().length) return 'Choose a size';
   if (mode && !Q.legs.every(p => p.odds)) return 'Add odds to every leg'; if (!mode && (!o || Math.abs(o) < 100)) return 'Choose the odds'; if (!(s > 0)) return 'Choose a stake';
   if (mode === 'singles') return `Add ${Q.legs.length} bets<small>${n(u * Q.legs.length)}u in all</small>`; if (mode === 'rr') { const l = rrCombos(); return `Add round robin<small>${l.length} bets, ${n(u * l.length)}u in all</small>`; }
+  if (Q.status !== 'Open') return `Add as ${Q.status.toLowerCase()}<small>${n(u)}u at ${signed(o)}</small>`;
   return `Add bet<small>${Q.bonus ? 'Bonus ' : ''}${n(u)}u at ${signed(o)} to win ${n((qPays(o, s) - (Q.bonus ? 0 : s)) / unitOf())}u</small>`;
 }
 const qReady = () => !Q.legs.some(p => p.need) && qStake() > 0 && (qMode() ? Q.legs.every(p => p.odds) && (qMode() !== 'rr' || rrCombos().length > 0) : Math.abs(qOdds() || 0) >= 100);
@@ -10168,7 +10176,7 @@ async function saveQuick() {
   if (!o || Math.abs(o) < 100) { const el = $('.qodds'); if (!$('.oddschips')) $('#qodds')?.focus(); el?.scrollIntoView({ behavior: calm.matches ? 'instant' : 'smooth', block: 'center' }); for (const x of [el, $('.oddschips')]) if (x) { x.classList.remove('nudge'); void x.offsetWidth; x.classList.add('nudge'); } return say('Tap your price, or type it in.'); } if (!(stake > 0)) return say('Enter a stake.'); if (Q.legs.some(p => p.need)) { $('[data-qneed]')?.focus(); return say('Fill in the missing number.'); } if (qSaving) return; if (Q.dupOk !== true && slipDup()) { Q.dupOk = true; buzz(); setTimeout(() => tapped.delete(document.querySelector('[data-qsave]')), 350); return say('You already have this bet. Tap once more to add it again.'); } qSaving = true;
   const b_ = document.querySelector('[data-qsave]'); if (b_) { b_.disabled = true; b_.textContent = 'Saving…'; }
   const mkt = p0 => p0.typed ? 'Other' : TD_TYPES.includes(p0.type) ? p0.type : p0.isPlayer ? 'Player prop' : p0.type === 'Moneyline' ? 'Moneyline' : p0.type === 'Spread' ? 'Spread / line' : 'Total (over/under)';
-  const rowOf = (legs, odds, payout, more) => { const sports = [...new Set(legs.map(p => p.sport))]; return { placed: Q.placed || day(), book: Q.book, sport: sports.length > 1 ? 'Multiple' : sports[0], type: legs.length < 2 ? 'Straight' : 'Parlay', legs: legs.map(p => p.text + (legs.length > 1 && p.odds ? ` @ ${signed(p.odds)}` : '')).join('\n'), odds, stake, payout, status: Q.status, bonus: Q.bonus, promo: '', boost: 0, promoval: 0, market: mkt(legs[0]), category: '', subcategory: '', stars: null, notes: Q.note.slice(0, 1500), picks: JSON.stringify(legs.filter(p => !p.typed).map(p => { let x = null; try { x = p.isPlayer && p.type !== 'Anytime TD' && p.line != null && legProj(p); } catch {} return x ? { ...p, pj: +x.value.toFixed(2) } : p; })), ...more }; };
+  const rowOf = (legs, odds, payout, more) => { const sports = [...new Set(legs.map(p => p.sport))]; return { placed: Q.placed || day(), book: Q.book, sport: sports.length > 1 ? 'Multiple' : sports[0], type: legs.length < 2 ? 'Straight' : 'Parlay', legs: legs.map(p => p.text + (legs.length > 1 && p.odds ? ` @ ${signed(p.odds)}` : '')).join('\n'), odds, stake, payout, status: Q.status, bonus: Q.bonus, promo: '', boost: 0, promoval: 0, market: mkt(legs[0]), category: '', subcategory: '', stars: null, notes: Q.note.slice(0, 1500), ...(Q.status !== 'Open' && legs.length > 1 && legs.every(p => p.mk) ? { legres: Object.fromEntries(legs.map(p => [p.text, p.mk])) } : {}), picks: JSON.stringify(legs.filter(p => !p.typed).map(({ mk, ...p }) => { let x = null; try { x = p.isPlayer && p.type !== 'Anytime TD' && p.line != null && legProj(p); } catch {} return x ? { ...p, pj: +x.value.toFixed(2) } : p; })), ...more }; };
   const l = mode === 'rr' ? rrCombos() : [], rr = 'rr-' + (crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2)), scanPay = Q.scan?.payout != null && (Q.status === 'Cashed out' || Q.scan.n === n && Q.scan.odds === o && Q.scan.stake === stake && (Q.scan.promo || '') === (Q.bonus ? 'Bonus bet' : Q.promo) && +(Q.scan.pct || 0) === qBoost());
   const row_ = mode === 'singles' ? Q.legs.map(p => rowOf([p], p.odds, comboPays([p], stake))) : mode === 'rr' ? l.map(c => rowOf(c, comboOdds(c), comboPays(c, stake), { ladder: rr, subcategory: `Round robin by ${[...Q.sizes].sort((a, b) => a - b).filter(k => k < n).join('s, ')}s` })) : rowOf(Q.legs, o, scanPay ? Q.scan.payout : qPays(o, stake), { type: qType(), promo: Q.bonus ? '' : Q.promo, boost: qBoost() });
   let error; try { ({ error } = await within(sb.from('bets').insert(row_))); } catch (err) { error = err; } finally { qSaving = false; }
