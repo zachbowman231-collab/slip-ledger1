@@ -259,6 +259,14 @@ function numbersHit(subs, props, now) {
 }
 
 /* alerts */
+// A followed player's posted line has moved well off where it opened. One notice per player, game and stat
+const MOVE = { points: 2, rebounds: 1, assists: 1, 'passing yards': 10, 'rushing yards': 5, 'receiving yards': 5, receptions: 1 };
+function followMoved(subs, props, now) {
+  const out = []; for (const x of subs) if (x.p?.num !== false) for (const n of Array.isArray(x.p?.fw) ? x.p.fw.slice(0, 12) : []) {
+    if (!Array.isArray(n) || typeof n[2] !== 'string') continue; for (const [game, l] of Object.entries(props?.[n[0]] || {})) { const row = l?.[n[1]], at = Date.parse(props.when?.[game]); if (!row || !(at > now)) continue;
+      for (const [cat, by] of Object.entries(MOVE)) { const v = row[cat]; if (!Array.isArray(v) || !Number.isFinite(v[0]) || !Number.isFinite(v[1]) || Math.abs(v[0] - v[1]) < by) continue; out.push([x.u, 'num', `qf${n[1]}-${game}-${cat.replace(/[^a-z]/g, '').slice(0, 14)}`, `${n[2].slice(0, 30)}: line ${v[0] > v[1] ? 'up' : 'down'}`, `${cat.charAt(0).toUpperCase() + cat.slice(1)} is ${v[0]}, opened ${v[1]}.`]); break; } }
+  } return out;
+}
 // Phone alerts. The grading rules below are the same ones the app uses. This part only reads bets and sends notices
 const NOBACK = /yards|longest|TD|double/i, TD_TYPES = ['Anytime TD', 'First TD', '2+ TDs'];
 const YD = 'rushing.rushingYards', RY = 'receiving.receivingYards';
@@ -483,9 +491,11 @@ async function alertRun(env, ctx, now) {
   out.push(...alertsFrom(work.bets, marks));
   out.push(...boostsEnding(work.subs, now));
   // Every 20 minutes or so, once the app's own lines file could have changed
-  if (slot % 9 === 1 && !turn.length && env.ASSETS && work.subs.some(x => x.p?.num !== false && x.p?.nm?.length)) try { const r = await env.ASSETS.fetch(new Request('https://app/props.json')); if (r.ok) out.push(...numbersHit(work.subs, await r.json(), now)); } catch (err) { console.log('numbers', err.message); }
+  if (slot % 9 === 1 && !turn.length && env.ASSETS && work.subs.some(x => x.p?.num !== false && (x.p?.nm?.length || x.p?.fw?.length))) try { const r = await env.ASSETS.fetch(new Request('https://app/props.json')); if (r.ok) { const p = await r.json(); out.push(...numbersHit(work.subs, p, now), ...followMoved(work.subs, p, now)); } } catch (err) { console.log('numbers', err.message); }
   // Every half hour, on a turn that never looks at live games: anyone on an upcoming bet who has been ruled out
   if (slot % 15 === 7 && soon.size) for (const sp of ['NFL', 'NBA', 'NHL', 'MLB']) { const l = [...soon.values()].filter(x => x[1].sport === sp); if (!l.length) continue; try { const d = await espn(`${BASE}${PATHS[sp]}/injuries`, 300), gone = {}; for (const t of d.injuries || []) for (const i of t.injuries || []) if (/^(out|doubtful|injured reserve)/i.test(i.status || '')) gone[String(i.athlete?.displayName || '').toLowerCase()] = i.status; for (const [u, p] of l) { const s = gone[String(p.subject).toLowerCase()]; if (s) out.push([u, 'out', `o${p.playerId}-${p.game}`, `${p.subject}: ${s}`, `You have ${p.text}`]); } } catch (err) { console.log('injuries', err.message); } }
+  // Followed players who've been ruled out, once for each status
+  if (slot % 15 === 7) for (const sp of ['NFL', 'NBA', 'NHL', 'MLB']) { const l = work.subs.filter(x => x.p?.out).flatMap(x => (Array.isArray(x.p.fw) ? x.p.fw.slice(0, 12) : []).filter(n => Array.isArray(n) && n[0] === sp).map(n => [x.u, n])); if (!l.length) continue; try { const d = await espn(`${BASE}${PATHS[sp]}/injuries`, 300), gone = {}; for (const t of d.injuries || []) for (const i of t.injuries || []) if (/^(out|doubtful|injured reserve)/i.test(i.status || '')) gone[String(i.athlete?.displayName || '').toLowerCase()] = i.status; for (const [u, n] of l) { const s = gone[String(n[2]).toLowerCase()]; if (s) out.push([u, 'out', `qo${n[1]}-${s.replace(/[^a-z]/gi, '')}`, `${n[2]}: ${s}`, 'A player you follow']); } } catch (err) { console.log('injuries', err.message); } }
   // Tuesdays, about 90 minutes before the first NBA game
   const et = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', hour12: false }).formatToParts(new Date(now)), part = t => et.find(x => x.type === t)?.value;
   if (part('weekday') === 'Tue' && +part('hour') >= 12 && slot % 5 === 0 && !turn.length && work.subs.some(x => x.p?.king)) try { const d = etDate(now), b = await espn(`${BASE}${PATHS.NBA}/scoreboard?dates=${d.replace(/-/g, '')}`, 600), first = Math.min(...(b.events || []).map(e => Date.parse(e.date))); if (first > now && first - now < 95 * 6e4) for (const u of new Set(work.subs.map(x => x.u))) out.push([u, 'king', 'k' + d, 'King of the Court', 'Opt in at DraftKings before tip-off, if you want in tonight.']); } catch {}
