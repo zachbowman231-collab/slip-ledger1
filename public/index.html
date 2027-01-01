@@ -2482,6 +2482,8 @@ select{color:var(--ink);background-image:linear-gradient(45deg,transparent 50%,v
 #vsbox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:start}#vsbox>:is(.crhead,.wklast){grid-column:1/-1}
 [data-tab="Account"]:not([hidden]){display:block;columns:2;column-gap:16px}[data-tab="Account"]>section{break-inside:avoid}
 }
+/* Nothing under 12px. Chart text is sized a hair up because the drawing shrinks to fit a phone */
+@media(max-width:899px){.bchart :is(.opp,.tick),.pchart .tick,.dotc text{font-size:12.4px}.pchart .mk{font-size:12.6px}.gauge text.s{font-size:13.4px}}.board>small,.pack small,.rkcf small,.form10 u{font-size:12px}
 </style>
 
 </head><body class="booting">
