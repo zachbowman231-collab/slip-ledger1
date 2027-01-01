@@ -2433,9 +2433,39 @@ header h1{word-spacing:.12em}
 .fsearch input{border:1px solid var(--mute);min-height:52px}.fsearch input:focus{border-color:var(--ink);outline:2px solid var(--ink);outline-offset:-2px}.fsearch button{width:52px;min-height:52px}
 .fjump{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}.fjump button{flex:none}
 .scan>span .ic{width:28px;height:28px}:is(.wacts,.bxbtn,.dpacts,.cacts) .ic{width:16px;height:16px;vertical-align:-3px}.lbar u .ic{width:14px;height:14px}.pick b:is(.w,.l){font-weight:600}.pick b.w{color:var(--win)}.pick b.l{color:var(--loss)}
+/* ===== The band: header, page tabs and the Home scoreboard are one dark surface ===== */
+header{justify-content:flex-start;padding-left:16px;border-bottom:0;box-shadow:none}
+header h1{font:700 24px/32px var(--num);text-transform:none;letter-spacing:0;word-spacing:.06em}
+#findb{left:auto;right:96px}#bell{right:52px}
+body[data-screen=Home]>header,body:not([data-screen])>header,body[data-screen=""]>header{background-color:var(--deep)}
+/* Page tabs are index tabs: the page you are on is cut from the same paper as the page */
+#app>#subnav{margin:-8px -12px 12px;padding:4px 8px 0;gap:0;border:0;border-radius:0!important;background:radial-gradient(circle at 50% 50%,var(--bulb) 0 1px,transparent 1.4px) 0 0/7px 7px,var(--deep);top:var(--hh,46px)!important}
+#app>#subnav>button{min-height:44px;padding:8px;border-radius:0!important;color:#ffffffc4;font-weight:600}
+#app>#subnav>button.on{color:var(--ink);font-weight:700}
+#app>#subnav:before{top:4px;bottom:0;border-radius:8px 8px 0 0;background:var(--bg);box-shadow:inset 0 3px var(--hot)}
+body[data-pat=Clean] #subnav{background:var(--deep)}body[data-pat=Lines] #subnav{background:repeating-linear-gradient(90deg,#ffffff14 0 1px,transparent 1px 28px),var(--deep)}body[data-pat=Stripes] #subnav{background:repeating-linear-gradient(115deg,#ffffff0b 0 10px,transparent 10px 26px),var(--deep)}
+/* Home opens on the scoreboard, edge to edge */
+#ticker{-webkit-mask-image:none!important;mask-image:none!important}body[data-screen=Home] #ticker{max-width:none;padding:0 16px;background:var(--deep);border-top:1px solid #ffffff1f}
+#ticker button,#ticker button *{color:#fff!important}#ticker button{border-right-color:#ffffff29!important}#ticker button small{color:#ffffffb8!important}
+#home>.summary:first-child{margin:-8px -12px 16px;border-radius:0;border:0;border-top:1px solid #ffffff1f;border-bottom:3px solid var(--hot);box-shadow:none;padding:16px}
+/* Settled bets are entered in the ledger: joined, ruled rows. Open bets stay loose slips */
+#app .brow:not(.Open){margin:0;border-radius:0;border-width:0 1px 1px;background:var(--card);box-shadow:none}
+#app :not(.brow:not(.Open))+.brow:not(.Open),#app .brow:not(.Open):first-child{border-top-width:1px;border-radius:8px 8px 0 0}
+#app .brow:not(.Open):not(:has(+.brow:not(.Open))){border-radius:0 0 8px 8px;margin-bottom:8px}
+#app :not(.brow:not(.Open))+.brow:not(.Open):not(:has(+.brow:not(.Open))),#app .brow:not(.Open):only-child{border-radius:8px}
+#app .brow:not(.Open)>summary em{border-left:0}#app .brow:not(.Open)>summary em:before,#app .brow:not(.Open)>summary em:after{display:none}
+#app .brow:not(.Open)>summary>span{padding:8px 0}#app .brow:not(.Open)>summary b{font-weight:600}
+/* A colored edge only ever names a sportsbook or a team table, never decorates a box */
+#app :is(.prow,.wklast,.needbtn,.ins,.scanned,.signal,.pwout,.sthead,.card.info){border-left-width:0}#app :is(.wklast,.needbtn,.signal,.card.info){border-left:1px solid var(--line)}#app .prow{padding-left:0}.sdr:before{display:none}#app .sdr{padding-left:0}
+.rct .rcs>button{padding-left:8px;padding-right:8px}.rct .rcs.md5{flex:1 0 172px}.rct .rcs:not(.md5){flex:0 1 auto;min-width:0}.rct .rcs>button{font-size:14px}
+.mgrid table{border-spacing:0 1px}.mgrid td{border-radius:0;font-weight:600}.mgrid tr>td+td{border-left:1px solid var(--card)}
+/* Quieter type: size leads, weight follows */
+#app h2,#sheet h3{font-weight:600}.dayhd{font-weight:600}#subnav2 button.on{font-weight:600}
+select{color:var(--ink);background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%)}
 /* Desktop: the side panel stays where it adds something, and pages use the width */
 @media(min-width:1000px){
-#tabbar{padding-top:0}#tabbar:before{content:"Slip Ledger";display:flex;align-items:center;height:var(--hh,49px);padding:0 12px;margin-bottom:4px;font:700 20px/1 var(--num);text-transform:uppercase;letter-spacing:.01em;color:var(--ink)}#tabbar button:hover{background:var(--soft)}
+#app>#subnav{margin:0 -12px 16px;padding:4px 4px 0;grid-column:1/-1;box-shadow:0 0 0 100vmax var(--deep)!important;clip-path:inset(0 -100vmax)}#app>#subnav>button{flex:0 0 auto;padding:8px 20px}main{padding-top:0}#home>.summary:first-child{margin:8px 0 16px;border-radius:8px;border-bottom-width:3px}#app>#side{grid-row:2/span 30;top:calc(var(--hh,46px) + 60px);max-height:calc(100vh - 120px)}body[data-screen=Home] #app>#side{grid-row:1/span 30;padding-top:8px}
+#tabbar{padding-top:0;background:var(--deep);border-right:1px solid #ffffff1f}#tabbar button{color:#ffffffc4}#tabbar button.on,#tabbar .plus.on,#tabbar button:hover{color:#fff;background:#ffffff14}#tabbar:before{content:"Slip Ledger";display:flex;align-items:center;height:var(--hh,49px);padding:0 12px;margin-bottom:4px;font:700 20px/1 var(--num);word-spacing:.06em;color:#fff}body[data-screen=Home]>header h1{visibility:hidden}
 :is(.rvr,.brow>summary,.lrow,.hubpick,.cwg button,#subnav2 button,.cutseg button):hover{background-color:color-mix(in srgb,var(--ink) 4%,transparent)}
 #app:not([hidden]):has(>:is([data-tab="My stats"],[data-tab="Account"],[data-tab="Leaderboard"],[data-tab="Versus"],[data-tab="Whiteboard"]):not([hidden])){grid-template-columns:minmax(0,1fr)}
 #app:has(>:is([data-tab="My stats"],[data-tab="Account"],[data-tab="Leaderboard"],[data-tab="Versus"],[data-tab="Whiteboard"]):not([hidden]))>#side{display:none}
@@ -3706,7 +3736,7 @@ function paintSketch() { $('#wsvg').innerHTML = (B.strokes.length ? sketchSvg(sk
 const standings = () => people.filter(p => inCrew(p.id)).map(p => ({ p, s: stats(bets.filter(b => b.user_id === p.id && inPeriod(b))) })).map(r => ({ ...r, u: r.s.net / (+r.p.unit || 10) })).sort((a, b) => b.u - a.u);
 function podium() {
   const rows = standings();
-  return `<div class="podium-card"><h2>Leaderboard <small>${period}</small></h2><div class="podium">${[1, 0, 2].map(i => rows[i] ? `<div class="p${i + 1}">${ava(rows[i].p.id)}<b>${esc(rows[i].p.name)}</b><span>${rows[i].u > 0 ? '+' : ''}${rows[i].u.toFixed(2)}u</span><i>${i + 1}<small>${rows[i].s.rec}</small></i></div>` : '<div></div>').join('')}</div>${rows.slice(3, 8).map((r, i) => `<p>${i + 4}. ${esc(r.p.name)} <b>${r.u.toFixed(2)}u</b></p>`).join('')}<button data-go="Leaderboard">Full rankings →</button></div>`;
+  return `<div class="podium-card"><h2>Leaderboard <small>${period}</small></h2><div class="podium">${[1, 0, 2].map(i => rows[i] ? `<div class="p${i + 1}">${ava(rows[i].p.id)}<b>${esc(rows[i].p.name)}</b><span>${rows[i].u > 0 ? '+' : ''}${rows[i].u.toFixed(2)}u</span><i>${i + 1}<small>${rows[i].s.rec}</small></i></div>` : '<div></div>').join('')}</div>${rows.slice(3, 8).map((r, i) => `<p>${i + 4}. ${esc(r.p.name)} <b>${r.u.toFixed(2)}u</b></p>`).join('')}<button data-go="Leaderboard">Full rankings</button></div>`;
 }
 $('#app').insertAdjacentHTML('beforeend', '<aside id="side" aria-label="Group leaderboard and feed"></aside>');
 function side() {
@@ -3806,7 +3836,7 @@ $('#mainpick').before($('#c-sport'));
 /* TD Bar */
 $('#td').insertAdjacentHTML('beforebegin', '<section class="tdfind"><h2>Find a TD scorer</h2><div id="tdpick"></div><div id="tdslip"></div></section>');
 const tdLegs = () => legEls().map(el => split(el.value)[0]).filter(x => / TDs?$/.test(x));
-function tdSlip() { const l = tdLegs(); $('#tdslip').innerHTML = l.length ? `${l.map(x => `<p>${sportIc('NFL')} ${esc(x)}</p>`).join('')}<button class="go" data-finish="1">Finish ${l.length > 1 ? 'parlay' : 'bet'} →</button>` : ''; }
+function tdSlip() { const l = tdLegs(); $('#tdslip').innerHTML = l.length ? `${l.map(x => `<p>${sportIc('NFL')} ${esc(x)}</p>`).join('')}<button class="go" data-finish="1">Finish ${l.length > 1 ? 'parlay' : 'bet'}</button>` : ''; }
 picker($('#tdpick'), { sport: () => 'NFL', types: () => TD_TYPES, playersOnly: true, hint: 'Search an NFL player', button: 'Add to TD slip', add: p => { f.sport.value = 'NFL'; addToSlip(p); tdSlip(); } });
 
 /* Round robin: several sizes, live preview, one graded ticket */
@@ -4167,7 +4197,7 @@ async function weather(box) {
 }
 
 /* App shell: tab bar, Home, Group feed, account, loading screen, undo */
-const VERSION = 'v47'; const BUILD5 = '7ebd65562b';
+const VERSION = 'v48'; const BUILD5 = '8786b59a84';
 const NAV = [['Home', '🏠', ['Home']], ['Bets', '🎟️', ['Bets', 'Saved', 'Futures', 'Cal', 'Scores', 'Notepad']], ['Add', '＋', ['Add bet', 'The TD Bar', 'Ladders', 'Write note', 'Add note']], ['Research', '🔬', ['Research', 'Picks', 'Spots', 'Tiers', 'Crowns', 'Heat', 'Parlays', 'Record', 'Compare', 'Lines', 'Matchups', 'News', 'Notes']], ['Group', '👥', ['Whiteboard', 'Pick', 'Coop', ...((d => d > '2026-12-25' && d < '2027-03-01' ? ['Bracket'] : []))(new Date().toLocaleDateString('en-CA')), 'Feed', 'Leaderboard', 'Versus']], ['Me', '👤', ['My stats', 'Edge', 'Books', 'Promos', 'Goals', 'Cards', 'Account']]];
 const LABEL = { Cal: 'Calendar', Coop: 'Group parlay', Heat: 'Hot and cold', 'Add bet': 'Bet', 'Write note': 'Research note', 'Add note': 'Like', 'The TD Bar': 'TD Bar', 'My stats': 'Stats', Bets: 'Placed', Saved: 'Likes', Books: 'Balances', Research: 'Players', Spots: 'Standouts', Crowns: 'Jackpots', Tiers: 'Safe/Risky', Matchups: 'Defense', Record: 'Track record', Edge: 'My edge', Pick: 'Daily pick', Whiteboard: 'Board', Picks: 'Today' }, TITLE = { Home: 'Slip Ledger', Add: 'Add' }, lastSub = {}, openRows = new Set();
 // Research pages sit in four groups: the top row picks a group, the row under it picks the page
@@ -4229,9 +4259,9 @@ function home() {
   <div class="seg5 gl" data-gl="hl"><button data-hl="Open" class="${homeList === 'Open' ? 'on' : ''}">Live (${open.length})</button><button data-hl="Done" class="${homeList === 'Done' ? 'on' : ''}">Settled</button></div>
   ${hotNow ? '' : needBtn}
   ${hotNow ? '' : '<div id="livenow"></div>'}
-  <div class="rows">${list || (homeList === 'Open' && hotIds.size ? '<p class="hint">All your open bets are playing now. They’re up top.</p>' : '') || `<div class="empty">${ic('ticket')}<p>${homeList === 'Open' ? (hotIds.size ? 'All your open bets are playing now, up top.' : 'No live bets right now.') : 'Nothing settled yet.'}</p><button class="go" data-go="Add bet">Add a bet</button></div>`}</div>${more > 0 ? `<button class="wide" data-homeall="1">See ${more} more →</button>` : ''}
+  <div class="rows">${list || (homeList === 'Open' && hotIds.size ? '<p class="hint">All your open bets are playing now. They’re up top.</p>' : '') || `<div class="empty">${ic('ticket')}<p>${homeList === 'Open' ? (hotIds.size ? 'All your open bets are playing now, up top.' : 'No live bets right now.') : 'Nothing settled yet.'}</p><button class="go" data-go="Add bet">Add a bet</button></div>`}</div>${more > 0 ? `<button class="wide" data-homeall="1">See ${more} more</button>` : ''}
   ${fold('desk', 'Research desk', 'Soft matchups', `<div id="desk">${folds.has('desk') ? deskHtml() : ''}</div>`)}
-  ${fold('perf', 'Performance', `${money(s.net)} · ${s.rec}`, `<section class="perf5"><h2>Performance</h2><button class="weekbtn" data-recap="${new Date().getDay() === 1 ? 1 : 0}">${ic('send')}<span><b>${new Date().getDay() === 1 ? 'Last week' : 'This week'} in one picture</b><small>Your record, best hit and more, ready to share</small></span>${ic('go')}</button>${(m => m === 11 || m === 0 ? `<button class="weekbtn year" data-recap="year">${ic('trophy')}<span><b>Your ${recapSpan('year').title} in one picture</b><small>Month by month, best hit and longest streak</small></span>${ic('go')}</button>` : '')(new Date().getMonth())}${seasonCard()}<nav id="periods3">${periodBtns()}</nav><div class="big ${cls(s.net)}">${money(s.net)}</div>${s.rec} · ROI ${s.roi}${chart(mine.filter(inPeriod))}<button data-go="My stats">All stats →</button></section>`)}
+  ${fold('perf', 'Performance', `${money(s.net)} · ${s.rec}`, `<section class="perf5"><h2>Performance</h2><button class="weekbtn" data-recap="${new Date().getDay() === 1 ? 1 : 0}">${ic('send')}<span><b>${new Date().getDay() === 1 ? 'Last week' : 'This week'} in one picture</b><small>Your record, best hit and more, ready to share</small></span>${ic('go')}</button>${(m => m === 11 || m === 0 ? `<button class="weekbtn year" data-recap="year">${ic('trophy')}<span><b>Your ${recapSpan('year').title} in one picture</b><small>Month by month, best hit and longest streak</small></span>${ic('go')}</button>` : '')(new Date().getMonth())}${seasonCard()}<nav id="periods3">${periodBtns()}</nav><div class="big ${cls(s.net)}">${money(s.net)}</div>${s.rec} · ROI ${s.roi}${chart(mine.filter(inPeriod))}<button data-go="My stats">All stats</button></section>`)}
   <div class="duo">${podium()}</div>${playHtml()}`;
   try { homeArrange(); } catch (err) { console.error(err); }
   tryH(homeLook);
@@ -4628,7 +4658,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter') e.target.clos
 function matchSheet(id) {
   const v = views[id]; if (!v) return;
   const rows = allowedGames(v.opp, v.mp, v.keys), m = rankOf(allowed(v.mp, v.keys), v.opp);
-  openSheet(`<h3>${esc(v.opp)} vs ${v.mp}s · ${esc(R.cat)}</h3><p>${ordinal(m.at + 1)} most of ${m.n} teams, ${m.avg.toFixed(1)} a game.</p>${rankStrip(allowed(v.mp, v.keys), v.opp)}<table><tr><th>Date<th>Offense<th>Allowed</tr>${rows.slice(0, 12).map(r => `<tr><td>${new Date(r.date).toLocaleDateString([], { month: 'numeric', day: 'numeric' })}<td>${esc(r.off)}<td>${+r.v.toFixed(1)}`).join('')}</table>${isLong(v.keys) ? '<p class="hint">Longest single play each game, from the players on current rosters.</p>' : `<button class="go wide" data-soft="${v.opp}|${v.mp}|${mkey(v.keys[0])}">Full matchup table →</button>`}`);
+  openSheet(`<h3>${esc(v.opp)} vs ${v.mp}s · ${esc(R.cat)}</h3><p>${ordinal(m.at + 1)} most of ${m.n} teams, ${m.avg.toFixed(1)} a game.</p>${rankStrip(allowed(v.mp, v.keys), v.opp)}<table><tr><th>Date<th>Offense<th>Allowed</tr>${rows.slice(0, 12).map(r => `<tr><td>${new Date(r.date).toLocaleDateString([], { month: 'numeric', day: 'numeric' })}<td>${esc(r.off)}<td>${+r.v.toFixed(1)}`).join('')}</table>${isLong(v.keys) ? '<p class="hint">Longest single play each game, from the players on current rosters.</p>' : `<button class="go wide" data-soft="${v.opp}|${v.mp}|${mkey(v.keys[0])}">Full matchup table</button>`}`);
 }
 for (const n of [1, 2, 3]) MCOLS.NFL['WR' + n] = MCOLS.NFL.WR;
 $('#research').addEventListener('input', e => {
@@ -5189,7 +5219,7 @@ let noteSport = 'NFL';
 function drawNote() {
   $('#nsports').innerHTML = ['NFL', 'NBA', 'NHL', 'NCAAF', 'NCAAB', 'MLB', 'Soccer', 'Other'].map(x => `<button data-nsport="${x}" class="${x === noteSport ? 'on' : ''}">${sportIc(x)} ${x}</button>`).join('');
   const s = getSlip();
-  $('#nrecent').innerHTML = s.length ? `<h4 class="zone">Latest likes</h4>${s.slice(-3).reverse().map(x => `<p class="mini">♥ ${esc(x.pick.text)}${x.odds ? ` (${esc(x.odds)})` : ''}</p>`).join('')}<button data-nav="Saved" class="wide">See all ${s.length} likes →</button>` : '';
+  $('#nrecent').innerHTML = s.length ? `<h4 class="zone">Latest likes</h4>${s.slice(-3).reverse().map(x => `<p class="mini">♥ ${esc(x.pick.text)}${x.odds ? ` (${esc(x.odds)})` : ''}</p>`).join('')}<button data-nav="Saved" class="wide">See all ${s.length} likes</button>` : '';
 }
 picker($('#npick'), {
   sport: () => noteSport, hint: 'Player, team or any pick', button: 'Save like', typed: true,
@@ -5261,7 +5291,7 @@ function drawSaved() {
   (!s.length ? '<div class="empty">' + ic('heart5') + '<p>Tap a heart in Research, or add one yourself. Likes don’t count in your record.</p><button data-nav="Research">Open Research</button></div>' :
     Object.entries(groups).map(([name, l]) => `<h4 class="zone">${name}</h4>${l.map(noteCard).join('')}`).join('') + (!shown.length ? '<p>No likes match.</p>' : '') +
     (past.length ? `<details id="pastnotes" ${pastOpen ? 'open' : ''}><summary>Past likes (${past.length})</summary>${past.slice(0, 60).map(noteCard).join('')}<button data-clearpast="1">Remove all past likes</button></details>` : '') +
-    (next.length ? `<div class="sbar"><span><b>${on.length}</b> picked</span><button class="go" data-sbuild="1" ${on.length ? '' : 'disabled'}>Place as ${on.length > 1 ? 'parlay' : 'bet'} →</button><button data-spost="1" ${on.length ? '' : 'disabled'} aria-label="Post to the group whiteboard">Post</button><button data-sharelikes="1" ${on.length ? '' : 'disabled'} aria-label="Share by text">Text</button></div>` : ''));
+    (next.length ? `<div class="sbar"><span><b>${on.length}</b> picked</span><button class="go" data-sbuild="1" ${on.length ? '' : 'disabled'}>Place as ${on.length > 1 ? 'parlay' : 'bet'}</button><button data-spost="1" ${on.length ? '' : 'disabled'} aria-label="Post to the group whiteboard">Post</button><button data-sharelikes="1" ${on.length ? '' : 'disabled'} aria-label="Share by text">Text</button></div>` : ''));
   if (at) { const e = $('#nfind'); e?.focus(); e?.setSelectionRange(e.value.length, e.value.length); }
 }
 $('#saved5').addEventListener('input', e => {
@@ -6020,7 +6050,7 @@ function drawNews() {
 function headlinesHtml() {
   if (!me) return ''; const hs = ['NFL', 'NBA', 'NHL', 'NCAAF', 'NCAAB', 'Betting']; hs.forEach(loadNews);
   const names = myNames(), l = mixNews(hs.flatMap(x => newsBox[x]?.list || []).map(a => [a, aboutMine(a, names)]).sort((x, y) => y[0].at - x[0].at)).sort((x, y) => !!y[1] - !!x[1]).slice(0, 2);
-  return l.length ? `<section class="heads"><h2>Headlines</h2>${l.map(x => newsItem(x[0], x[1], true)).join('')}<button class="wide" data-nav="News">All news →</button></section>` : '';
+  return l.length ? `<section class="heads"><h2>Headlines</h2>${l.map(x => newsItem(x[0], x[1], true)).join('')}<button class="wide" data-nav="News">All news</button></section>` : '';
 }
 document.addEventListener('click', e => {
   const d = e.target.closest?.('button')?.dataset; if (!d) return;
@@ -7909,7 +7939,7 @@ function hubHtml() {
   if (!pals.length && !bd.l.length) return `<section class="hub"><h2>Your group</h2>${hubPick()}<button class="hubinv" data-invite="1">${ic('group')}<span><b>Bring your friends in</b><small>See each other’s picks and share notes. Takes a minute</small></span>${ic('go')}</button></section>`;
   return `<section class="hub"><h2>Your group${pals.length ? `<span class="hubfaces">${pals.slice(0, 5).map(p => ava(p.id)).join('')}</span>` : ''}</h2>${fmHome()}${hubPick()}
   <div class="hubwb" style="--paper:${PAPER[k]};color:${INK[k]}"><button data-nav="Whiteboard">${n ? `<b>${esc((poll ? 'Poll: ' + poll.q : isSketch(n.body) ? 'New drawing' : n.body).slice(0, 140))}</b><small>${who(n.user_id)} · ${agoText(n.created_at)}${bd.fresh > 1 ? ` · ${bd.fresh} new notes` : bd.fresh ? ' · new' : ''}</small>` : '<b>The board is empty</b><small>Write the first note for the group</small>'}</button><button class="hubpen" data-hubnote="1" aria-label="Write on the whiteboard">${ic('note')}</button></div>
-  ${hubRest(feed.length ? `<div class="hubfeed">${feed.join('')}<button class="link" data-nav="Feed">Open the feed →</button></div>` : '')}</section>`;
+  ${hubRest(feed.length ? `<div class="hubfeed">${feed.join('')}<button class="link" data-nav="Feed">Open the feed</button></div>` : '')}</section>`;
 }
 document.addEventListener('click', e => { if (!e.target.closest?.('[data-hubnote]')) return; B.at = 'group'; B.mode = 'Note'; tab = 'Whiteboard'; render(); scrollTo({ top: 0, behavior: 'instant' }); $('#note')?.focus(); });
 DRAWS.Whiteboard = [...(DRAWS.Whiteboard || []), boardSeen];
@@ -8264,7 +8294,7 @@ document.addEventListener('click', e => {
 /* On Home, once you've made your own daily pick: what friends picked and why. Two at most, so it stays short */
 function hubPals() {
   const d = etOf(Date.now()), l = dpRead().filter(x => x.d === d && people.some(p => p.id === x.u)); if (!l.some(x => x.u === me.id)) return ''; const f = l.filter(x => x.u !== me.id && inCrew(x.u)).sort((a, b) => !!b.why - !!a.why || b.id - a.id);
-  return f.slice(0, 2).map(x => { const r = dpGrade(x), n = tagsOf(x.id).reply.length; return `<button class="hubpal" data-hubpal="${x.id}">${ava(x.u)}<span><b>${who(x.u)}</b> picked ${esc(x.p.text)}${x.why ? `<small>${esc(x.why)}</small>` : ''}</span><em class="${r === 'W' ? 'w' : r === 'L' ? 'l' : ''}">${r === 'W' ? 'Won' : r === 'L' ? 'Lost' : n ? n + (n === 1 ? ' reply' : ' replies') : ''}</em></button>`; }).join('') + (f.length > 2 ? `<button class="link" data-nav="Pick">${f.length - 2} more ${f.length > 3 ? 'picks' : 'pick'} →</button>` : '');
+  return f.slice(0, 2).map(x => { const r = dpGrade(x), n = tagsOf(x.id).reply.length; return `<button class="hubpal" data-hubpal="${x.id}">${ava(x.u)}<span><b>${who(x.u)}</b> picked ${esc(x.p.text)}${x.why ? `<small>${esc(x.why)}</small>` : ''}</span><em class="${r === 'W' ? 'w' : r === 'L' ? 'l' : ''}">${r === 'W' ? 'Won' : r === 'L' ? 'Lost' : n ? n + (n === 1 ? ' reply' : ' replies') : ''}</em></button>`; }).join('') + (f.length > 2 ? `<button class="link" data-nav="Pick">${f.length - 2} more ${f.length > 3 ? 'picks' : 'pick'}</button>` : '');
 }
 document.addEventListener('click', e => { const id = e.target.closest?.('[data-hubpal]')?.dataset.hubpal; if (!id) return; DPS.talk = +id; tab = 'Pick'; render(); setTimeout(() => document.querySelector(`[data-dptalk="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'instant' }), 400); });
 
