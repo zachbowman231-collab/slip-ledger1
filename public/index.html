@@ -4145,7 +4145,7 @@ function loadResearchData() {
     props && Date.now() - propsAt < 6e5 ? 0 : loadProps(), loadKept(),
     results ? 0 : getJson('/results.json').then(d => { results = d; resultsAt = Date.now(); }).catch(() => {}),
     research ? 0 : getJson('/research.json').then(d => { raw = unpackLogs(d); researchError = ''; }).catch(() => { researchError = navigator.onLine === false ? 'You look offline. Research will load when you’re back.' : 'Research didn’t load. Tap a tab to try again.'; })
-  ]).then(() => { if (raw) { try { addFresh(raw, results); } catch (err) { console.error(err); } research = addLongest(raw); raw = null; } matchupsAsked = true; hkMerge(); setTimeout(loadHockey, 1200); setTimeout(quietBaseball, 1900); setTimeout(warmAll, 2300); setTimeout(savePicks, 3000); }).finally(() => { dataWait = null; });
+  ]).then(() => { if (raw) { try { addFresh(raw, results); } catch (err) { console.error(err); } research = addLongest(raw); raw = null; } matchupsAsked = true; hkMerge(); setTimeout(() => hkWanted() && loadHockey(), 1200); setTimeout(quietBaseball, 1900); setTimeout(warmAll, 2300); setTimeout(savePicks, 3000); }).finally(() => { dataWait = null; });
 }
 // If you use Research, its numbers load quietly a few seconds after the app opens, so the first tap isn't a wait
 let warmed = false;
@@ -4160,7 +4160,8 @@ async function openResearch() {
   smartOpen(); freshSlate();
   if (!research) { paint($('#research'), SKELETON); if (rvView() === 'best' && tab === 'Research') loadToday().then(() => { const h = !research && tab === 'Research' && tdFirst(); if (h) paint($('#research'), h); }); }
   await loadResearchData();
-  if (!me || !RTABS.includes(tab)) return;
+  if (!HK.data && (R.sport === 'NHL' || tab === 'Record')) { if (R.sport === 'NHL' && tab !== 'Record') paint($('#research'), SKELETON); const wait = loadHockey(); if (R.sport === 'NHL') await wait; }
+  if (!me || !RTABS.includes(tab)) return; if (R.sport === 'NHL' && !HK.on) { R.sport = 'NBA'; R.date = R.game = ''; say('Hockey didn’t load. Try again in a few minutes.'); }
   smartOpen(); freshSlate(); drawResearch(); tdOpen(); freshInjuries(R.sport); oddsStatus(); if (tab === 'Research' || tab === 'Record') setTimeout(checkSpots, tab === 'Record' ? 60 : 1500); checkChanges();
 }
 $('#matchups').addEventListener('change', e => { const k = e.target.dataset.m; if (k) { M[k] = e.target.value; drawMatchups(); } });
@@ -6859,6 +6860,8 @@ async function savePicks() {
   if (!me || PS.busy || !research || !props || !matchups || document.hidden || asOf) return; PS.busy = true;
   try {
     await loadPicks(); if (!PS.list || !me) return; const d = etOf(Date.now()); let sent = false;
+    // The first phone each day still saves the group's hockey list before the games
+    if (!HK.data && !PS.list.some(x => x.d === d && x.s === 'NHL') && rosterFile?.NHL?.games?.some(g => etOf(g[1]) === d && !begun(g))) await loadHockey();
     for (const sp of pkSports()) { const key = d + sp; if (PS.list.some(x => x.d === d && x.s === sp) || PS.tried[key] > Date.now() - 9e5) continue; await freshInjuries(sp); if (!me) return; await new Promise(r => setTimeout(r, 40)); const x = dayPicks(sp); PS.tried[key] = Date.now(); if (!x) continue; const body = JSON.stringify(x); if (body.length > 1950) continue; const { error } = await within(sb.from('posts').insert({ board: PKB, body, color: '' })); if (!error) sent = true; }
     if (sent) { await loadPicks(true); if (tab === 'Tiers' && !typing()) drawTiers(); if (tab === 'Home') drawTonight(); }
   } catch (err) { console.error(err); } finally { PS.busy = false; }
@@ -6951,7 +6954,7 @@ const apNote = () => { if (!oddsInfo.ready || !oddsInfo.sgo) return ''; const l 
 document.addEventListener('click', e => { const id = e.target.closest?.('[data-apget]')?.dataset.apget; if (!id || tab !== 'Tiers') return; const g = tierPicks(TR.sport).games.find(x => x[0] === id); if (g) apLoad(TR.sport, g); });
 /* Hockey. It has its own data file and its own job, and it's folded in here once that file loads. Without it everything else works as before */
 const HK = { on: false, data: null, wait: null, bad: 0 }, HKPOS = { FWD: 'F', DFN: 'D', GOL: 'Goalie' };
-const rsports = () => ['NFL', 'NBA', ...(HK.on ? ['NHL'] : []), ...(MLBX.on && !['Lines', 'Record'].includes(tab) ? ['MLB'] : [])];
+const rsports = () => ['NFL', 'NBA', ...(HK.on || !HK.data && Date.now() - HK.bad > 3e5 && rosterFile?.NHL?.games?.some(g => !begun(g)) ? ['NHL'] : []), ...(MLBX.on && !['Lines', 'Record'].includes(tab) ? ['MLB'] : [])];
 // Replayed on this season's games: these shifts bring each hockey chance in line with how often it really happened
 const HKADJ = { 'shots on goal': -.11, points: -.16, goals: -.36, assists: -.28, saves: .2 }, HKRISK = { 'shots on goal': 1, points: 1, goals: 1, assists: 1, saves: 1 };
 const HKROLE = { 'shots on goal': [['shotsTotal'], 1.2], points: [['points'], .35], goals: [['shotsTotal'], 1.2], assists: [['assists'], .25], saves: [['shotsAgainst'], 15] }, roleOf = cat => (R.sport === 'NHL' ? HKROLE : R.sport === 'MLB' ? MBROLE : ROLE)[cat];
@@ -6984,11 +6987,14 @@ function hkMerge() {
     HK.on = !!(research?.NHL && matchups?.NHL && rosterFile?.NHL?.games?.length && state.NHL === 'ok');
   } catch (err) { console.error(err); HK.on = false; }
 }
+// Hockey is a big file, so it only loads for people with NHL on their bets, likes or follows. Every screen that shows NHL asks for it too
+const hkWanted = () => !!me && (R.sport === 'NHL' || tab === 'Record' || bets.some(b => b.user_id === me.id && b.status === 'Open' && (b.sport === 'NHL' || picksOf(b).some(p => p.sport === 'NHL'))) || getSlip().some(x => x.pick.sport === 'NHL') || getFollows().some(x => x.sp === 'NHL'));
 function loadHockey() {
   if (!me || HK.data || Date.now() - HK.bad < 3e5) return Promise.resolve();
-  return HK.wait ||= Promise.all([getJson('/hockey.json'), loadSport('NFL')]).then(([d]) => { HK.data = readHockey(d); hkMerge(); if (HK.on && me && !typing()) { if (RTABS.includes(tab)) drawResearch(); else if (tab === 'Tiers') drawTiers(); else if (tab === 'Spots') drawSpots(); else if (tab === 'Crowns') drawCrowns(); } setTimeout(savePicks, 1500); }).catch(() => { HK.bad = Date.now(); }).finally(() => { HK.wait = null; });
+  return HK.wait ||= Promise.all([getJson('/hockey.json'), loadSport('NFL')]).then(([d]) => { HK.data = readHockey(d); hkMerge(); if (HK.on && me && !typing()) { if (RTABS.includes(tab)) drawResearch(); else if (tab === 'Tiers') drawTiers(); else if (tab === 'Spots') drawSpots(); else if (tab === 'Crowns') drawCrowns(); else if (tab === 'Heat') drawHeat(); } setTimeout(savePicks, 1500); }).catch(() => { HK.bad = Date.now(); }).finally(() => { HK.wait = null; });
 }
 DRAWS['Add bet'] = [...(DRAWS['Add bet'] || []), () => { if (!HK.data) setTimeout(loadHockey, 1500); }];
+for (const t of ['Tiers', 'Heat']) DRAWS[t].push(() => { if (!HK.data) setTimeout(() => tab === t && loadHockey(), 600); });
 /* Hat tricks. Built from the goals projection. Replayed over 55 nights it expected 14.5 hat tricks and there were 15 */
 const hatMemo = new Map(), pois3 = l => 1 - Math.exp(-l) * (1 + l + l * l / 2);
 function hatOdds(games) {
@@ -9084,7 +9090,7 @@ document.addEventListener('click', e => {
 /* Research opens on what's next: a sport with games still to come today, yours first when more than one is on */
 let rUsed = 0; const rLeft = sp => (rosterFile?.[sp]?.games || []).filter(g => !begun(g) && localDay(g[1]) === day());
 function smartOpen() {
-  if (homedIn || !rosterFile) return; homedIn = true; rUsed = Date.now(); const n = {}, mine = {}, on = rsports().filter(sp => sp !== 'MLB' || MLBX.on), soon = sp => (rosterFile[sp]?.games || []).filter(g => !begun(g)).map(g => +new Date(g[1])).sort((a, b) => a - b)[0] || Infinity;
+  if (homedIn || !rosterFile) return; homedIn = true; rUsed = Date.now(); const n = {}, mine = {}, on = rsports().filter(sp => sp === 'NHL' ? HK.on : sp !== 'MLB' || MLBX.on), soon = sp => (rosterFile[sp]?.games || []).filter(g => !begun(g)).map(g => +new Date(g[1])).sort((a, b) => a - b)[0] || Infinity;
   for (const p of myLegs().concat(bets.filter(b => b.user_id === me.id && b.status === 'Open').flatMap(picksOf))) if (p.isPlayer && CATS[p.sport]?.some(c => c[0] === p.type)) { n[p.sport] = (n[p.sport] || 0) + 1; const k = p.sport + '|' + p.type; mine[k] = (mine[k] || 0) + 1; }
   const live = on.filter(sp => rLeft(sp).length), sp = live.length ? live.sort((a, b) => (n[b] || 0) - (n[a] || 0) || soon(a) - soon(b))[0] : [...on].sort((a, b) => soon(a) - soon(b))[0]; if (!sp || soon(sp) === Infinity) return;
   R.sport = sp; R.date = R.game = ''; const top = Object.entries(mine).filter(x => x[0].startsWith(sp + '|') && x[1] >= 3).sort((a, b) => b[1] - a[1])[0], cat = top?.[0].split('|')[1] || (CATS[sp].some(c => c[0] === R.cat) ? '' : CATS[sp][0][0]); if (cat) { const g = GROUPS[sp].find(x => x[1](cat)); if (g) Object.assign(R, { cat, group: g[0] }); }
