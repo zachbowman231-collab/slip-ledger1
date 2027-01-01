@@ -2717,7 +2717,7 @@ let arriving = 0;
 function arrive() {
   tourMaybe();
   if (calm.matches) return; const app = $('#app'); app.classList.add('arrive'); clearTimeout(arriving); arriving = setTimeout(() => app.classList.remove('arrive'), 1300);
-  requestAnimationFrame(() => { const el = [...document.querySelectorAll('.hero5,#summary .big')].find(x => x.offsetParent), m = el && /^([+−-]?)(\d+(?:\.\d+)?)(u)$/.exec(el.textContent.trim()); if (!m || !+m[2]) return; const end = +m[2], dp = (m[2].split('.')[1] || '').length, last = el.textContent, t0 = performance.now(), tick = t => { if (!el.isConnected) return; const k = Math.min(1, (t - t0) / 650), v = end * (1 - (1 - k) ** 3); el.textContent = k < 1 ? m[1] + v.toFixed(dp) + m[3] : last; if (k < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+  requestAnimationFrame(() => { const el = [...document.querySelectorAll('.hero5,#summary .big')].find(x => x.offsetParent), m = el && /^([+−-]?)(\d+(?:\.\d+)?)(u)$/.exec(el.textContent.trim()); if (!m || !+m[2]) return; const end = +m[2], dp = (m[2].split('.')[1] || '').length, last = el.textContent, t0 = performance.now(), tick = t => { if (!el.firstChild || !el.isConnected) return; const k = Math.min(1, (t - t0) / 650), v = end * (1 - (1 - k) ** 3); el.firstChild.data = k < 1 ? m[1] + v.toFixed(dp) + m[3] : last; if (k < 1) requestAnimationFrame(tick); }; el.textContent = last; requestAnimationFrame(tick); }); // changing the text in place keeps the rest of the page from being measured again every frame
 }
 const periodBtns = () => { seasonStart(); return PERIODS.map((p, i) => [p, ['Today', 'Yest.', '7d', '30d', '1y', 'All'][i]]).flatMap(x => x[0] !== '365 days' ? [x] : seasonOn() ? [['Season', seasonYr()]] : [x]).map(([p, t]) => `<button class="${p === period ? 'on' : ''}" data-span="${p}" aria-label="${p === 'Season' ? 'Since ' + seasonDay(gd.fresh) : p}">${t}</button>`).join(''); };
 // A part-circle that fills toward a goal
@@ -10046,7 +10046,8 @@ const fadeRows = () => { if (fading) return; fading = requestAnimationFrame(() =
   for (const [e, right, left, to] of l) { if (Math.abs(e.scrollLeft - to) > 1) e.scrollLeft = to; if (e.classList.contains('more-r') !== right) e.classList.toggle('more-r', right); if (e.classList.contains('more-l') !== left) e.classList.toggle('more-l', left); }
 }); };
 addEventListener('scroll', fadeRows, { capture: true, passive: true }); addEventListener('resize', fadeRows);
-new MutationObserver(fadeRows).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-screen'] });
+// A number or clock changing its text can't change which rows run over
+new MutationObserver(l => l.some(m => m.type !== 'childList' || [...m.addedNodes, ...m.removedNodes].some(n => n.nodeType === 1)) && fadeRows()).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-screen'] });
 let headH = 0; const putHead = () => { const h = $('header').offsetHeight; if (h !== headH) document.documentElement.style.setProperty('--hh', (headH = h) + 'px'); }, setHead = window.ResizeObserver ? () => { if (!headH) putHead(); } : putHead;
 if (window.ResizeObserver) new ResizeObserver(putHead).observe($('header')); addEventListener('resize', putHead); setInterval(() => { if (me && !document.hidden) drawScores(); }, 6e4);
 
@@ -11246,7 +11247,9 @@ function calHtml(rows) {
   return `<h3>Do the chances hold up?</h3><div class="calib">${l.map(([n, p, h]) => { const said = Math.round(100 * p / n), hit = Math.round(100 * h / n); return `<div><span>Said ${said}%</span><i><u style="width:${hit}%"></u><em style="left:${said}%"></em></i><b>${hit}%</b></div>`; }).join('')}</div><p class="hint">The bar is how often it really hit, and the mark is what the app said. Closer together is better. This doesn’t test sportsbook lines, which are set by people who know all of this too.</p>`;
 }
 // Did the projection lean the right way against real posted lines?
-function bookTest(sp) {
+let btMemo = {};
+const bookTest = sp => { const k = [keptLines, props, research?.[sp], matchups, matchups?.[sp], rosterFile?.[sp]?.players, new Date().getHours()], m = btMemo[sp]; if (m && m.k.every((x, i) => x === k[i])) return m.x; const x = bookTest_(sp); btMemo[sp] = { k, x }; return x; };
+function bookTest_(sp) {
   const games = {}; for (const [id, g] of Object.entries(keptLines?.[sp] || {})) games[id] = [g[0], g[1]]; for (const [id, ps] of Object.entries(props?.[sp] || {})) if (!games[id] && props.when?.[id] && new Date(props.when[id]) < Date.now()) games[id] = [props.when[id], Object.fromEntries(Object.entries(ps).map(([k, c]) => [k, Object.fromEntries(Object.entries(c).map(([n, v]) => [n, n === 'Anytime TD' ? v[3] : v[0]]))]))];
   const x = { games: 0, w: 0, l: 0, n: 0, mine: 0, book: 0, td: [0, 0, 0, 0], all: [0, 0], by: {}, side: {}, gap: {} }; if (!Object.keys(games).length || !research?.[sp] || !matchups) return x; const by = new Map(rosterFile[sp].players.map(p => [String(p[3]), p]));
   for (const [t, people_] of Object.values(games).slice(-80)) { let any = false; for (const [pid, cats] of Object.entries(people_)) {
