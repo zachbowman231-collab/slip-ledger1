@@ -2400,7 +2400,8 @@ header h1{word-spacing:.12em}
 .g4n{font-weight:400;font-size:14px;line-height:20px}.g4l{font-weight:700;font-size:16px;line-height:20px;text-wrap:balance}
 .g4c .why{padding:0;background:none;border-radius:0;font-size:14px;line-height:18px;-webkit-line-clamp:3;color:var(--ink)}.g4c .why .ic{width:14px;height:14px;color:var(--mute)}
 .g4c .spark{position:relative;height:32px;margin:auto 0 4px;padding-top:0}.g4c .spark s{position:absolute;left:0;right:0;border-top:1.5px dashed var(--ink);text-decoration:none}
-.g4c .spark i{border-radius:2px 2px 0 0}.g4c .spark s{z-index:1}.g4p{align-content:stretch}.g4c .why{-webkit-line-clamp:2}
+.g4c .spark i{border-radius:2px 2px 0 0}.g4c .spark s{z-index:1}.g4p{align-content:stretch}.mbar u{background:var(--ink)!important}.cols3[style*="--n:14"] b{font-size:12px}
+#app .fchips small{opacity:1;color:var(--mute)}#app .fchips .on small{color:inherit}
 /* Green and red mean results, so a side you could take stays ink */
 :is(#app,#sheet) em:is(.over,.under){color:inherit}
 .wkvs strong.w{color:#5fe0a8}.wkvs strong.l{color:#ff9aab}
@@ -2417,12 +2418,25 @@ header h1{word-spacing:.12em}
 #app .weekbtn:not(.grp){background:var(--card);color:var(--ink);border:1px solid var(--line)}#app .weekbtn:not(.grp) b{color:var(--ink);font-size:16px}#app .weekbtn:not(.grp) small{color:var(--mute);opacity:1}#app .weekbtn:not(.grp) .wgo{color:var(--mute)}
 .cols3 b.z{color:var(--mute);font-weight:600}.rtp .lvsw{margin:0 0 4px}.yrn b{white-space:nowrap}
 @media(max-width:374px){.yrn span:first-child{flex:1.35}.yrn b{font-size:24px}}
+/* Bets: the list is added up like a ledger page, ruled under the total */
+.btot{display:flex;justify-content:space-between;gap:12px;padding:8px 12px 12px;margin:0 0 4px;border:1px solid var(--line);border-radius:8px;background:var(--card)}.btot small{display:block;font-size:12px;line-height:16px;color:var(--mute)}.btot b{font:700 20px/24px var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}.btot span:last-child{text-align:right}.btot span:last-child b{text-decoration:underline double 1px;text-underline-offset:.22em}.btot b.w{color:var(--win)}.btot b.l{color:var(--loss)}
+.expo[hidden],#expo[hidden]{display:none}
+/* Grading */
+#sheet .grade .Won{background:#17794f;color:#fff}#sheet .grade .Lost{background:#b0304a;color:#fff}#sheet .grade .Push{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+#app i.hot{background:var(--up)}#app i.cold{background:var(--dn)}
+/* One flat color per result, in every chart */
+#gy stop{stop-color:var(--up)}#gn stop{stop-color:var(--dn)}:is(#app,#sheet) .alts i.hot{background:var(--up)}:is(#app,#sheet) .alts i.cold{background:var(--dn)}.streak.hot{background:#b8400f}.streak.cold{background:#2a4f8f}
+#levels i,#levels u{background-image:none}
+/* Login */
+#app~#auth h2,#auth h2{justify-content:flex-start;font:700 20px/24px "Slip Text",system-ui,sans-serif}#auth h2:before{display:none}body:has(#auth:not([hidden])) :is(#findb,#bell,#mebtn){display:none}#auth{max-width:440px;margin:24px auto}
 /* Add bet */
 .fsearch input{border:1px solid var(--mute);min-height:52px}.fsearch input:focus{border-color:var(--ink);outline:2px solid var(--ink);outline-offset:-2px}.fsearch button{width:52px;min-height:52px}
 .fjump{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}.fjump button{flex:none}
 .scan>span .ic{width:28px;height:28px}:is(.wacts,.bxbtn,.dpacts,.cacts) .ic{width:16px;height:16px;vertical-align:-3px}.lbar u .ic{width:14px;height:14px}.pick b:is(.w,.l){font-weight:600}.pick b.w{color:var(--win)}.pick b.l{color:var(--loss)}
 /* Desktop: the side panel stays where it adds something, and pages use the width */
 @media(min-width:1000px){
+#tabbar{padding-top:0}#tabbar:before{content:"Slip Ledger";display:flex;align-items:center;height:var(--hh,49px);padding:0 12px;margin-bottom:4px;font:700 20px/1 var(--num);text-transform:uppercase;letter-spacing:.01em;color:var(--ink)}#tabbar button:hover{background:var(--soft)}
+:is(.rvr,.brow>summary,.lrow,.hubpick,.cwg button,#subnav2 button,.cutseg button):hover{background-color:color-mix(in srgb,var(--ink) 4%,transparent)}
 #app:not([hidden]):has(>:is([data-tab="My stats"],[data-tab="Account"],[data-tab="Leaderboard"],[data-tab="Versus"],[data-tab="Whiteboard"]):not([hidden])){grid-template-columns:minmax(0,1fr)}
 #app:has(>:is([data-tab="My stats"],[data-tab="Account"],[data-tab="Leaderboard"],[data-tab="Versus"],[data-tab="Whiteboard"]):not([hidden]))>#side{display:none}
 #app:has(>[data-tab="Feed"]:not([hidden])) #side .feed-card,#home .podium-card{display:none}
@@ -5156,9 +5170,14 @@ function drawBets() {
   const passes = (b, skip) => Object.keys(sets).every(k => k === skip || sets[k][BF[k]](b));
   $('#bfilters').innerHTML = Object.entries(sets).map(([key, set]) => `<div class="fchips">${Object.keys(set).map(k => `<button data-bf="${key}" data-v="${esc(k)}" class="${BF[key] === k ? 'on' : ''}"${key === 'book' && k !== 'All' ? ` style="--bk:${bk(k)}"` : ''}>${key === 'book' && k !== 'All' ? '<i class="dot"></i>' : ''}${esc(k === 'All' ? { status: 'All', type: 'All types', cat: 'All props', book: 'All books' }[key] : k)} <small>${mine.filter(b => set[k](b) && passes(b, key)).length}</small></button>`).join('')}</div>`).join('');
   tidyFilters(); drawExpo(); wakeGrades();
+  for (const r of $('#bfilters').children) { const on = r.querySelector('.on'); if (on && on.offsetLeft > 60) r.scrollLeft = on.offsetLeft - 60; } // the filter in use stays in view
   const q = BF.q.toLowerCase(), list = mine.filter(b => passes(b) && (b.legs + ' ' + b.book).toLowerCase().includes(q));
   const sig = JSON.stringify(BF); if (sig !== betSig) { betSig = sig; betMax = 40; }
-  const srt = betSort && BF.status === 'Live'; $('#blist').innerHTML = (BF.status === 'All' || BF.status === 'Live' ? midBtn() : '') + sortBar(mine) + ((srt ? sortOpen(list.slice(0, 200)) : dayRows(list.slice(0, betMax), 'b', list)) + (!srt && list.length > betMax ? `<button class="wide" data-morebets="1">Show more (${list.length - betMax} left)</button>` : '')) || (bets.some(b => b.user_id === me.id) ? '<div class="empty">' + ic('ticket') + '<p>No bets match these filters.</p></div>' : '<div class="empty">' + ic('ticket') + '<p>Your bets will live here. Add one and it’s tracked live, then graded for you.</p><button class="go" data-nav="Add bet">Add your first bet</button></div>'); $('#bets5').classList.toggle('none', !bets.some(b => b.user_id === me.id));
+  $('#expo').hidden = !['All', 'Live'].includes(BF.status);
+  // What the bets on screen add up to, counted the same way as Stats. Round robins are opened up so the sum is exact
+  const sum_ = BF.status === 'Live' ? null : stats(list.flatMap(b => b.ladder?.startsWith('rr-') ? rrGroup(b.ladder) : [b]));
+  const totals = sum_ && sum_.rec !== '0-0-0' ? `<div class="btot" role="group" aria-label="Totals for the bets shown"><span><small>Record</small><b>${sum_.rec}</b></span><span><small>Staked</small><b>${(sum_.risk / unitOf()).toFixed(1)}u</b></span><span><small>ROI</small><b>${sum_.roi}</b></span><span><small>Profit</small><b class="${Math.abs(sum_.net / unitOf()) < .005 ? '' : cls(sum_.net)}">${signedUnits(sum_.net)}</b></span></div>` : '';
+  const srt = betSort && BF.status === 'Live'; $('#blist').innerHTML = totals + ((BF.status === 'All' || BF.status === 'Live' ? midBtn() : '') + sortBar(mine) + ((srt ? sortOpen(list.slice(0, 200)) : dayRows(list.slice(0, betMax), 'b', list)) + (!srt && list.length > betMax ? `<button class="wide" data-morebets="1">Show more (${list.length - betMax} left)</button>` : ''))) || (bets.some(b => b.user_id === me.id) ? '<div class="empty">' + ic('ticket') + '<p>No bets match these filters.</p></div>' : '<div class="empty">' + ic('ticket') + '<p>Your bets will live here. Add one and it’s tracked live, then graded for you.</p><button class="go" data-nav="Add bet">Add your first bet</button></div>'); $('#bets5').classList.toggle('none', !bets.some(b => b.user_id === me.id));
 }
 
 /* Notes: things you like but haven't bet */
@@ -6013,7 +6032,7 @@ $('#app').insertAdjacentHTML('beforeend', '<div data-tab="News" hidden><div id="
 
 
 /* Log in: only what you need, in plain words */
-$('#auth h2').textContent = 'Welcome'; $('#af').classList.add('login');
+$('#auth h2').textContent = 'Log in to Slip Ledger'; $('#af').classList.add('login');
 $('#af [name=name]').hidden = true; $('#af [name=password]').placeholder = 'Password'; $('#af [name=password]').autocomplete = 'current-password'; $('#af [name=email]').autocomplete = 'email';
 $('#af button[value=up]').addEventListener('click', e => {
   const n = $('#af [name=name]'); if (!n.hidden) return;
