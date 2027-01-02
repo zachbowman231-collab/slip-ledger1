@@ -2523,9 +2523,52 @@ body.dark{--thumb:#39404c;--lift:0 1px 2px #0006}
 #app :is(#subnav2,#props5,.seg5).gl:before,#sheet .seg5.gl:before{display:block;top:4px;bottom:4px;height:auto;border-radius:9px;background:var(--thumb);box-shadow:var(--lift)}
 :is(#app,#sheet) :is(.seg5,.slmode,#subnav2,.rvbar)>button:focus-visible{outline:3px solid var(--hot);outline-offset:-3px}
 :is(#app,#sheet) .seg5>button small{display:block;font-weight:400;font-size:var(--t1);color:var(--mute)}#app .seg5>button:has(small){flex-direction:column;gap:0;padding:4px 10px}
-#tabbar .thumb{background:var(--ink)}#tabbar button.on:not(.plus){color:var(--ink)}#tabbar button.on path{fill:color-mix(in srgb,var(--ink) 14%,transparent)}
+@media(max-width:999px){#tabbar .thumb{background:var(--ink)}#tabbar button.on:not(.plus){color:var(--ink)}#tabbar button.on path{fill:color-mix(in srgb,var(--ink) 14%,transparent)}}
 #app .rpanel #props5 button{opacity:1}#app .sdb{display:flex;gap:6px}#app .sdb button{flex:1;padding:0 6px}
 #app #t-Spots .odd:not(.on),#app .sbpairs button:not(.on){background:var(--go)!important;color:var(--ongo);box-shadow:none!important}#app #t-Spots .odd small{color:inherit}
+/* One sticky row of chips */
+#app .rct{display:flex;flex-wrap:nowrap;gap:var(--s1);margin:0 -12px;padding:0 var(--s3);overflow-x:auto;scrollbar-width:none}#app .rct::-webkit-scrollbar{display:none}
+#app .rct .rcs{display:flex;flex:none;gap:var(--s1);padding:0;border:0;background:none;border-radius:0!important}
+#app .rct .rcs>button,#app .rct .rcw,#app .rtp .sbt{flex:none;display:flex;align-items:center;justify-content:center;gap:var(--s1);min-height:44px;min-width:44px;width:auto;margin:0;padding:0 10px;border:0;border-radius:var(--r)!important;background:var(--card);color:var(--ink);font:600 var(--t2)/1 "Slip Text",system-ui,sans-serif;box-shadow:inset 0 0 0 1px var(--edge);white-space:nowrap}
+#app .rct .rcs>button:not(.on):has(.ic,svg,img){padding:0}
+#app .rct .rcs>button.on{background:var(--fill);color:var(--onfill);box-shadow:none}#app .rct .rcs>button b,#app .rct .rcs>button>span{font:inherit}
+#app .rct .rcw.on{box-shadow:inset 0 0 0 2px var(--ink)}#app .rct .rcw .ic{width:20px;height:20px;transition:transform .2s}#app .rct .rcw.on .ic:last-child:not(:first-child){transform:rotate(180deg)}
+#app .rct .rcw em{min-width:20px;height:20px;padding:0 6px;display:grid;place-items:center;border-radius:10px;background:var(--fill);color:var(--onfill);font:700 var(--t1)/1 var(--num)}
+.rcn{flex:none;align-self:center;font-size:var(--t2);color:var(--mute)}
+#rgames,#cchips,#lgames,#mchips,.stick5{position:sticky;top:calc(var(--hh,46px) + 56px);z-index:8;margin:calc(-1*var(--s3)) -12px var(--s1);padding:var(--s2) var(--s3);background:var(--bg)}
+#mchips .rpanel{margin:0}#app .rtp{margin:var(--s2) 0 0;max-height:52vh;overflow-y:auto;border-radius:var(--r3);box-shadow:var(--lift)}#app .rtp .rchips,#app .rtp .chipline{flex-wrap:wrap;overflow:visible;margin:0;padding:0;mask:none;-webkit-mask:none}#app .rtp .rchips small{margin-left:6px;font-weight:400}#rtf .chipline,#app .rtp .chipline{margin-top:var(--s3)!important}#app .rtp .sbt{margin:0}
+#app .rct .rcw .ic:last-child:not(:first-child){width:14px;height:14px}
+/* Last games as bars, the same everywhere */
+.b10{position:relative;display:flex;align-items:flex-end;gap:2px;width:72px;height:24px}.b10 i{position:relative;flex:1;min-width:0;border-radius:2px 2px 0 0;background:var(--dn)}.b10 i.y{background:var(--up)}.b10 i.p{background:#8a99a6}
+.b10 s{position:absolute;z-index:1;left:0;right:0;height:0;border-top:1.5px dashed var(--ink);text-decoration:none}
+.b10.big{width:auto;height:72px;gap:5px;margin:22px 38px 0 0}.b10.big i{border-radius:3px 3px 0 0}.b10 em{position:absolute;bottom:calc(100% + 3px);left:-6px;right:-6px;text-align:center;font:600 13px/1 var(--num)}.b10 u{position:absolute;left:calc(100% + 6px);top:-9px;font:700 15px/16px var(--num);text-decoration:none}
+.b10.big em{text-shadow:0 0 3px var(--card),0 0 3px var(--card);z-index:2}
+.b10w{display:flex;align-items:center;gap:var(--s2);margin-top:6px}.b10w small{font-size:var(--t1)!important;line-height:1.25;color:var(--mute)}.b10w small b{display:block;font:600 var(--t1)/1.3 "Slip Text",system-ui,sans-serif;color:var(--ink)}
+.sdx .b10w{flex-direction:column;align-items:flex-start;gap:3px;margin:0}.pill .b10{width:100%;height:20px}.ctable .b10{margin:4px auto 0}
+/* Pick cards, one to a row */
+.g4{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:var(--s3);overflow:visible;scroll-snap-type:none}
+.g4c{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4);border:1px solid var(--line);border-radius:var(--r3);background:var(--card)}.g4c[hidden]{display:none}
+.g4h{display:flex;align-items:flex-start;justify-content:flex-start;gap:var(--s3)}.g4h .jersey{width:60px;height:56px;flex:none;margin:0}.g4t{flex:1;min-width:0;display:grid;gap:2px}
+.g4c .g4n{font-size:var(--t3);font-weight:600;line-height:1.25;color:var(--mute)}.g4c .g4l{font-size:18px;font-weight:700;line-height:1.25}.g4c .g4l em{font-style:normal;color:inherit;background:none;padding:0}.g4c .g4t small{font-size:var(--t2);color:var(--mute);line-height:1.35}.g4c mark,.phead mark{white-space:nowrap}.g4c mark .ic,.phead mark .ic{width:12px;height:12px;margin-right:3px;vertical-align:-1px}
+.g4p{flex:none;display:grid;justify-items:end;grid-template-columns:none}#app .g4h .g4p b{font:700 40px/.95 var(--num);display:block}#app .g4h .g4p small{font:400 var(--t1)/1.3 "Slip Text",system-ui,sans-serif;color:var(--mute)}
+.g4y{font-size:var(--t2);line-height:1.4;margin:0;padding:0;border:0;background:none}.g4y summary{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:44px;margin:-6px 0;padding:0;list-style:none;cursor:pointer;font-weight:400;font-size:var(--t2)}.g4y summary::-webkit-details-marker{display:none}.g4y summary:before,.g4y summary:after{display:none!important}.g4y summary i{flex:none;font-style:normal;font-weight:600;color:var(--felt)}.g4y[open] summary i{opacity:.6}.g4y p{margin:0 0 var(--s2)}.g4y .ic{width:16px;height:16px;margin-right:6px;vertical-align:-3px;color:var(--mute)}
+#app .g4b{display:flex;gap:var(--s2);margin:0;padding:0}#app .g4b .betit{flex:1;min-height:48px;margin:0!important}#app .g4b .heart{width:48px;height:48px;min-height:48px;border-radius:var(--r);font-size:var(--t4)}
+/* A player's page */
+.pclose{display:none}.ln5 b{white-space:nowrap}#app .pline5{grid-template-columns:repeat(4,minmax(0,1fr))}
+#app .prow.open{padding:0 var(--s3)}#app .prow.open .phead{margin:0 -12px;padding:var(--s3)}#app .prow.open .phn{margin:0 -12px var(--s3)!important;padding:0 var(--s3) var(--s4)!important;gap:0;align-items:center}
+#app .phn span:not(.rg){flex:1;padding-left:var(--s2)}#app .phn small{opacity:.92}#app .phn b{font-size:var(--t4)}
+.rul{margin:var(--s3) 0;border:1px solid var(--line);border-radius:var(--r3);overflow:hidden;background:var(--card)}.rulh{display:flex;align-items:baseline;gap:var(--s2);margin:0;padding:var(--s3) var(--s3) var(--s1)}.rulh b{font:700 24px/1 var(--num)}.rulh small{font-size:var(--t2);color:var(--mute)}.rulh .link{margin-left:auto}
+.rul{position:relative}.rul:after{content:"";position:absolute;z-index:2;left:50%;bottom:0;height:11px;width:3px;margin-left:-1.5px;border-radius:2px 2px 0 0;background:var(--ink);pointer-events:none}.rul:before{content:"";position:absolute;left:50%;bottom:0;height:84px;width:46px;margin-left:-23px;border-radius:var(--r) var(--r) 0 0;background:var(--track);pointer-events:none}
+.rult{position:relative;overflow-x:auto;overflow-y:hidden;height:86px;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none}.rult::-webkit-scrollbar{display:none}.rult:focus-visible{outline:3px solid var(--hot);outline-offset:-3px}
+.rulr{position:relative;height:100%;margin:0 50%;background:repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px var(--w)) 0 100%/100% 7px no-repeat}
+#app .rulr button{position:absolute;bottom:0;width:44px;height:86px;min-height:0;margin:0 0 0 -22px;padding:0 0 10px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;border:0;background:none!important;box-shadow:none;color:var(--ink)}.rulr b{font:600 13px/1 var(--num)}.rulr i{width:18px;border-radius:3px 3px 0 0;background:#8a99a6}.rulr i.hot{background:var(--up)}.rulr i.cold{background:var(--dn)}.rulr small{font:400 var(--t1)/1.2 var(--num);color:var(--mute)}
+#app .prow.open .pfoot{position:sticky;bottom:0;z-index:3;margin:auto -12px 0;padding:var(--s3) var(--s3);background:var(--card);border-top:1px solid var(--line)}#app .prow.open .pfoot .betit{flex:1.4;min-height:52px;margin:0!important}#app .prow.open .pfoot .bline{font-size:var(--t2)}
+@media(max-width:999px){
+#app .pclose{display:grid;order:-1}#app .prow.open{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;width:auto;max-width:none;margin:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:0;background:var(--card);-webkit-overflow-scrolling:touch}
+#app .prow.open>*{flex:none}#app .prow.open .phead{position:sticky;top:0;z-index:4;padding-top:calc(var(--s3) + env(safe-area-inset-top))}#app .prow.open .pfoot{padding-bottom:calc(var(--s3) + env(safe-area-inset-bottom))}
+body.pup{overflow:hidden}.swap:has(.prow.open),body.pup [data-tab]{animation:none}.prow.open .pname b{white-space:normal}
+.prow.open .phead .jersey{width:44px!important;height:42px!important}}
+#app .rct .rcs>button{min-width:42px}#app .rct .rcw{padding:0 var(--s2)}#app .rct .rcw[data-rtop=more]{position:sticky;right:0;width:44px}#app .rct .rcw[data-rtop=more]:has(em){width:auto}
 /* v50 end */
 </style>
 
@@ -3105,12 +3148,6 @@ function raceChart(rows) {
   }; document.addEventListener('pointerdown', read, { passive: true }); document.addEventListener('pointermove', read, { passive: true }); }
 // Where one defense sits among all of them
 const rankStrip = (list, team, unit_) => { if (!list || list.length < 8) return ''; const hi = list[0].avg, lo = list.at(-1).avg, x = v => (4 + 92 * (v - lo) / (hi - lo || 1)).toFixed(1), me_ = list.find(t => t.team === team), avg = mean(list.map(t => t.avg)); return me_ ? `<div class="strip32" role="img" aria-label="${esc(team)} allows ${num(me_.avg)}, league average ${num(avg)}"><i class="av" style="left:${x(avg)}%"></i>${list.map(t => `<u class="${t.team === team ? 'on' : ''}" style="left:${x(t.avg)}%"></u>`).join('')}<b style="left:${Math.max(9, Math.min(91, x(me_.avg)))}%">${esc(team)} ${num(me_.avg)}</b><small>${num(lo)}</small><small class="e">${num(hi)}${unit_ ? ' ' + esc(unit_) : ''}</small></div>` : ''; };
-// How often he'd have cleared nearby numbers. Tap one to use it
-function altLines(id, line, v) {
-  const l10 = v.slice(0, 10), step = line >= 120 ? 20 : line >= 45 ? 10 : line >= 18 ? 5 : line >= 8 ? 2 : 1; if (l10.length < 4) return ''; const ls = [-2, -1, 0, 1, 2].map(k => line + k * step).filter(x => x > 0);
-  return `<h4>${R.side === 'under' ? 'Under' : 'Over'} at other lines <small>last ${l10.length}</small></h4><div class="alts">${ls.map(x => { const p = pct(hitRate(l10, x), l10.length); return `<button data-altline="${id}|${x}" class="${x === line ? 'on' : ''}" aria-label="${x}, hit ${p}%"><span><i class="${tone(p)}" style="height:${Math.max(4, p)}%"></i></span><b>${p}%</b><small>${x}</small></button>`; }).join('')}</div>`;
-}
-document.addEventListener('click', e => { const t = e.target.closest?.('[data-altline]'); if (t) { const [id, x] = t.dataset.altline.split('|'); R.lines[id] = +x; drawResearch(); } });
 const meterBar = (v, min, max, tone_ = '') => `<i class="mbar ${tone_}" role="img" aria-label="${pct(v - min, max - min)}% there"><u style="width:${Math.max(0, Math.min(100, 100 * (v - min) / (max - min || 1)))}%"></u></i>`;
 const level = p => Math.floor(Math.sqrt(p / 100)) + 1;
 const rank = p => `Lv ${level(p)} ${['Rookie', 'Sharp', 'All-Pro', 'Legend'][Math.min(Math.floor((level(p) - 1) / 3), 3)]}`;
@@ -3148,6 +3185,7 @@ function render() {
   seasonStart();
   const from = shownTab, to = tab;
   if (from && from !== to) scrolls[from] = scrollY;
+  if (from && from !== to && to === 'Research') RV.came = [from, scrollY, Date.now()]; if (from === 'Research' && from !== to && !wideNow()) dropPlayer();
   mode = sectionOf(tab)[0] === 'Group' ? 'group' : 'me'; restoreSlip();
   const safely = (...list) => list.forEach(draw => { try { draw(); } catch (err) { console.error(err); noteError(err.message); try { pageFail(); } catch {} } });
   document.querySelectorAll('[data-tab]').forEach(d => d.hidden = d.dataset.tab !== tab);
@@ -3177,7 +3215,7 @@ function render() {
   warmResearch();
   if (from !== to) {
     const el = [...document.querySelectorAll('[data-tab]')].find(x => x.dataset.tab === to);
-    if (el) slideIn(el, from ? (order().indexOf(to) > order().indexOf(from) ? 1 : -1) : 0);
+    if (el && !(to === 'Research' && open21 && !wideNow())) slideIn(el, from ? (order().indexOf(to) > order().indexOf(from) ? 1 : -1) : 0);
     shownTab = to; keepPlace();
   }
   glide();
@@ -4130,7 +4168,6 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset, id = t.closest('.prow')?.dataset.id;
   if (d.r) { R[d.r] = d.r === 'span' ? +d.v : d.v; if (d.r === 'sport') { R.date = R.game = ''; await openResearch(); } else drawResearch(); }
-  if (d.step) { R.lines[id] = Math.max(.5, views[id].line + +d.step); drawResearch(); }
 });
 
 /* Upgrade 17: matchup rankings by position */
@@ -4509,22 +4546,20 @@ function playerRows(games) {
     views[id] = { p, game, line, est, opp, mp, m, keys, v, labels: all.map(l => (l[3] === 'A' ? '@' : '') + l[1]), note: `L${span.length}: ${hitRate(span, line)}/${span.length}, avg ${mean(span).toFixed(1)} vs ${opp}` };
     const isSaved = saved.has(pickOf(id).id), isOpen = open21 === id;
     const miss = v.findIndex(x => !hitRate([x], line)), streak = miss < 0 ? v.length : miss, l3 = mean(v.slice(0, 3)), whole = mean(v);
-    let detail = '';
+    let detail = '', top_ = '';
     if (isOpen) {
       const meet = [...all, ...before(research?.[R.sport + '_prev']?.[p[3]])].filter(l => l[1] === opp);
       const table_ = lineStats(p[2]).filter(([k]) => all.some(l => k in l[2])).map(([k, label]) => { const a = all.map(l => l[2][k] || 0); return `<tr><td>${label}<td>${mean(a.slice(0, 5)).toFixed(1)}<td>${mean(a.slice(0, 10)).toFixed(1)}<td>${mean(a).toFixed(1)}`; }).join('');
       const odds = R.odds[id] || '', sits = situations(p, game, all, before(research?.[R.sport + '_prev']?.[p[3]]), mp, keys), sit = sits.find(x => x.k === R.sit?.[id]), sv = sit ? sit.l.map(l => values(l, keys)).slice(0, R.span) : span, sl = sit ? sit.l.map(l => (l[3] === 'A' ? '@' : '') + l[1]) : views[id].labels;
-      const said_ = groupSays(p, R.cat); detail = lvl() === 1 ? lowDetail(p, game, R.cat, line, v, proj, m, opp, `<div class="rchart">${barChart(sv, sl, line, R.side === 'under' && !td, `Last ${span.length} games`)}</div>`, said_, id) : `<div class="pdetail">${ptBar((said_.match(/<button data|<button [^c]/g) || []).length, !palsOf().length)}<div data-pt="chart"${ptOn('chart')}>${td ? '' : slider(id, line, [...v, est])}${sitRow(id, sits, all, keys, line)}<div class="rchart">${barChart(sv, sl, line, R.side === 'under' && !td, sit ? `${sit.n}, last ${sv.length}` : `Last ${span.length} games`)}</div>
-      ${td ? '' : altLines(id, line, v)}
-      <div class="edge"><input data-rodds="${id}" value="${esc(odds)}" placeholder="Odds, -110" aria-label="Your book’s odds" inputmode="text"><span id="edge-${id.replace(/\W/g, '')}">${edgeText(odds, rate(10))}</span></div>${td ? '' : `<button class="gpbtn nmbtn" data-nmopen="${esc([R.sport, p[3], R.cat, R.side === 'under' ? 'under' : 'over', line].join('|'))}">${ic('bell5')}<span><b>Tell me at a number</b><small>Get an alert when his line gets there</small></span>${ic('go')}</button>`}</div>
+      const said_ = groupSays(p, R.cat); top_ = `<div class="rchart">${barChart(sv, sl, line, R.side === 'under' && !td, sit ? `${sit.n}, last ${sv.length}` : `Last ${span.length} games`)}</div>${lvl() === 1 ? '' : sitRow(id, sits, all, keys, line)}${td ? '' : ruler(id, line, v, est)}`; detail = lvl() === 1 ? lowDetail(p, game, R.cat, line, v, proj, m, opp, '', said_, id) : `<div class="pdetail">${ptBar((said_.match(/<button data|<button [^c]/g) || []).length, !palsOf().length)}<div data-pt="chart"${ptOn('chart')}><div class="edge"><input data-rodds="${id}" value="${esc(odds)}" placeholder="Odds, -110" aria-label="Your book’s odds" inputmode="text"><span id="edge-${id.replace(/\W/g, '')}">${edgeText(odds, rate(10))}</span></div>${td ? '' : `<button class="gpbtn nmbtn" data-nmopen="${esc([R.sport, p[3], R.cat, R.side === 'under' ? 'under' : 'over', line].join('|'))}">${ic('bell5')}<span><b>Tell me at a number</b><small>Get an alert when his line gets there</small></span>${ic('go')}</button>`}</div>
       <div data-pt="why"${ptOn('why')}>${sureHtml(R.sport, R.cat, proj)}${lvl() === 3 ? deepHtml(p, game, R.cat, line, all, v, keys, proj) : ''}${forAgainst(p, game, R.cat, line)}${proj ? whyHtml({ type: R.cat, sport: R.sport }, proj) : ''}</div><div data-pt="vs"${ptOn('vs')}>${begun(game) ? '' : `<button class="gpbtn nmbtn" data-cmp="${id}">${ic('compare')}<span><b>Compare with another player</b><small>Side by side, and who I’d lean toward</small></span>${ic('go')}</button>`}${gameKind(p, game, R.cat, keys, mp, opp, all)}<h4>History vs ${esc(opp)}</h4>${meet.length ? meet.map(l => `<p class="meet"><span>${new Date(l[0]).toLocaleDateString([], { month: 'short', day: 'numeric', year: '2-digit' })} ${l[3] === 'A' ? '@' : l[3] === 'H' ? 'vs' : ''} ${esc(opp)}</span><b class="${hitRate([values(l, keys)], line) ? 'w' : 'l'}">${values(l, keys)}</b></p>`).join('') : '<p class="meet">No games against them in the saved data.</p>'}
       ${facedHtml(p, opp, mp, keys)}<table class="avgs"><tr><th>Averages<th>L5<th>L10<th>All ${all.length}</tr>${table_}</table></div>${palsOf().length ? `<div data-pt="grp"${ptOn('grp')}>${begun(game) ? '' : `<button class="gpbtn nmbtn" data-cpadd="${id}">${ic('plus')}<span><b>Add to group parlay</b><small>Your leg for tonight’s shared parlay</small></span>${ic('go')}</button>`}${td ? '' : `${palsOf().length ? `<button class="gpbtn nmbtn" data-askp="${id}">${ic('group')}<span><b>Ask the group</b><small>Over or under? Put it to a vote</small></span>${ic('go')}</button>` : ''}`}${said_}</div>` : ''}</div>`;
     }
-    const bubble = lvl() === 1 ? lowMatch(m, opp) : m ? `<button class="mbub ${m.tone}" data-mbub="${id}">${ic('shield')}${esc(opp)}: ${ordinal(m.at + 1)} most to ${mp}s<span class="xg"> · ${m.avg.toFixed(1)}/g</span></button>` : '';
+    const bubble = lvl() === 1 ? lowMatch(m, opp) : m ? `<button class="mbub ${m.tone}" data-mbub="${id}">${ic('shield')}${ordinal(m.at + 1)} most to ${mp}s<span class="xg"> · ${m.avg.toFixed(1)}/g</span></button>` : '';
     const trend_ = lvl() === 1 ? lowForm(l3, whole) : '', trend = lvl() === 1 ? '' : l3 > whole * 1.1 ? ic('up') + 'L3 ' + l3.toFixed(1) : l3 < whole * .9 ? ic('down') + 'L3 ' + l3.toFixed(1) : '';
-    return [id, `<article class="prow ${isOpen ? 'open' : ''}" style="--tc:${color(p[1], R.sport)}" data-id="${id}" data-name="${esc(p[0].toLowerCase())}" data-n="${n}"><div class="phead"><button class="pname" data-open="${id}" aria-expanded="${isOpen}">${jersey(p[1], R.sport)}<span><b>${fl ? '★ ' : ''}${esc(p[0])}</b><small>${esc(p[2])} · ${p[1] === game[5] ? 'vs' : '@'} ${esc(opp)}${hurt && !/^active$/i.test(hurt) ? ` · <mark>${esc(hurt)}</mark>` : ''}</small></span></button>${pinButton(p[3], R.cat, game[0])}<button class="rnd" data-notefrom="player|${id}" aria-label="Write a research note about ${esc(p[0])}">${ic('note')}</button><button class="heart ${isSaved ? 'on' : ''}" data-save="${id}" aria-label="Save as like">${isSaved ? '♥' : '♡'}</button></div>${isOpen ? heroNums(p, game, line, proj, rate(10), Math.min(10, v.length), td) : ''}
-    <div class="tags">${isOpen ? `<button class="ptag flw${fl ? ' on' : ''}" data-follow="${esc(`${R.sport}|${p[3]}|${p[0]}`)}" aria-pressed="${fl}">${fl ? '★ Following' : '☆ Follow'}</button>` : ''}${proj && lvl() > 1 ? `<button class="ptag" data-open="${id}">Proj <b>${projText(R.cat, proj)}</b></button>` : ''}${isOpen ? sureTag(R.sport, R.cat, proj) : ''}${bubble}${streak >= 3 ? `<span>${streak} straight</span>` : ''}${lightFinale(all, game)}${trend ? `<span>${trend}</span>` : ''}${trend_}${youTag(p)}${noteTag(p)}${alsoOn({ game: game[0], playerId: p[3], type: R.cat, side: td ? '' : R.side }, me.id).slice(0, 2).map(a => `<span class="fron ${a.same ? '' : 'vs'}">${ic('group')}${who(a.id)} ${esc(sideText(a.x) || 'has this')}</span>`).join('')}</div>
-    <div class="pline5">${td ? '<span class="stepper">Anytime TD</span>' : `<span class="stepper"><button data-step="-1" aria-label="Lower line">−</button><b>${R.side === 'over' ? 'O' : 'U'} ${line}</b><button data-step="1" aria-label="Raise line">＋</button></span>`}<span class="pill r5 ${tone(rate(5))}">L${Math.min(5, v.length)}<b>${rate(5)}%</b></span><span class="pill r10 ${tone(rate(10))}">L${Math.min(10, v.length)}<b>${rate(10)}%</b></span><button class="pill mini" data-open="${id}" aria-label="Show chart">${miniBars(v.slice(0, 10), line, R.side === 'under' && !td)}<small>avg ${mean(span).toFixed(1)}</small></button></div>${pricesHtml(id, real)}${detail}<div class="pfoot">${real ? '' : moveHtml(offer(p, R.cat, game), line) || `<p class="bline">${R.cat === 'Anytime TD' ? '' : est === line ? 'My projected line' : `Your line, mine is ${est}`}</p>`}${begun(game) ? '' : (z => betBtn(`data-qbet="${id}"`, z.pick, td ? 'TD' : `${R.side === 'over' ? 'O' : 'U'} ${line}`, toAmerican(String(z.odds || '').replace('+', ''))))(pickOf(id))}</div></article>`];
+    return [id, `<article class="prow ${isOpen ? 'open' : ''}" style="--tc:${color(p[1], R.sport)}" data-id="${id}" data-name="${esc(p[0].toLowerCase())}" data-n="${n}"><div class="phead">${isOpen ? `<button class="rnd pclose" data-pclose="1" aria-label="Close">${ic('down5')}</button>` : ''}<button class="pname" data-open="${id}" aria-expanded="${isOpen}">${jersey(p[1], R.sport)}<span><b>${fl ? '★ ' : ''}${esc(p[0])}</b><small>${esc(p[2])} · ${p[1] === game[5] ? 'vs' : '@'} ${esc(opp)}${isOpen ? ' · ' + gameWhen(game[1]).replace(':00', '') : ''}${hurt && !/^active$/i.test(hurt) ? ` · <mark>${ic('cross')}${esc(hurt)}</mark>` : ''}</small></span></button>${pinButton(p[3], R.cat, game[0])}<button class="rnd" data-notefrom="player|${id}" aria-label="Write a research note about ${esc(p[0])}">${ic('note')}</button><button class="heart ${isSaved ? 'on' : ''}" data-save="${id}" aria-label="Save as like">${isSaved ? '♥' : '♡'}</button></div>${isOpen ? heroNums(p, game, line, proj, rate, v.length, mean(span).toFixed(1), td) + top_ : ''}
+    <div class="tags">${isOpen ? `<button class="ptag flw${fl ? ' on' : ''}" data-follow="${esc(`${R.sport}|${p[3]}|${p[0]}`)}" aria-pressed="${fl}">${fl ? '★ Following' : '☆ Follow'}</button>` : ''}${proj && lvl() > 1 ? `<button class="ptag" data-open="${id}">Proj <b>${projText(R.cat, proj)}</b></button>` : ''}${isOpen ? sureTag(R.sport, R.cat, proj) : ''}${bubble}${streak >= 3 ? `<span>${ic('flame')}${streak} straight</span>` : ''}${lightFinale(all, game)}${trend ? `<span>${trend}</span>` : ''}${trend_}${youTag(p)}${noteTag(p)}${alsoOn({ game: game[0], playerId: p[3], type: R.cat, side: td ? '' : R.side }, me.id).slice(0, 2).map(a => `<span class="fron ${a.same ? '' : 'vs'}">${ic('group')}${who(a.id)} ${esc(sideText(a.x) || 'has this')}</span>`).join('')}</div>
+    ${isOpen ? '' : `<div class="pline5"><span class="pill ln5">${td ? 'Anytime' : R.side === 'over' ? 'Over' : 'Under'}<b>${td ? 'TD' : line}</b></span><span class="pill r5 ${tone(rate(5))}">L${Math.min(5, v.length)}<b>${rate(5)}%</b></span><span class="pill r10 ${tone(rate(10))}">L${Math.min(10, v.length)}<b>${rate(10)}%</b></span><button class="pill mini" data-open="${id}" aria-label="Show chart">${bars(v, line, R.side === 'under' && !td)}<small>avg ${mean(span).toFixed(1)}</small></button></div>`}${pricesHtml(id, real)}${detail}<div class="pfoot">${real ? '' : moveHtml(offer(p, R.cat, game), line) || `<p class="bline">${R.cat === 'Anytime TD' ? '' : est === line ? 'My projected line' : `Your line, mine is ${est}`}</p>`}${begun(game) ? '' : (z => betBtn(`data-qbet="${id}"`, z.pick, td ? 'TD' : `${R.side === 'over' ? 'O' : 'U'} ${line}`, toAmerican(String(z.odds || '').replace('+', ''))))(pickOf(id))}</div></article>`];
   });
 }
 // The posted number and where it opened
@@ -4558,26 +4593,27 @@ function standoutStrip(games) {
   if (!ANGLES[R.angle]) R.angle = 'standouts'; const main = R.angle === 'standouts', key = [R.sport, R.date, R.game, spotSide, R.angle].join('|');
   standoutList = standCache[key] ??= main ? standouts(games, spotSide) : angleSpots(R.angle, games, spotSide);
   const kept = new Set(getSlip().map(x => x.id));
-  return `<div class="stand"><h3>Find a pick<span class="spots">${[['over', 'Overs'], ['under', 'Unders']].map(([k, n]) => `<button data-spot="${k}" class="${k === spotSide ? 'on' : ''}">${n}</button>`).join('')}</span></h3><div class="angles" id="angles">${Object.entries(ANGLES).map(([k, a]) => `<button data-angle="${k}" class="${k === R.angle ? 'on' : ''}">${ic(a[2])}${a[0]}</button>`).join('')}</div><p class="hint">${ANGLES[R.angle][1]} ${main ? '' : angleRec(R.angle, spotSide)}</p><div id="spotline">${main ? spotLine() : ''}</div>${!standoutList.length ? `<p class="hint">${R.angle === 'nextup' && spotSide === 'under' ? 'This angle only points to overs.' : R.angle === 'value' && !games.some(posted) ? 'Waiting for sportsbooks to post these games.' : `Nothing stands out for ${spotSide}s in ${games.length > 1 ? 'these games' : 'this game'}.`}</p>` : grid4(standoutList, 'data-standout')}${main ? '<button class="sbgo" data-nav="Spots">Full standouts board<span>Every sport, with reasons for and against</span></button>' : ''}<details class="howgood" ${main ? '' : 'hidden'}><summary>How good are these?</summary><p>I replayed this season day by day, using only what was known before each game. NFL Overs like these went 108-68 (61%) and Unders 137-63 (69%). NBA Overs went 285-146 (66%) and Unders 303-186 (62%). They’re ranked by the chance to hit, which beat the old rules by about six points. At -110 you need 52.4% to break even.</p><p>Results are against my estimated lines. A sportsbook’s are sharper, and on the few saved so far these are close to a coin flip, so don’t read this as an edge.</p></details></div>`;
+  return `<div class="stand"><h3>Find a pick<span class="spots">${[['over', 'Overs'], ['under', 'Unders']].map(([k, n]) => `<button data-spot="${k}" class="${k === spotSide ? 'on' : ''}">${n}</button>`).join('')}</span></h3><div class="angles" id="angles">${Object.entries(ANGLES).map(([k, a]) => `<button data-angle="${k}" class="${k === R.angle ? 'on' : ''}">${ic(a[2])}${a[0]}</button>`).join('')}</div><p class="hint">${ANGLES[R.angle][1]} ${main ? '' : angleRec(R.angle, spotSide)}</p><div id="spotline">${main ? spotLine() : ''}</div>${!standoutList.length ? `<p class="hint">${R.angle === 'nextup' && spotSide === 'under' ? 'This angle only points to overs.' : R.angle === 'value' && !games.some(posted) ? 'Waiting for sportsbooks to post these games.' : `Nothing stands out for ${spotSide}s in ${games.length > 1 ? 'these games' : 'this game'}.`}</p>` : grid4(standoutList, 'data-standout', 2)}${main ? '<button class="sbgo" data-nav="Spots">Full standouts board<span>Every sport, with reasons for and against</span></button>' : ''}<details class="howgood" ${main ? '' : 'hidden'}><summary>How good are these?</summary><p>I replayed this season day by day, using only what was known before each game. NFL Overs like these went 108-68 (61%) and Unders 137-63 (69%). NBA Overs went 285-146 (66%) and Unders 303-186 (62%). They’re ranked by the chance to hit, which beat the old rules by about six points. At -110 you need 52.4% to break even.</p><p>Results are against my estimated lines. A sportsbook’s are sharper, and on the few saved so far these are close to a coin flip, so don’t read this as an edge.</p></details></div>`;
 }
 $('#research').addEventListener('click', e => {
   const a_ = e.target.closest('[data-angle]'); if (a_) { R.angle = a_.dataset.angle; drawResearch(); const b = document.querySelector(`[data-angle="${R.angle}"]`), r_ = $('#angles'); r_?.scrollTo({ left: b.offsetLeft - r_.offsetLeft - (r_.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); return; }
   const s = e.target.closest('[data-spot]'); if (s) { spotSide = s.dataset.spot; return drawResearch(); }
   const keep = e.target.closest('[data-spotsave]'); if (keep) return saveSpot(standoutList[keep.dataset.spotsave]);
-  const t = e.target.closest('[data-standout]'); if (!t || e.target.closest('[data-notefrom],[data-qspot]')) return;
+  const t = e.target.closest('[data-standout]'); if (!t || e.target.closest('[data-notefrom],[data-qspot],details')) return;
   const x = standoutList[t.dataset.standout]; if (x) rvShow(x.p[3], x.cat, x.game[0], x.side, x.line);
 });
 $('#research').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.scard')) e.target.click(); });
 // Open one player's breakdown in the Players list
 function showPlayer(id, cat, game, side = 'over') {
-  if (tab === 'Research') rvEnter(); else { RV.back = null; R.view = 'game'; }
+  if (!open21) RV.view0 = R.view; RV.from = tab !== 'Research' ? [tab, scrollY] : RV.came && Date.now() - RV.came[2] < 400 ? RV.came : null; RV.came = null; if (!RV.from) RV.y = scrollY;
+  if (tab === 'Research' && !RV.from) rvEnter(); else { RV.back = null; R.view = 'game'; }
   Object.assign(R, { group: GROUPS[R.sport].find(g => g[1](cat))[0], cat, game, side, q: '', more: true });
   { const g = (rosterFile?.[R.sport]?.games || []).find(g => g[0] === game); if (g && R.date && localDay(g[1]) !== R.date) R.date = localDay(g[1]); } // a player from later in the week opens on his own day
   delete R.lines[id + cat]; open21 = id + cat;
   if (tab !== 'Research') { tab = 'Research'; render(); }
   drawResearch();
   if (RV.back && !everyone && !document.querySelector(`#research .prow[data-id="${CSS.escape(open21)}"]`)) { everyone = true; drawResearch(); }
-  const el = document.querySelector(`#research .prow[data-id="${CSS.escape(open21)}"]`); el?.scrollIntoView({ behavior: calm.matches || RV.back ? 'instant' : 'smooth', block: el.offsetHeight > innerHeight * .6 ? 'start' : 'center' });
+  const el = wideNow() && document.querySelector(`#research .prow[data-id="${CSS.escape(open21)}"]`); if (el) el.scrollIntoView({ behavior: calm.matches || RV.back ? 'instant' : 'smooth', block: el.offsetHeight > innerHeight * .6 ? 'start' : 'center' });
 }
 
 /* Game lines, from final scores */
@@ -4663,7 +4699,7 @@ function drawPlayers(dates) {
   const rows = !games.length ? 'No upcoming games saved. Run “Update rosters” in GitHub.' : researchError || playerRows(games);
   const gp5 = (games.length === 1 && !['NHL', 'MLB'].includes(R.sport) ? `<button class="gpbtn" data-gprev="${R.sport}|${esc(games[0][0])}">${ic('bars')}<span><b>Game preview</b><small>${esc(games[0][4])} @ ${esc(games[0][5])}</small></span>${ic('go')}</button>` : ''); paint($('#rgames'), rtHtml(dates)); paint($('#rstand'), gp5 + standoutStrip(games));
   paint($('#groups5'), GROUPS[R.sport].map(g => `<button data-group5="${g[0]}" class="${g[0] === R.group ? 'on' : ''}">${g[0]}</button>`).join('') + '<button data-nav="Lines">Game lines</button>');
-  paint($('#props5'), cats.map(c => `<button data-r="cat" data-v="${c[0]}" class="${c[0] === R.cat ? 'on' : ''}">${c[0]}</button>`).join(''));
+  paint($('#props5'), cats.map(c => `<button data-r="cat" data-v="${c[0]}" class="${c[0] === R.cat ? 'on' : ''}">${esc(capped(sbWord(c[0])))}</button>`).join(''));
   paint($('#oddsbar'), oddsBar()); paint($('#ryou'), youHtml());
   paint($('#rside'), td ? '' : `<div class="seg5 sideseg gl">${[['over', 'Over'], ['under', 'Under']].map(([k, n]) => `<button data-r="side" data-v="${k}" class="${R.side === k ? 'on' : ''}">${n}</button>`).join('')}</div>`);
   paint(box.querySelector('.rfilter summary'), `Sort: ${R.sort.toLowerCase()} · last ${R.span} games`);
@@ -4675,8 +4711,8 @@ function drawPlayers(dates) {
     // The list on the left, one full card on the right
     const was = open21, w = wideRows(rows); if (open21 && open21 !== was) { views = {}; const again = playerRows(games); rows.splice(0, rows.length, ...again); }
     patchList($('#rlist'), [['t', w.list.length ? `<div>${w.html}</div>` : '<p class="hint" style="padding:14px">No player matches.</p>']], 'wide'); paint(pane, rows.find(r => r[0] === open21)?.[1] || ''); $('#showall').hidden = true;
-  } else { paint(pane, ''); patchList($('#rlist'), list, [R.sport, R.date, R.game, R.cat, R.sort].join('|')); applyFind(); }
-  if (R.game === 'all') paint($('#wx'), ''); else weather($('#wx'));
+  } else { paint(pane, ''); const at_ = document.querySelector('#rlist .prow.open'); PP.y = at_?.dataset.id === open21 ? at_.scrollTop : 0; PP.was = at_?.dataset.id || ''; patchList($('#rlist'), list, [R.sport, R.date, R.game, R.cat, R.sort].join('|')); applyFind(); }
+  playerUp(); if (R.game === 'all') paint($('#wx'), ''); else weather($('#wx'));
   paint($('#rwho'), whoHtml(games, !researchError && !!research));
 }
 /* Matchups screen: how each position fares against this defense, and who that helps */
@@ -4752,7 +4788,7 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
   if (d.bf) { BF[d.bf] = d.v; drawBets(); const l = $('#blist'); l.classList.remove('swap'); void l.offsetWidth; l.classList.add('swap'); }
-  if (d.open && !wideNow()) { open21 = open21 === d.open ? null : d.open; drawResearch(); }
+  if (d.pclose || d.open && d.open === open21 && !wideNow()) closePlayer(); else if (d.open && !wideNow()) { open21 = d.open; RV.y = scrollY; drawResearch(); }
   if (d.r === 'cat') open21 = null;
   if (d.save) { const x = pickOf(d.save), s = getSlip(), at = s.findIndex(y => y.id === x.id); at < 0 ? s.push(x) : s.splice(at, 1); putSlip(s); say(at < 0 ? 'Saved to your likes (Bets → ♥ Likes).' : 'Removed.'); drawResearch(); drawTicker(); }
 });
@@ -7527,7 +7563,7 @@ function spotPool(sp, games, sides, min = asOf ? SPOTMIN : .54) {
 const spotCut = (l, n = 10) => { const who = new Set(), team = {}; return l.sort((a, b) => b.c - a.c).filter(x => !who.has(x.p[3]) && (team[x.p[1]] = (team[x.p[1]] || 0) + 1) <= 3 && who.add(x.p[3])).slice(0, n); };
 function standouts(games, side, raw) {
   const sp = R.sport, pool = spotPool(sp, games, [side]), list = raw ? [...pool.sort((a, b) => b.c - a.c).reduce((m, x) => m.has(x.p[3]) ? m : m.set(x.p[3], x), new Map()).values()] : asOf ? spotCut(pool) : [...spotCut(pool.filter(x => x.posted)), ...spotCut(pool.filter(x => !x.posted))].slice(0, 10);
-  return list.map(x => { const y = raw ? null : spotLook(sp, x.p, x.game, x.cat, side, x.line), home = x.p[1] === x.game[5], q = research?.[sp + '_injuries']?.[x.p[0]], keys = CATS[sp].find(c => c[0] === x.cat)[1]; return { p: x.p, game: x.game, cat: x.cat, line: x.line, opp: home ? x.game[4] : x.game[5], home, side, c: x.c, posted: x.posted, why: (y?.S || []).filter(s_ => s_.v > 0 && s_.k !== 'proj').map(s_ => `${SPOTICON[s_.k]} ${s_.t}`), against: (y?.S || []).filter(s_ => s_.v < 0).map(s_ => s_.t), score: x.c * 10, last: y ? y.v.slice(0, 5) : (research[sp][x.p[3]] || []).filter(l => l[0] < x.game[1]).map(l => values(l, keys)).filter(v => v !== null).slice(0, 5), q: /^active$/i.test(q || '') ? '' : q }; });
+  return list.map(x => { const y = raw ? null : spotLook(sp, x.p, x.game, x.cat, side, x.line), home = x.p[1] === x.game[5], q = research?.[sp + '_injuries']?.[x.p[0]], keys = CATS[sp].find(c => c[0] === x.cat)[1]; return { p: x.p, game: x.game, cat: x.cat, line: x.line, opp: home ? x.game[4] : x.game[5], home, side, c: x.c, posted: x.posted, why: (y?.S || []).filter(s_ => s_.v > 0 && s_.k !== 'proj').map(s_ => `${SPOTICON[s_.k]} ${s_.t}`), against: (y?.S || []).filter(s_ => s_.v < 0).map(s_ => s_.t), score: x.c * 10, last: y ? y.v.slice(0, 10) : (research[sp][x.p[3]] || []).filter(l => l[0] < x.game[1]).map(l => values(l, keys)).filter(v => v !== null).slice(0, 10), q: /^active$/i.test(q || '') ? '' : q }; });
 }
 
 const SB = { sport: 'All', side: 'all', cat: '', sort: 'c', open: '', all: false, day: 'now' }, sbMemo = new Map(), SBN = { All: 6 }, sbSports = () => ['NBA', 'NFL', ...(HK.on ? ['NHL'] : []), ...(MLBX.on ? ['MLB'] : [])].filter(sp => trGames(sp).length);
@@ -7570,7 +7606,7 @@ function sbRange(y) {
   const [a, b] = usualRange(y.x) || [y.x.value, y.x.value], top = Math.max(...y.last, y.line * 1.25, b, 1) * 1.05, at = n => (100 * Math.max(0, n) / top).toFixed(1) + '%', u = y.side === 'under', good = n => u ? n < y.line : n > y.line;
   return `<div class="sbr" role="img" aria-label="Line ${y.line}, projected ${projText(y.cat, y.x)}, last ${y.last.length} games ${y.last.join(', ')}"><i class="win" style="${u ? `left:0;width:${at(y.line)}` : `left:${at(y.line)};right:0`}"></i><i class="band" style="left:${at(a)};width:${(100 * Math.max(0, b - a) / top).toFixed(1)}%"></i>${y.last.map((n, i) => `<i class="sbo ${good(n) ? 'y' : 'n'}" style="left:${at(n)};--k:${i % 3}"></i>`).join('')}<i class="ln" style="left:${at(y.line)}"><b>${y.line}</b></i><i class="pj" style="left:${at(y.x.value)}"></i></div><p class="sbkey"><span><i class="sbo y"></i>Hit</span><span><i class="sbo n"></i>Missed</span><span><i class="band"></i>Usual range</span><span><i class="pj"></i>Projection</span></p>`;
 }
-const sbWord = cat => SBSHORT[cat]?.toLowerCase().replace('pra', 'pts + reb + ast') || cat, sbDots = S => `<span class="sbd" aria-label="${S.filter(s => s.v > 0).length} signals for, ${S.filter(s => s.v < 0).length} against">${[...S].sort((a, b) => b.v - a.v).map(s => `<i class="${s.v > 0 ? 'y' : s.v < 0 ? 'n' : ''}"></i>`).join('')}</span>`;
+const sbWord = cat => SBSHORT[cat]?.toLowerCase().replace('pra', 'PRA') || cat;
 function sbList(early) {
   const on = sbSports(), sps = SB.sport === 'All' ? on : [SB.sport]; let l = sps.flatMap(sp => { const pool = sbPool(sp).filter(x => x.posted === !early && (SB.side === 'all' || x.side === SB.side) && !begun(x.game) && (SB.day !== 'now' || sbToday(x.game))), one = SB.cat ? pool.filter(x => x.cat === SB.cat) : pool; return spotCut([...one], early ? (SB.sport === 'All' ? 3 : 6) : SB.sport === 'All' ? SBN.All : 24); });
   if (early) return l.sort((a, b) => b.c - a.c).map(x => { const u = x.side === 'under', by = u ? 1 : -1; let n = Math.floor(x.x.value) + .5; for (let i = 0; i < 400 && n > .5 && (u ? 1 - overChance(x.x, n) : overChance(x.x, n)) < .57; i++) n += by; return { ...x, buy: n }; }).filter(x => x.buy >= .5 && (x.side === 'under' ? x.buy < x.usual * 1.25 : x.buy > x.usual * .75));
@@ -7609,7 +7645,7 @@ function drawSpots() {
   const list = sbList(), show_ = list.slice(0, SB.all ? 40 : 8), when = g => gameWhen(g[1]), pc = q => Math.round(100 * q) + '%', kept = new Set(getSlip().map(x => x.id)); boardPicks = [];
   sbKeep(sbList()); const trio = (() => { const l = [], g = new Set(); for (const x of [...list].sort((a, b) => b.c - a.c)) if (!g.has(x.game[0])) { g.add(x.game[0]); l.push(x); if (l.length === 3) break; } return l; })();
   const row = (x, i) => { const y = sbLook(x), pr = sbPrice(x), id = sbId(x), open = SB.open === id, home = x.p[1] === x.game[5], need = pr ? 1 / dec(pr[0]) : null, inj = research[x.sp + '_injuries']?.[x.p[0]]; boardPicks.push([sbPick(x), pr?.[0] || null, pr?.[1]]); const k = boardPicks.length - 1, pro = y?.S.filter(s => s.v > 0) || [], con = y?.S.filter(s => s.v < 0) || [];
-    return `<article class="sbrow ${open ? 'open' : ''} ${i === 0 && SB.sort === 'c' ? 'lead' : ''}"><button class="sbmain" data-sbopen="${esc(id)}" aria-expanded="${open}">${jersey(x.p[1], x.sp)}<span class="sbn"><b>${esc(x.p[0])}</b><b class="sbl"><em class="${x.side}">${x.side === 'under' ? 'Under' : 'Over'} ${x.line}</em> ${esc(sbWord(x.cat))}</b><small>${home ? 'vs' : '@'} ${esc(home ? x.game[4] : x.game[5])} · ${when(x.game)}${inj && !/^active$/i.test(inj) ? ` · <mark>${esc(inj)}</mark>` : ''}</small>${y ? sbDots(y.S) : ''}</span><span class="sbc"><b>${pc(x.c)}</b><small>fair ${fairOdds(x.c)}</small></span></button>${oddBtn(k, 'Add')}
+    return `<article class="sbrow ${open ? 'open' : ''} ${i === 0 && SB.sort === 'c' ? 'lead' : ''}"><button class="sbmain" data-sbopen="${esc(id)}" aria-expanded="${open}">${jersey(x.p[1], x.sp)}<span class="sbn"><b>${esc(x.p[0])}</b><b class="sbl"><em class="${x.side}">${x.side === 'under' ? 'Under' : 'Over'} ${x.line}</em> ${esc(sbWord(x.cat))}</b><small>${home ? 'vs' : '@'} ${esc(home ? x.game[4] : x.game[5])} · ${when(x.game)}${inj && !/^active$/i.test(inj) ? ` · <mark>${esc(inj)}</mark>` : ''}</small>${y?.last.length ? `<span class="b10w">${bars(y.last, x.line, x.side === 'under')}<small><b>${hitOf(y.last, x.line, x.side === 'under')}</b>${pro.length} for, ${con.length} against</small></span>` : ''}</span><span class="sbc"><b>${pc(x.c)}</b><small>fair ${fairOdds(x.c)}</small></span></button>${oddBtn(k, 'Add')}
     ${open && y ? `<div class="sbx">${sbRange(y)}<div class="sbw">${pro.map(s => `<p class="y"><i>${ic('okay')}</i><span><b>${SIGN[s.k]}</b>${esc(s.t)}</span></p>`).join('')}${con.map(s => `<p class="n"><i>${ic('nope')}</i><span><b>${SIGN[s.k]}</b>${esc(s.t)}</span></p>`).join('')}${!con.length ? '<p class="z"><i></i><span>Nothing on the list points the other way.</span></p>' : ''}</div>${(shop => shop.length ? `<div class="sbshop">${shop.map((o, n) => `<p class="${n ? '' : 'top_'}"><b>${esc(shortBook(o.book))}</b><span>${x.side === 'under' ? 'u' : 'o'}${o.line}</span><span>${signed(o.price)}</span><span>${pc(o.c)}</span><em class="${o.ev > .02 ? 'w' : o.ev < -.02 ? 'l' : ''}">${o.ev >= 0 ? '+' : '−'}${Math.abs(Math.round(100 * o.ev))}%</em></p>`).join('')}<p class="hint">Last column: what my chance says it’s worth after the price. Below zero means skip it.</p></div>` : `<p class="sbp">Only worth it at <b>${fairOdds(x.c)}</b> or better.${oddsInfo.sgo ? ` <button class="link" data-sbprice="${esc(id)}">${sbBusy === id ? 'Checking…' : 'Check prices'}</button>` : ''}</p>`)(sbShop(x))}<div class="sba"><button data-sbsave="${esc(id)}">${kept.has(spotId(x)) ? '♥ Liked' : '♡ Like'}</button><button data-sbnote="${esc(id)}">Note</button><button data-sbstats="${esc(id)}">Full stats</button></div></div>` : ''}</article>`; };
   const tds = SB.sort === 'c' && ['All', 'NFL'].includes(SB.sport) && !SB.cat && SB.side !== 'under' ? sbTds() : [];
   const pairs = SB.sort === 'c' && !SB.cat ? sbPairs(SB.sport === 'All' ? on : [SB.sport]) : [];
@@ -8035,11 +8071,22 @@ function rvPool(games) {
 }
 const rvBest = games => { const l = rvPool(games).filter(x => (RV.side === 'all' || x.side === RV.side) && (!RV.cat || x.cat === RV.cat)), pick = f => { const who_ = new Set(); return l.filter(f).sort((a, b) => b.c - a.c).filter(x => !who_.has(x.p[3]) && who_.add(x.p[3])); }, a = pick(x => x.posted); return a.length ? a : pick(x => x.c < .72); };
 // Four at a time, two by two. Swipe for the next four, tap one for the full breakdown
-function grid4(list, attr) {
-  if (!list.length) return ''; const pages = []; for (let i = 0; i < Math.min(list.length, 16); i += 4) pages.push(list.slice(i, i + 4).map((x, j) => ({ ...x, i: i + j }))); const kept = new Set(getSlip().map(x => x.id));
-  return `<div class="g4" data-g4="1">${pages.map(pg => `<div class="g4p">${pg.map(x => { const top = Math.max(x.line, ...x.last, 1), good = n => x.side === 'under' ? n < x.line : n > x.line, id = spotId(x); return `<div class="g4c" ${attr}="${x.i}" role="button" tabindex="0" style="--tc:${color(x.p[1], x.sp || R.sport)}"><span class="g4h">${jersey(x.p[1], x.sp || R.sport)}<b>${Math.round(100 * x.c)}%<small>to hit</small></b></span><b class="g4n">${esc(x.p[0])}</b><span class="g4l"><em class="${x.side}">${x.side === 'under' ? 'Under' : 'Over'} ${x.line}</em> ${esc(sbWord(x.cat))}</span><small>${x.home ? 'vs' : '@'} ${esc(x.opp)}${x.x?.value && lvl() > 1 ? ` · proj ${projText(x.cat, x.x)}` : ''}${x.q ? ` · <mark>${esc(x.q)}</mark>` : ''}${stakeTag(x.sp || R.sport, x.game, x.p[1])}${x.posted ? '' : ' · my line'}</small>${x.why.slice(0, lvl()).map(w => `<span class="why">${whyIc(w)}</span>`).join('')}<span class="spark" role="img" aria-label="${x.last.filter(good).length} of the last ${x.last.length} went ${x.side}"><s style="bottom:${Math.min(100, 100 * x.line / top).toFixed(1)}%"></s>${x.last.map(n => `<i class="${good(n) ? 'y' : 'n'}" style="height:${Math.max(12, 100 * n / top)}%"></i>`).reverse().join('')}</span><span class="g4b">${betBtn(`data-qspot="${x.i}"`, spotPick(x), `${x.side === 'under' ? 'U' : 'O'} ${x.line}`, sbPrice({ ...x, sp: x.sp || R.sport })?.[0])}<button class="heart ${kept.has(id) ? 'on' : ''}" data-spotsave="${x.i}" aria-label="Save as like">${kept.has(id) ? '♥' : '♡'}</button></span></div>`; }).join('')}</div>`).join('')}</div>${pages.length > 1 ? `<div class="g4d" aria-hidden="true">${pages.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}`;
+// The one small chart: last games as bars, newest on the right, with the line drawn across. big adds the numbers
+function bars(vals, line, under, big = '') {
+  const v = vals.slice(0, 10).reverse(), top = Math.max(line * 1.15, ...v, 1), hit = n => under ? n < line : n > line; if (!v.length) return '';
+  return `<span class="b10 ${big}" role="img" aria-label="${v.filter(hit).length} of the last ${v.length} went ${under ? 'under' : 'over'} ${line}: ${v.join(', ')}"><s style="bottom:${(100 * line / top).toFixed(1)}%">${big ? `<u>${line}</u>` : ''}</s>${v.map((n, i) => `<i class="${n === line ? 'p' : hit(n) ? 'y' : 'n'}" style="height:${Math.max(5, 100 * n / top).toFixed(1)}%;--i:${i}">${big ? `<em>${fmt(n)}</em>` : ''}</i>`).join('')}</span>`;
 }
-document.addEventListener('scroll', e => { const g = e.target; if (!g.dataset?.g4) return; const at = Math.round(g.scrollLeft / Math.max(1, g.clientWidth)); g.nextElementSibling?.classList.contains('g4d') && [...g.nextElementSibling.children].forEach((d, i) => d.classList.toggle('on', i === at)); }, true);
+const hitOf = (vals, line, under) => { const v = vals.slice(0, 10); return `${v.filter(n => under ? n < line : n > line).length} of last ${v.length}`; };
+const G4N = {}; document.addEventListener('click', e => { const b = e.target.closest?.('[data-g4more]'); if (!b) return; G4N[b.dataset.g4more] = 16; const box = b.previousElementSibling; [...box.children].forEach(c => { c.hidden = false; }); b.remove(); });
+function grid4(list, attr, first = 6) {
+  if (!list.length) return ''; const kept = new Set(getSlip().map(x => x.id)), n = G4N[attr + first] || first;
+  return `<div class="g4">${list.slice(0, 16).map((x, i) => {
+    const sp = x.sp || R.sport, u = x.side === 'under', id = spotId(x), more = [...x.why.slice(1).map(whyIc), ...(x.x?.value ? [ic('target') + 'Projected ' + projText(x.cat, x.x)] : [])];
+    return `<div class="g4c" ${attr}="${i}" role="button" tabindex="0" style="--tc:${color(x.p[1], sp)}"${i < n ? '' : ' hidden'}><div class="g4h">${jersey(x.p[1], sp)}<span class="g4t"><b class="g4n">${esc(x.p[0])}</b><span class="g4l"><em class="${x.side}">${u ? 'Under' : 'Over'} ${x.line}</em> ${esc(sbWord(x.cat))}</span><small>${x.home ? 'vs' : '@'} ${esc(x.opp)} · ${gameWhen(x.game[1]).replace(':00', '')}${x.q ? ` · <mark>${ic('cross')}${esc(x.q)}</mark>` : ''}${stakeTag(sp, x.game, x.p[1])}${x.posted ? '' : ' · my line'}</small></span><span class="g4p"><b>${Math.round(100 * x.c)}%</b><small>to hit</small></span></div>
+    ${bars(x.last, x.line, u, 'big')}${x.why.length ? `<details class="g4y"><summary><span>${whyIc(x.why[0])}</span>${more.length ? '<i>More</i>' : ''}</summary>${more.map(w => `<p>${w}</p>`).join('')}</details>` : ''}
+    <div class="g4b">${betBtn(`data-qspot="${i}"`, { ...spotPick(x), sport: sp }, `${u ? 'U' : 'O'} ${x.line}`, sbPrice({ ...x, sp })?.[0])}<button class="heart ${kept.has(id) ? 'on' : ''}" data-spotsave="${i}" aria-label="Save as like">${kept.has(id) ? '♥' : '♡'}</button></div></div>`;
+  }).join('')}</div>${Math.min(16, list.length) > n ? `<button class="wide" data-g4more="${attr + first}">Show ${Math.min(16, list.length) - n} more</button>` : ''}`;
+}
 const rvOpen = (p, cat, g, side, line) => `data-rvgo="${esc([p[3], cat, g[0], side || 'over', line ?? ''].join('|'))}"`;
 // Open him at the same number the list showed
 function rvShow(id, cat, gid, side, line) { showPlayer(id, cat, gid, side); if (Number.isFinite(line) && line > 0 && views[id + cat] && views[id + cat].line !== line) { R.lines[id + cat] = line; drawResearch(); } }
@@ -8050,7 +8097,7 @@ const rvMore = (n, all) => all > n ? `<button class="wide" data-rvmore="1">Show 
 const rvCatRow = list => `<div class="chipline">${list.map(c => `<button data-rvcat="${esc(c)}" class="${RV.cat === c ? 'on' : ''}">${c ? esc(capped(SBSHORT[c] || c)) : 'All stats'}</button>`).join('')}</div>`;
 const rvSeg = (attr, list, on) => `<div class="seg5">${list.map(([k, n]) => `<button data-${attr}="${k}" class="${k === on ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 function rvBestHtml(games) {
-  const cats = [...new Set(rvPool(games).map(x => x.cat))]; if (RV.cat && !cats.includes(RV.cat)) RV.cat = ''; const list = rvBest(games); standoutList = list.slice(0, 16).map(x => { const y = inSport(R.sport, () => spotLook(R.sport, x.p, x.game, x.cat, x.side, x.line)), home = x.p[1] === x.game[5], q = research?.[R.sport + '_injuries']?.[x.p[0]]; return { ...x, home, opp: home ? x.game[4] : x.game[5], last: (y?.v || []).slice(0, 5), why: (y?.S || []).filter(s => s.v > 0 && s.k !== 'proj').map(s => `${SPOTICON[s.k]} ${s.t}`), q: /^active$/i.test(q || '') ? '' : q }; });
+  const cats = [...new Set(rvPool(games).map(x => x.cat))]; if (RV.cat && !cats.includes(RV.cat)) RV.cat = ''; const list = rvBest(games); standoutList = list.slice(0, 16).map(x => { const y = inSport(R.sport, () => spotLook(R.sport, x.p, x.game, x.cat, x.side, x.line)), home = x.p[1] === x.game[5], q = research?.[R.sport + '_injuries']?.[x.p[0]]; return { ...x, home, opp: home ? x.game[4] : x.game[5], last: (y?.v || []).slice(0, 10), why: (y?.S || []).filter(s => s.v > 0 && s.k !== 'proj').map(s => `${SPOTICON[s.k]} ${s.t}`), q: /^active$/i.test(q || '') ? '' : q }; });
   if (!list.length) return `<p class="hint">Nothing clears the bar ${RV.cat || RV.side !== 'all' ? 'with these filters' : 'in these games right now. Lines fill in through the day'}.</p>`; const rest = list.slice(16, RV.n + 16);
   return `${grid4(standoutList, 'data-standout')}${rest.length ? `<div class="rvt">${rest.map(x => `<button class="rvr" ${rvOpen(x.p, x.cat, x.game, x.side, x.line)}>${rvWho(x.p, x.game)}<span class="rvx"><b>${x.side === 'under' ? 'U' : 'O'} ${x.line}</b><small>${esc(sbWord(x.cat))}</small></span><strong>${Math.round(100 * x.c)}%</strong></button>`).join('')}</div>${rvMore(RV.n + 16, list.length)}` : ''}<p class="hint">Ranked by my chance to hit, one pick per player. ${list[0].posted ? 'Posted lines only.' : 'Sportsbooks haven’t posted these yet, so the lines are my estimates.'}</p>`;
 }
@@ -8091,7 +8138,7 @@ function rvDraw(games) {
   if (R.sport === 'NFL' && RV.week === null && rosterFile?.NFL) RV.week = !weekGames().some(sbToday);
   const v = rvView(), box = $('#rbrowse'); if (!research || researchError) return paint(box, `<p class="hint">${researchError || 'Loading stats…'}</p>`); const wkOn = R.sport === 'NFL' && v !== 'team' && (R.game === 'all' || slate().length === 1) && RV.week, wk = R.sport === 'NFL' ? weekGames() : [], list = v === 'team' ? slate() : wkOn && wk.length ? wk : games; if (!list.length) return paint(box, '<p class="hint">No games on this day.</p>');
   if ((v === 'best' || v === 'gap') && !asOf && !poolsReady(R.sport, list)) { const sp = R.sport, run = ++GP.run; if (!box.querySelector('.rvbox') || box.dataset.sp !== sp) { const f = v === 'best' && tdFirst(); paint(box, f || SKELETON); } setTimeout(async () => { const live = () => run === GP.run && tab === 'Research' && R.sport === sp, ok = await warmGames(sp, list, live); if (run === GP.run) GP.run = 0; if (ok && tab === 'Research' && R.sport === sp && !typing()) drawResearch(); setTimeout(warmAll, 600); }, 20); return; } box.dataset.sp = R.sport;
-  const at = box.querySelector('.g4')?.scrollLeft || 0; rtFill(list); paint(box, `<div class="rvbox">${{ best: rvBestHtml, team: rvTeamHtml, lead: rvLeadHtml, gap: rvGapHtml }[v](list)}${stakesHtml(R.sport === 'NFL' && wk.length ? wk : list)}</div>`); if (at && box.querySelector('.g4')) box.querySelector('.g4').scrollLeft = at;
+  rtFill(list); paint(box, `<div class="rvbox">${{ best: rvBestHtml, team: rvTeamHtml, lead: rvLeadHtml, gap: rvGapHtml }[v](list)}${stakesHtml(R.sport === 'NFL' && wk.length ? wk : list)}</div>`); 
 }
 document.addEventListener('click', e => {
   const d = e.target.closest?.('button')?.dataset; if (!d || tab !== 'Research') return; const go = () => { drawResearch(); buzz(); };
@@ -8875,7 +8922,7 @@ const tdBest = sp => (TDAY.d?.best?.[sp] || []).filter(x => tdLive(x.game)).map(
 function tdFirst() { // Research while its files are still coming down
   const l = tdBest(R.sport); if (!l.length) return ''; standoutList = l; try { return `<div class="rvbox td1"><h2>${R.sport} best picks</h2>${grid4(l, 'data-early')}<p class="hint">The full stats are loading.</p></div>`; } catch { return ''; }
 }
-document.addEventListener('click', e => { const c = e.target.closest?.('[data-early]'); if (!c) return; const x = standoutList[c.dataset.early]; if (!x) return; TDAY.go = x; c.classList.add('busy5'); say('Opening ' + x.p[0] + '…'); });
+document.addEventListener('click', e => { const c = e.target.closest?.('[data-early]'); if (!c || e.target.closest('details')) return; const x = standoutList[c.dataset.early]; if (!x) return; TDAY.go = x; c.classList.add('busy5'); say('Opening ' + x.p[0] + '…'); });
 const tdOpen = () => { const x = TDAY.go; if (!x) return; TDAY.go = null; if (tab === 'Research' && rosterFile?.[x.sp]?.games.some(g => g[0] === x.game[0])) { homedIn = true; rvShow(x.p[3], x.cat, x.game[0], x.side, x.line); } };
 // Run by the scheduled update, never on a phone
 async function buildToday() {
@@ -8950,39 +8997,41 @@ document.addEventListener('click', async e => {
 const rcLine = () => { const l = rcDone('s'); if (!l.length) return ''; const w = l.filter(x => x.hit).length; return ` <b>${w}-${l.length - w}</b> since ${new Date(RCD.d.since + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' })}.`; };
 
 /* Research's top: one row that says what you're looking at. Tap it for days, games and filters */
-let rtOpen = false; const rtDay = d => d === etOf(Date.now()) ? 'Tonight' : new Date(d + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' });
+let rtOpen = ''; const rtDay = d => d === etOf(Date.now()) ? 'Tonight' : new Date(d + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' });
+const rtChip = (k, t, n) => `<button class="rcw ${rtOpen === k ? 'on' : ''}" data-rtop="${k}" aria-expanded="${rtOpen === k}"${t ? '' : ' aria-label="Filters"'}>${t || ic('sliders')}${n ? `<em aria-label="${n} on">${n}</em>` : ''}${t ? ic('down5') : ''}</button>`;
 function rtHtml(dates, noGames) {
   const v = tab === 'Research' ? rvView() : noGames ? 'team' : 'game', canWk = R.sport === 'NFL' && v !== 'team' && v !== 'game' && weekGames().length > slate().length, wk = canWk && RV.week, g = R.game !== 'all' && slate().find(x => x[0] === R.game), sps = rsports(), n = v === 'best' ? (RV.side !== 'all') + !!RV.cat : 0;
   const label = wk ? 'This week' : rtDay(R.date), sub = wk ? `${weekGames().length} games` : g && v !== 'team' ? `${g[4]} @ ${g[5]}` : `${slate().length} game${slate().length === 1 ? '' : 's'}`;
-  return `<div class="rct"><div class="rcs" role="group" aria-label="Sport">${sps.map(x => `<button data-r="sport" data-v="${x}" class="${x === R.sport ? 'on' : ''}" aria-label="${x}" aria-pressed="${x === R.sport}">${sportIc(x)}${x === R.sport ? `<b>${x}</b>` : ''}</button>`).join('')}</div><button class="rcw ${rtOpen ? 'on' : ''}" data-rtop="1" aria-expanded="${rtOpen}" ><span><b>${esc(label)}</b><small>${esc(sub)}</small></span>${n ? `<em aria-label="${n} filter${n > 1 ? 's' : ''} on">${n}</em>` : ''}${ic('down5')}</button></div>
-  <div class="rtp" ${rtOpen ? '' : 'hidden'}>${tab === 'Research' ? lvRow() : ''}<h5>Day</h5>${rchips('date', dates.map(d => [d, rtDay(d)]), wk ? '' : R.date).replace('<div class="rchips">', '<div class="rchips">' + (canWk ? `<button data-rvweek="1" class="${wk ? 'on' : ''}">Whole week</button>` : ''))}${wk || noGames ? '' : '<h5>Game</h5>' + rchips('game', [...(slate().length > 1 ? [['all', 'All games']] : []), ...slate().map(g => [g[0], `${esc(g[4])} @ ${esc(g[5])}<small>${new Date(g[1]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${roundOf(g) ? `<em class="rnd_">${esc(roundOf(g))}</em>` : ''}</small>`])], R.game)}${tab === 'Research' ? '<div id="rtf"></div>' : ''}</div>`;
+  const chip = (k, t, c = 0) => rtChip(k, t, c); if (rtOpen === 'game' && (wk || noGames) || rtOpen === 'more' && tab !== 'Research') rtOpen = '';
+  return `<div class="rct"><div class="rcs" role="group" aria-label="Sport">${sps.map(x => `<button data-r="sport" data-v="${x}" class="${x === R.sport ? 'on' : ''}" aria-label="${x}" aria-pressed="${x === R.sport}">${sportIc(x)}</button>`).join('')}</div>${chip('day', esc(label))}${wk || noGames ? `<span class="rcn">${esc(sub)}</span>` : chip('game', esc(sub))}${tab === 'Research' ? chip('more', '', n) : ''}</div>
+  <div class="rtp" ${rtOpen ? '' : 'hidden'}>${rtOpen === 'more' ? lvRow() : ''}${rtOpen !== 'day' ? '' : rchips('date', dates.map(d => [d, rtDay(d)]), wk ? '' : R.date).replace('<div class="rchips">', '<div class="rchips">' + (canWk ? `<button data-rvweek="1" class="${wk ? 'on' : ''}">Whole week</button>` : ''))}${rtOpen !== 'game' ? '' : rchips('game', [...(slate().length > 1 ? [['all', 'All games']] : []), ...slate().map(g => [g[0], `${esc(g[4])} @ ${esc(g[5])}<small>${new Date(g[1]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${roundOf(g) ? `<em class="rnd_">${esc(roundOf(g))}</em>` : ''}</small>`])], R.game)}${rtOpen === 'more' ? '<div id="rtf"></div>' : ''}</div>`;
 }
-ICONS.down5 = 'M6 9.500l6 6 6-6'; ICONS.heart5 = 'M12 20s-7.500-4.700-7.500-10.200A4.300 4.300 0 0 1 12 7.300a4.300 4.300 0 0 1 7.500 2.500C19.500 15.300 12 20 12 20z';
+ICONS.down5 = 'M6 9.500l6 6 6-6'; ICONS.sliders = 'M4 8h9M17 8h3M4 16h3M11 16h9M13 8a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 16a2 2 0 1 0 4 0 2 2 0 1 0-4 0'; ICONS.heart5 = 'M12 20s-7.500-4.700-7.500-10.200A4.300 4.300 0 0 1 12 7.300a4.300 4.300 0 0 1 7.500 2.500C19.500 15.300 12 20 12 20z';
 // A list opens on every game that day. One game only when you pick it
 const rtStart = () => { if (R.sport === 'NFL' && RV.week === null && rosterFile?.NFL) RV.week = !weekGames().some(sbToday); const k = R.sport + R.date; if (R.gp && R.gp !== k) R.gp = ''; if (rvView() !== 'game' && !R.gp && slate().length > 1) R.game = 'all'; };
 document.addEventListener('click', e => {
-  const b = e.target.closest?.('button'); if (!b) return; if (b.dataset.r === 'date' && b.closest('.rtp')) { RV.week = false; R.gp = ''; } if (b.dataset.r === 'game' && tab === 'Research') R.gp = b.dataset.v === 'all' ? '' : R.sport + R.date;
-  if (b.dataset.rtop) { rtOpen = !rtOpen; buzz(5); tab === 'Spots' ? drawSpots() : drawResearch(); }
+  const b = e.target.closest?.('button'); if (!b) return; if (b.closest('.rtp') && (/^(date|game)$/.test(b.dataset.r) || b.dataset.rvweek || b.dataset.sbday)) rtOpen = ''; if (b.dataset.r === 'date' && b.closest('.rtp')) { RV.week = false; R.gp = ''; } if (b.dataset.r === 'game' && tab === 'Research') R.gp = b.dataset.v === 'all' ? '' : R.sport + R.date;
+  if (b.dataset.rtop) { rtOpen = rtOpen === b.dataset.rtop ? '' : b.dataset.rtop; buzz(5); tab === 'Spots' ? drawSpots() : drawResearch(); }
 }, true);
 // The filters go in the same panel, once there's something to filter
 function rtFill(games) {
   const box = $('#rtf'); if (!box) return; if (rvView() !== 'best') return paint(box, '');
-  const cats = [...new Set(rvPool(games).map(x => x.cat))]; paint(box, `<h5>Show</h5>${rvSeg('rvside', [['all', 'Both'], ['over', 'Overs'], ['under', 'Unders']], RV.side)}${rvCatRow(['', ...cats])}`);
+  const cats = [...new Set(rvPool(games).map(x => x.cat))]; paint(box, `${rvSeg('rvside', [['all', 'Both'], ['over', 'Overs'], ['under', 'Unders']], RV.side)}${rvCatRow(['', ...cats])}`);
 }
 
 /* A player's card opens under his team's colors, with the numbers that matter most up top */
-function heroNums(p, g, line, proj, rate10, n10, td) {
-  const under = R.side === 'under' && !td, c = proj ? td ? 1 - Math.exp(-proj.value) : chance(proj, line, under) : null, box = (t, v) => `<span><small>${t}</small><b>${v}</b></span>`;
-  return `<div class="phn">${c === null ? '' : ring(c, td ? 'To score' : `${under ? 'Under' : 'Over'} ${line}`, p[3] + R.cat + R.side)}${proj && !td ? box('Projected', projText(R.cat, proj)) : ''}${box(`Last ${n10}`, `${Math.round(rate10 * n10 / 100)} of ${n10}`)}${box(new Date(g[1]).toLocaleDateString([], { weekday: 'short' }), new Date(g[1]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/ (AM|PM)/, ''))}</div>`;
+function heroNums(p, g, line, proj, rate, n, avg, td) {
+  const under = R.side === 'under' && !td, c = proj ? td ? 1 - Math.exp(-proj.value) : chance(proj, line, under) : null, box = (t, v, c_ = '') => `<span class="${c_}"><small>${t}</small><b>${v}</b></span>`;
+  return `<div class="phn">${c === null ? '' : ring(c, td ? 'To score' : `${under ? 'Under' : 'Over'} ${line}`, p[3] + R.cat + R.side)}${proj && !td ? box('Projected', projText(R.cat, proj)) : ''}${td ? '' : box('Average', avg)}${n > 5 ? box('Last 5', rate(5) + '%', 'r5') : ''}${box(`Last ${Math.min(10, n)}`, rate(10) + '%', 'r10')}</div>`;
 }
 
 /* One Standout on Today: who, the number, his last five, and which side you're on */
 function sdLast(x) {
-  const t = x.last || TDAY.d?.best?.[x.sp]?.find(y => y.p[3] === x.p[3] && y.cat === x.cat)?.last; if (t?.length) return t; if (!research) return []; const keys = CATS[x.sp]?.find(c => c[0] === x.cat)?.[1]; return keys ? (research[x.sp]?.[x.p[3]] || []).filter(l => l[0] < x.game[1]).map(l => values(l, keys)).filter(v => v !== null).slice(0, 5) : [];
+  const t = x.last || TDAY.d?.best?.[x.sp]?.find(y => y.p[3] === x.p[3] && y.cat === x.cat)?.last; if (t?.length) return t.slice(0, 10); if (!research) return []; const keys = CATS[x.sp]?.find(c => c[0] === x.cat)?.[1]; return keys ? (research[x.sp]?.[x.p[3]] || []).filter(l => l[0] < x.game[1]).map(l => values(l, keys)).filter(v => v !== null).slice(0, 10) : [];
 }
 function sdCard(x, go, where) {
-  const l = sdLast(x), top = Math.max(x.line, ...l, 1), hit = n => x.side === 'under' ? n < x.line : n > x.line;
-  return `<div class="sdr" style="--tc:${color(x.p[1], x.sp)}"><button class="sdm" ${go}>${jersey(x.p[1], x.sp)}<span><b>${esc(x.p[0])}</b><small><em class="${x.side}">${capped(x.side)} ${x.line}</em> ${esc(sbWord(x.cat))}</small><small class="q">${where}</small></span></button><div class="sdx">${l.length ? `<span class="sdp" role="img" aria-label="Hit in ${l.filter(hit).length} of his last ${l.length}">${l.map(n => `<i class="${hit(n) ? 'y' : 'n'}" style="height:${Math.max(14, Math.round(100 * n / top))}%"></i>`).reverse().join('')}</span>` : '<span></span>'}<strong>${x.c === null ? '' : Math.round(100 * x.c) + '%'}</strong>${sdBtns(x)}</div>${sdNote(x)}</div>`;
+  const l = sdLast(x);
+  return `<div class="sdr" style="--tc:${color(x.p[1], x.sp)}"><button class="sdm" ${go}>${jersey(x.p[1], x.sp)}<span><b>${esc(x.p[0])}</b><small><em class="${x.side}">${capped(x.side)} ${x.line}</em> ${esc(sbWord(x.cat))}</small><small class="q">${where}</small></span></button><div class="sdx">${l.length ? `<span class="b10w">${bars(l, x.line, x.side === 'under')}<small>${hitOf(l, x.line, x.side === 'under')}</small></span>` : '<span></span>'}<strong>${x.c === null ? '' : Math.round(100 * x.c) + '%'}</strong>${sdBtns(x)}</div>${sdNote(x)}</div>`;
 }
 
 /* Home's lead when nothing's live: today's pick, with a suggestion ready */
@@ -8991,8 +9040,9 @@ const leadHtml = () => { if (!me) return ''; const idea = hubIdea(), h = hubPick
 // The Standouts board wears the same bar
 function sbTop(on, both, tn, all, cats) {
   const n = (SB.side !== 'all') + !!SB.cat + (SB.sort !== 'c'), seg = (attr, l, cur) => `<div class="seg5">${l.map(([k, t]) => `<button data-${attr}="${k}" class="${cur === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-  return `<div class="rct">${on.length > 1 ? `<div class="rcs" role="group" aria-label="Sport"><button data-sbsport="All" class="${SB.sport === 'All' ? 'on' : ''}" aria-pressed="${SB.sport === 'All'}"><span>All</span></button>${on.map(x => `<button data-sbsport="${x}" class="${SB.sport === x ? 'on' : ''}" aria-label="${x}" aria-pressed="${SB.sport === x}">${sportIc(x)}</button>`).join('')}</div>` : ''}<button class="rcw ${rtOpen ? 'on' : ''}" data-rtop="1" aria-expanded="${rtOpen}"><span><b>${SB.day === 'now' ? 'Tonight' : 'All upcoming'}</b><small>${SB.day === 'now' ? tn : all} games</small></span>${n ? `<em aria-label="${n} filter${n > 1 ? 's' : ''} on">${n}</em>` : ''}${ic('down5')}</button></div>
-  <div class="rtp" ${rtOpen ? '' : 'hidden'}>${both ? `<h5>Day</h5>${seg('sbday', [['now', 'Tonight'], ['all', 'All upcoming']], SB.day)}` : ''}<h5>Show</h5>${seg('sbside', [['all', 'Both'], ['over', 'Overs'], ['under', 'Unders']], SB.side)}<button class="sbt" data-sbsort="1">${SB.sort === 'c' ? 'Best first' : 'Soonest first'}</button>${cats.length ? `<div class="chipline">${['', ...cats].map(c => `<button data-sbcat="${esc(c)}" class="${SB.cat === c ? 'on' : ''}">${c ? SBSHORT[c] || capped(c) : 'All stats'}</button>`).join('')}</div>` : ''}</div>`;
+  const day_ = SB.day === 'now' ? `Tonight, ${tn} left` : `${all} upcoming`; if (rtOpen === 'game' || rtOpen === 'day' && !both) rtOpen = '';
+  return `<div class="stick5"><div class="rct">${on.length > 1 ? `<div class="rcs" role="group" aria-label="Sport"><button data-sbsport="All" class="${SB.sport === 'All' ? 'on' : ''}" aria-pressed="${SB.sport === 'All'}"><span>All</span></button>${on.map(x => `<button data-sbsport="${x}" class="${SB.sport === x ? 'on' : ''}" aria-label="${x}" aria-pressed="${SB.sport === x}">${sportIc(x)}</button>`).join('')}</div>` : ''}${both ? rtChip('day', day_) : `<span class="rcn">${day_}</span>`}${rtChip('more', '', n)}</div>
+  <div class="rtp" ${rtOpen ? '' : 'hidden'}>${rtOpen === 'day' ? `${seg('sbday', [['now', 'Tonight'], ['all', 'All upcoming']], SB.day)}` : `${seg('sbside', [['all', 'Both'], ['over', 'Overs'], ['under', 'Unders']], SB.side)}<button class="sbt" data-sbsort="1">${SB.sort === 'c' ? 'Best first' : 'Soonest first'}</button>${cats.length ? `<div class="chipline">${['', ...cats].map(c => `<button data-sbcat="${esc(c)}" class="${SB.cat === c ? 'on' : ''}">${c ? SBSHORT[c] || capped(c) : 'All stats'}</button>`).join('')}</div>` : ''}`}</div></div>`;
 }
 
 // Reasons get the app's own icons instead of emoji
@@ -9044,7 +9094,7 @@ const foldPaint = (el, p, x) => { const s = el.closest('.qleg')?.querySelector('
 document.addEventListener('toggle', e => { if (!e.target.matches?.('.qfold')) return; QF.open = e.target.open; try { localStorage.setItem('slip-numfold', QF.open ? '1' : '0'); } catch {} if (QF.open) requestAnimationFrame(syncDials); }, true);
 
 /* A player's page in four short parts, so the chart isn't followed by a mile of reading */
-let ptAt = 'chart'; const PTS = [['chart', 'Chart'], ['why', 'Why'], ['vs', 'Matchup'], ['grp', 'Group']];
+let ptAt = 'why'; const PTS = [['why', 'Why'], ['vs', 'Matchup'], ['grp', 'Group'], ['chart', 'Tools']];
 const ptBar = (n, solo) => `<div class="seg5 ptabs" role="tablist" aria-label="More on this player">${PTS.filter(x => x[0] !== 'grp' || !solo).map(([k, t]) => `<button role="tab" aria-selected="${ptAt === k}" class="${ptAt === k ? 'on' : ''}" data-ptab="${k}">${t}${k === 'grp' && n ? `<em>${n}</em>` : ''}</button>`).join('')}</div>`, ptOn = k => ptAt === k ? '' : ' hidden';
 document.addEventListener('click', e => {
   const b = e.target.closest?.('[data-ptab]'); if (!b) return; ptAt = b.dataset.ptab; const box = b.closest('.pdetail'); buzz(5);
@@ -9504,28 +9554,64 @@ function barChart(vals, labels, line, under, caption, invert) {
   ${v.map((x, i) => { const a = y(Math.max(x, 0)), h = Math.max(2, Math.abs(y(x) - zero)), X = i * w + w * .14; return `<rect class="${x === mark ? 'p' : good(x) ? 'y' : 'n'}" style="--i:${i}" x="${X.toFixed(1)}" y="${(x === 0 ? zero - 2 : a).toFixed(1)}" width="${(w * .72).toFixed(1)}" height="${h.toFixed(1)}" rx="3"/><text class="opp" x="${(i * w + w / 2).toFixed(1)}" y="150">${esc(l[i] || '')}</text>`; }).join('')}
   <path class="avg" d="M0 ${y(avg).toFixed(1)}H306"/><path class="mark" d="M0 ${y(mark).toFixed(1)}H306"/>${v.map((x, i) => `<text class="val" x="${(i * w + w / 2).toFixed(1)}" y="${(x < 0 ? y(x) + 11 : y(x) - 4).toFixed(1)}">${fmt(x)}</text>`).join('')}</svg><p class="cap">${esc(caption)}, newest on the right <span><i class="k1"></i>${invert ? 'has to beat' : 'line'} ${fmt(mark)}</span><span><i class="k2"></i>average ${fmt(avg)}</span></p>`;
 }
-function miniBars(vals, line, under) {
-  const v = vals.slice().reverse(), top = Math.max(...v, line, 1), w = 60 / Math.max(v.length, 1), part = ok => v.map((x, i) => (under ? x < line : x > line) === ok ? `M${(i * w + w * .15).toFixed(1)} 22V${(22 - Math.max(1.5, 21 * x / top)).toFixed(1)}h${(w * .7).toFixed(1)}V22z` : '').join('');
-  return `<svg viewBox="0 0 60 23" preserveAspectRatio="none" aria-hidden="true"><path class="y" d="${part(true)}"/><path class="n" d="${part(false)}"/><path class="ln" d="M0 ${(22 - 21 * line / top).toFixed(1)}H60"/></svg>`;
-}
 function heroLine(mine) {
   let t = 0; const days_ = {}; for (const b of mine) if (b.status !== 'Open') days_[b.placed] = (days_[b.placed] || 0) + profit(b);
   const v = Array.from({ length: 30 }, (_, i) => t += days_[day(29 - i)] || 0), lo = Math.min(0, ...v), hi = Math.max(0, ...v), y = n => (52 - 46 * (n - lo) / (hi - lo || 1)).toFixed(1), pts = v.map((n, i) => `${(i * 300 / 29).toFixed(1)} ${y(n)}`);
   return hi === lo ? '' : `<div class="herobox"><svg class="heroline" viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="Your last 30 days"><defs><linearGradient id="hgfill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff9a4d" stop-opacity=".5"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></linearGradient></defs><path class="fill" d="M${pts.join('L')}L300 ${y(0)}L0 ${y(0)}Z"/><path class="zero" d="M0 ${y(0)}H300"/><path class="line" pathLength="1" d="M${pts.join('L')}"/></svg><i class="hdot" style="top:${y(v.at(-1)) / 56 * 100}%"></i></div><small class="herocap">Last 30 days <b>${t >= 0 ? '+' : '−'}${Math.abs(t / unitOf()).toFixed(1)}u</b></small>`;
 }
-const slider = (id, line, vals, attr = 'rline', min = .5) => { const max = Math.ceil(Math.max(...vals, line) * 1.1) + .5; return `<label class="lslide"><span>Drag to try another line</span><input type="range" data-${attr}="${esc(id)}" min="${min}" max="${max}" step="1" value="${line}" style="--f:${100 * (line - min) / (max - min || 1)}%" aria-label="Line"></label>`; };
-// While you drag, only the numbers and bars of that one player change
+// A game's spread still has a slider. While you drag, only that card changes
 document.addEventListener('input', e => {
-  const t = e.target, d = t.dataset; if (d.rline === undefined && d.gline === undefined) return;
+  const t = e.target, d = t.dataset; if (d.gline === undefined) return;
   t.style.setProperty('--f', 100 * (t.value - t.min) / (t.max - t.min) + '%');
-  if (d.rline !== undefined) {
-    const x = views[d.rline], row_ = t.closest('.prow'); if (!x) return;
-    const line = x.line = R.lines[d.rline] = +t.value, under = R.side === 'under', set = (c, n) => { const l = x.v.slice(0, n), r = pct(hitRate(l, line), l.length), el = row_.querySelector(c); el.className = `pill ${c.slice(1)} ${tone(r)}`; el.querySelector('b').textContent = r + '%'; };
-    row_.querySelector('.stepper b').textContent = `${under ? 'U' : 'O'} ${line}`; set('.r5', 5); set('.r10', 10);
-    row_.querySelector('.rchart').innerHTML = barChart(x.v.slice(0, R.span), x.labels, line, under, `Last ${Math.min(R.span, x.v.length)} games`);
-  } else { R.lines[d.gline] = +t.value; const card_ = t.closest('.gcard'), g = slate().find(x => x[0] === card_?.dataset.g); if (g) { const c = cellsFor(g).find(x => x.key === G.sel[g[0]]); if (c) { card_.querySelector('.gbody').innerHTML = cellBody(c); const b = card_.querySelector(`[data-cell="${g[0]}|${c.key}"]`); if (b) b.outerHTML = cellHtml(g, c); } } }
+  R.lines[d.gline] = +t.value; const card_ = t.closest('.gcard'), g = slate().find(x => x[0] === card_?.dataset.g); if (g) { const c = cellsFor(g).find(x => x.key === G.sel[g[0]]); if (c) { card_.querySelector('.gbody').innerHTML = cellBody(c); const b = card_.querySelector(`[data-cell="${g[0]}|${c.key}"]`); if (b) b.outerHTML = cellHtml(g, c); } }
 });
-document.addEventListener('change', e => { if (e.target.dataset?.rline !== undefined || e.target.dataset?.gline !== undefined) drawResearch(); });
+document.addEventListener('change', e => { if (e.target.dataset?.gline !== undefined) drawResearch(); });
+
+/* One way to change a player's line: drag the ruler. The bars on it show how often he'd have hit each number in his last 10 */
+const PP = { y: 0, was: '', on: new WeakSet(), held: false, wait: 0 };
+const rulSay = (v, line) => `hit in ${hitOf(v, line, R.side === 'under')}`;
+function ruler(id, line, v, est) {
+  const l10 = v.slice(0, 10), lo = line % 1 || 1, hi = Math.ceil(Math.max(...v.slice(0, 20), line, est) * 1.15 + 2) + lo, w = hi > 60 ? 10 : hi > 20 ? 22 : 44, every = hi > 60 ? 5 : hi > 20 ? 2 : 1; let marks = '';
+  for (let n = lo; n <= hi; n += every) { const p = pct(hitRate(l10, n), l10.length); marks += `<button type="button" tabindex="-1" data-rulto="${n}" style="left:${(n - lo) * w}px" aria-label="${n}, hit ${p}%"><b>${p}%</b><i class="${tone(p)}" style="height:${Math.max(3, Math.round(.3 * p))}px"></i><small>${n}</small></button>`; }
+  return `<div class="rul"><p class="rulh"><b>${R.side === 'under' ? 'Under' : 'Over'} <span>${line}</span></b><small>${rulSay(v, line)}</small>${line === est ? '' : `<button type="button" class="link" data-rulback="${id}">Back to ${est}</button>`}</p><div class="rult scroll" data-rul="${id}" data-lo="${lo}" data-hi="${hi}" data-w="${w}" tabindex="0" role="slider" aria-label="Line" aria-valuemin="${lo}" aria-valuemax="${hi}" aria-valuenow="${line}"><div class="rulr" style="width:${(hi - lo) * w}px;--w:${w}px">${marks}</div></div></div>`;
+}
+const rulPut = (el, smooth) => { const x = views[el.dataset.rul]; if (x) el.scrollTo({ left: Math.round((x.line - el.dataset.lo) * el.dataset.w), behavior: smooth && !calm.matches ? 'smooth' : 'instant' }); };
+// While it moves, only this player's numbers and bars change. Once it stops, the rest catches up
+function rulLive(el, n) {
+  const x = views[el.dataset.rul], row_ = el.closest('.prow'), under = R.side === 'under'; x.line = R.lines[el.dataset.rul] = n; el.setAttribute('aria-valuenow', n); buzz(3);
+  row_.querySelector('.rulh span').textContent = n; row_.querySelector('.rulh small').textContent = rulSay(x.v, n); for (const k of [5, 10]) { const b = row_.querySelector(`.phn .r${k} b`), l = x.v.slice(0, k); if (b) b.textContent = pct(hitRate(l, n), l.length) + '%'; }
+  row_.querySelector('.rchart').innerHTML = barChart(x.v.slice(0, R.span), x.labels, n, under, `Last ${Math.min(R.span, x.v.length)} games`);
+}
+const rulRest = el => { clearTimeout(PP.wait); PP.wait = setTimeout(() => { if (PP.held || !el.isConnected || !PP.on.has(el)) return; PP.on.delete(el); drawResearch(); }, 220); };
+document.addEventListener('scroll', e => { const el = e.target; if (!el.dataset?.rul || !PP.on.has(el) || !views[el.dataset.rul]) return; const n = Math.min(+el.dataset.hi, Math.max(+el.dataset.lo, +el.dataset.lo + Math.round(el.scrollLeft / el.dataset.w))); if (n !== views[el.dataset.rul].line) rulLive(el, n); rulRest(el); }, { passive: true, capture: true });
+for (const k of ['pointerdown', 'touchstart', 'wheel']) document.addEventListener(k, e => { const el = e.target.closest?.('[data-rul]'); if (el) { PP.on.add(el); if (k === 'touchstart') PP.held = true; } }, { passive: true, capture: true });
+for (const k of ['touchend', 'touchcancel']) document.addEventListener(k, e => { PP.held = false; const el = e.target.closest?.('[data-rul]'); if (el) rulRest(el); }, { passive: true, capture: true });
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-rulto],[data-rulback]'); if (!b) return; const el = b.closest('.rul').querySelector('.rult'); if (b.dataset.rulback) { delete R.lines[b.dataset.rulback]; PP.on.delete(el); return drawResearch(); }
+  PP.on.add(el); el.scrollTo({ left: (b.dataset.rulto - el.dataset.lo) * el.dataset.w, behavior: calm.matches ? 'instant' : 'smooth' });
+});
+document.addEventListener('keydown', e => { const el = e.target, k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (!el.dataset?.rul || !k) return; e.preventDefault(); e.stopImmediatePropagation(); const id = el.dataset.rul; R.lines[id] = Math.min(+el.dataset.hi, Math.max(+el.dataset.lo, views[id].line + k)); drawResearch(); document.querySelector(`[data-rul="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); }, true);
+
+/* On a phone a player opens as a page of his own: it slides up, a swipe down or the arrow closes it, and the list is where you left it */
+const openSheet21 = () => wideNow() ? null : document.querySelector('#rlist .prow.open');
+function playerUp() {
+  document.querySelectorAll('#research [data-rul]').forEach(el => rulPut(el)); const el = openSheet21(); document.body.classList.toggle('pup', !!el); if (!el) return;
+  if (PP.was === el.dataset.id) el.scrollTop = PP.y; else if (!calm.matches) el.animate?.([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.85,.25,1)' });
+  let y0 = null, x0 = 0, dy = 0, at = 0; const stay = { passive: true };
+  el.addEventListener('touchstart', e => { e.stopPropagation(); y0 = e.touches.length === 1 && el.scrollTop <= 0 && !e.target.closest('.scroll,.sits,input') ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; dy = 0; at = Date.now(); }, stay);
+  el.addEventListener('touchmove', e => { e.stopPropagation(); if (y0 === null) return; const d = e.touches[0].clientY - y0; if (!dy && (d < 0 || Math.abs(e.touches[0].clientX - x0) > d)) { y0 = null; return; } dy = Math.max(0, d); if (e.cancelable) e.preventDefault(); el.style.transform = `translateY(${dy}px)`; }, { passive: false });
+  el.addEventListener('touchend', e => { e.stopPropagation(); if (y0 === null || !dy) return; const d = dy; dy = 0; if (d > 120 || d > 40 && Date.now() - at < 260) return closePlayer(d); el.style.transform = ''; if (!calm.matches) el.animate?.([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' }); }, stay);
+}
+// Forget the open player without moving the page
+function dropPlayer() {
+  document.body.classList.remove('pup'); if (!open21) return; open21 = null; const l = $('#rlist'); if (l) { l.innerHTML = ''; l.keys = null; }
+  if (RV.back) { const [v, , g, dt, sp] = RV.back; R.view = v; R.game = g; if (dt && sp === R.sport) R.date = dt; } else if (RV.from) R.view = RV.view0; RV.back = RV.from = null;
+}
+function closePlayer(from = 0) {
+  const el = openSheet21(), f_ = RV.from, y = f_ ? f_[1] : RV.back ? RV.back[1] : RV.y || 0, done = () => { dropPlayer(); if (f_) { tab = f_[0]; render(); } else drawResearch(); scrollTo({ top: y, behavior: 'instant' }); };
+  if (!el || calm.matches || !el.animate) return done(); el.animate([{ transform: `translateY(${from}px)` }, { transform: 'translateY(100%)' }], { duration: 220, easing: 'ease-in', fill: 'forwards' }).onfinish = done;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet').hidden && !typing() && openSheet21()) closePlayer(); });
 
 /* Longest plays. A quarterback's longest completion is the longest catch by anyone on his side in that game */
 const isLong = keys => /^long/.test(keys[0]);
@@ -9723,7 +9809,7 @@ function compareSheet() {
   const list = pinned(); if (list.length < 2) return say('Pin at least two players.');
   const same = list.every(c => c.cat === list[0].cat), sign = n => (n > 0 ? '+' : '') + n;
   const rows = [['Prop', c => esc(shortCat(c.cat))], ['My line', c => c.cat === 'Anytime TD' ? '–' : c.line, 0], ['Defense rank', c => c.rk ? `${ordinal(c.rk)} most` : '–', c => c.rk ? -c.rk : -99], ['Allows per game', c => c.al || '–', same && list.every(c => c.ps === list[0].ps) ? c => c.al : 0], ['Against league', c => sign(c.df) + '%', c => c.df], ['Last 5 average', c => c.a5, same ? c => c.a5 : 0], ['Last 10 average', c => c.av, same ? c => c.av : 0], ['Over, last 5', c => c.l5 + '%', c => c.l5], ['Over, last 10', c => c.l10 + '%', c => c.l10], ['Average vs them', c => c.vs === null ? '–' : `${c.vs} (${c.vn})`, 0], ['Best this season', c => c.hi, same ? c => c.hi : 0], ['Follow', c => flStar(c.sp, c.pid, c.n)]];
-  openSheet(`<h3>Side by side</h3><div class="scroll"><table class="ctable"><tr><th>${list.map((c, i) => `<th>${jersey(c.tm, c.sp)}<b>${esc(c.n)}</b><small>${c.h ? 'vs' : '@'} ${esc(c.opp)}</small>${miniBars(c.last, c.line)}`).join('')}</tr>${rows.map(([name, show, score]) => { const top = score ? Math.max(...list.map(score)) : null, tie = score && list.every(c => score(c) === top); return `<tr><td>${name}${list.map(c => `<td class="${score && !tie && score(c) === top ? 'best' : ''}">${show(c)}`).join('')}`; }).join('')}</table></div><p class="hint">Green marks the stronger number for an over. Lines are the posted number when there is one, and my estimate when there isn’t.</p><button class="go wide" data-notefrom="compare">${ic('note')} Share this comparison</button>`);
+  openSheet(`<h3>Side by side</h3><div class="scroll"><table class="ctable"><tr><th>${list.map((c, i) => `<th>${jersey(c.tm, c.sp)}<b>${esc(c.n)}</b><small>${c.h ? 'vs' : '@'} ${esc(c.opp)}</small>${bars(c.last, c.line)}`).join('')}</tr>${rows.map(([name, show, score]) => { const top = score ? Math.max(...list.map(score)) : null, tie = score && list.every(c => score(c) === top); return `<tr><td>${name}${list.map(c => `<td class="${score && !tie && score(c) === top ? 'best' : ''}">${show(c)}`).join('')}`; }).join('')}</table></div><p class="hint">Green marks the stronger number for an over. Lines are the posted number when there is one, and my estimate when there isn’t.</p><button class="go wide" data-notefrom="compare">${ic('note')} Share this comparison</button>`);
 }
 
 /* Lines: spreads, money, totals and team totals for the game, halves and quarters */
@@ -10109,7 +10195,7 @@ function wideRows(rows) {
   const q = R.q.trim().toLowerCase(), shown = list.filter(r => r.name.toLowerCase().includes(q)); if (T.key) shown.sort((a, b) => (T.key === 'name' ? 0 : a.few - b.few) || (a[T.key] < b[T.key] ? -1 : a[T.key] > b[T.key] ? 1 : 0) * T.dir);
   if (!shown.some(r => r.id === open21)) open21 = shown[0]?.id || null;
   const saved = new Set(getSlip().map(y => y.id));
-  return { list: shown, html: `<table class="wtable"><thead><tr>${COLS.map(([n, k]) => `<th aria-sort="${T.key === k ? (T.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button data-tsort="${k}">${n}${T.key === k ? (T.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}<th></tr></thead><tbody>${shown.slice(0, T.max).map(r => `<tr data-trow="${r.id}" class="${r.id === open21 ? 'on' : ''}" tabindex="-1"><td>${jersey(r.x.p[1], R.sport)}<span><b>${esc(r.name)}</b><small>${esc(r.x.p[2])} · ${r.x.p[1] === r.x.game[5] ? 'vs' : '@'} ${esc(r.x.opp)}</small></span><td>${r.x.m ? `<span class="mbub ${r.x.m.tone}">${ordinal(r.x.m.at + 1)}</span>` : '–'}<td>${R.cat === 'Anytime TD' ? '–' : r.line}<td class="${r.few ? 'few' : tone(r.r5)}">${r.r5}%<td class="${r.few ? 'few' : tone(r.r10)}">${r.r10}%${r.few ? `<small>${r.x.v.length} game${r.x.v.length > 1 ? 's' : ''}</small>` : ''}<td>${r.avg.toFixed(1)}<td>${miniBars(r.x.v.slice(0, 10), r.line, r.under)}<td>${saved.has(pickOf(r.id).id) ? '♥' : ''}`).join('')}</tbody></table>${shown.length > T.max ? `<button class="wide" data-tmore="1">Show ${Math.min(60, shown.length - T.max)} more</button>` : ''}` };
+  return { list: shown, html: `<table class="wtable"><thead><tr>${COLS.map(([n, k]) => `<th aria-sort="${T.key === k ? (T.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button data-tsort="${k}">${n}${T.key === k ? (T.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}<th></tr></thead><tbody>${shown.slice(0, T.max).map(r => `<tr data-trow="${r.id}" class="${r.id === open21 ? 'on' : ''}" tabindex="-1"><td>${jersey(r.x.p[1], R.sport)}<span><b>${esc(r.name)}</b><small>${esc(r.x.p[2])} · ${r.x.p[1] === r.x.game[5] ? 'vs' : '@'} ${esc(r.x.opp)}</small></span><td>${r.x.m ? `<span class="mbub ${r.x.m.tone}">${ordinal(r.x.m.at + 1)}</span>` : '–'}<td>${R.cat === 'Anytime TD' ? '–' : r.line}<td class="${r.few ? 'few' : tone(r.r5)}">${r.r5}%<td class="${r.few ? 'few' : tone(r.r10)}">${r.r10}%${r.few ? `<small>${r.x.v.length} game${r.x.v.length > 1 ? 's' : ''}</small>` : ''}<td>${r.avg.toFixed(1)}<td>${bars(r.x.v.slice(0, 10), r.line, r.under)}<td>${saved.has(pickOf(r.id).id) ? '♥' : ''}`).join('')}</tbody></table>${shown.length > T.max ? `<button class="wide" data-tmore="1">Show ${Math.min(60, shown.length - T.max)} more</button>` : ''}` };
 }
 const KEYS = [['1 – 5', 'Home, Bets, Add, Research, Group'], ['/', 'Search'], ['↑ ↓', 'Move through players'], ['L', 'Like the open player'], ['N', 'Write a note'], ['C', 'Pin to compare'], ['B', 'Add a bet'], ['O / U', 'Overs or unders'], ['Esc', 'Close'], ['?', 'This list']];
 addEventListener('keydown', e => {
